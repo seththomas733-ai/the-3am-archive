@@ -1,0 +1,17 @@
+[
+  {
+    "file_no": 1,
+    "date": "2026-12-17",
+    "title": "My Dead Neighbor Waves at Me Every Night at 3:07 AM",
+    "subgenre": "neighbor / window",
+    "premise": "Dead neighbor waves from his window every night at 3:07.",
+    "twist": "He was warning the narrator; the reflection shows something tall behind the narrator, waving back.",
+    "scenes": [
+      "window_across",
+      "glass_hands",
+      "binoculars"
+    ],
+    "buffer_post_id": "6b242263d03bb74d1f13ca90",
+    "posted_for": "2026-12-17T19:00:00-06:00"
+  }
+]

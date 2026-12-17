@@ -1,0 +1,141 @@
+{
+  "file_no": 1,
+  "slug": "neighbor-waves-307",
+  "title": "My Dead Neighbor Waves at Me Every Night at 3:07 AM",
+  "description": "Archive File 001. Every night at 3:07 AM, my neighbor waves at me from his window. He died six days ago.\n\nAn original short horror story from The 3AM Archive. A new file every night.\n\n#shorts #scarystories #horrorstories #creepy #horror",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "3am",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:07 AM",
+  "scenes": [
+    {
+      "kind": "window_across",
+      "params": {
+        "wave": true,
+        "seed": 7
+      },
+      "lines": [
+        {
+          "text": "Every night at 3:07 AM, my neighbor stands in his window and waves at me.",
+          "pause": 0.5
+        },
+        {
+          "text": "He died six days ago.",
+          "pause": 0.9,
+          "sfx": [
+            "boom"
+          ]
+        },
+        {
+          "text": "I watched them carry him out. I signed the card his daughter left on my porch.",
+          "pause": 0.5
+        },
+        {
+          "text": "So the first night, I told myself it was a coat on a hook. A trick of the light.",
+          "pause": 0.5
+        },
+        {
+          "text": "The second night, I saw his fingers move.",
+          "pause": 0.6
+        },
+        {
+          "text": "On the third night, I waved back.",
+          "pause": 0.9
+        }
+      ]
+    },
+    {
+      "kind": "glass_hands",
+      "params": {
+        "seed": 3
+      },
+      "lines": [
+        {
+          "text": "He stopped.",
+          "pause": 0.8,
+          "sfx": [
+            "silence"
+          ]
+        },
+        {
+          "text": "His face went slack. He pressed both hands to the glass and shook his head. Slowly.",
+          "pause": 0.6,
+          "sfx": [
+            "palm_thud@pressed"
+          ]
+        },
+        {
+          "text": "That's when I realized he wasn't waving hello.",
+          "pause": 0.4
+        },
+        {
+          "text": "He was waving at me to get out.",
+          "pause": 0.9,
+          "sfx": [
+            "boom"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "binoculars",
+      "params": {
+        "reveal_line": 3,
+        "wave_line": 5,
+        "seed": 11
+      },
+      "lines": [
+        {
+          "text": "I grabbed my binoculars and looked past him, at the dark glass of his window.",
+          "pause": 0.5,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "In the reflection, I could see my own house. My own bedroom window.",
+          "pause": 0.4
+        },
+        {
+          "text": "Me, standing there with the binoculars.",
+          "pause": 0.6
+        },
+        {
+          "text": "And right behind me, so close it could rest its chin on my shoulder,",
+          "pause": 0.5,
+          "sfx": [
+            "riser_to_next"
+          ]
+        },
+        {
+          "text": "something tall,",
+          "pause": 0.5,
+          "sfx": [
+            "heartbeat_stop",
+            "silence"
+          ]
+        },
+        {
+          "text": "waving back.",
+          "pause": 1.6,
+          "sfx": [
+            "hit"
+          ]
+        }
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 001",
+    "line2": "CLOSED",
+    "line3": "A new file every night"
+  }
+}
