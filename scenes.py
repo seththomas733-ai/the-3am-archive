@@ -1471,6 +1471,552 @@ class ShantyDoor(SafeScene):
             ctx.restore()
 
 
+# ----------------------------------------------------------------- file 003: the drive-in
+def ell(ctx, cx, cy, rx, ry):
+    """Elliptical path (does not touch the source)."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(max(rx, 0.01), max(ry, 0.01))
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+
+
+def car_side(ctx, cx, base, s, col, win_col=None):
+    """Old sedan, side view, facing left. base = ground line."""
+    def P(x, y):
+        return cx + x * s, base + y * s
+    setc(ctx, col)
+    ctx.move_to(*P(-235, -40))
+    ctx.curve_to(*P(-240, -70), *P(-232, -92), *P(-200, -98))
+    ctx.line_to(*P(-110, -102))
+    ctx.curve_to(*P(-85, -150), *P(-60, -158), *P(-20, -160))
+    ctx.line_to(*P(70, -160))
+    ctx.curve_to(*P(110, -158), *P(130, -140), *P(150, -104))
+    ctx.line_to(*P(215, -98))
+    ctx.curve_to(*P(238, -92), *P(242, -70), *P(238, -40))
+    ctx.line_to(*P(238, -26))
+    ctx.line_to(*P(-235, -26))
+    ctx.close_path()
+    ctx.fill()
+    for wx in (-145, 140):
+        setc(ctx, col)
+        ctx.arc(*P(wx, -30), 38 * s, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#000000", 0.6)
+        ctx.arc(*P(wx, -30), 16 * s, 0, TAU)
+        ctx.fill()
+    if win_col:
+        setc(ctx, win_col)
+        ctx.move_to(*P(-92, -106))
+        ctx.curve_to(*P(-72, -144), *P(-55, -150), *P(-25, -150))
+        ctx.line_to(*P(20, -150))
+        ctx.line_to(*P(20, -106))
+        ctx.close_path()
+        ctx.fill()
+        ctx.move_to(*P(32, -106))
+        ctx.line_to(*P(32, -150))
+        ctx.line_to(*P(68, -150))
+        ctx.curve_to(*P(100, -148), *P(118, -132), *P(132, -106))
+        ctx.close_path()
+        ctx.fill()
+
+
+def speaker_post(ctx, x, base, s, col):
+    setc(ctx, col)
+    ctx.rectangle(x - 4 * s, base - 120 * s, 8 * s, 120 * s)
+    ctx.fill()
+    for side in (-1, 1):
+        rrect(ctx, x + side * 10 * s - (36 * s if side < 0 else 0), base - 128 * s, 36 * s, 44 * s, 5 * s)
+        ctx.fill()
+
+
+def screen_frame(ctx, x, y, w, h, col="#05060a"):
+    setc(ctx, col)
+    ctx.rectangle(x - 18, y - 18, w + 36, h + 36)
+    ctx.fill()
+    ctx.set_line_width(7)
+    for lx in (x + w * 0.2, x + w * 0.5, x + w * 0.8):
+        ctx.rectangle(lx - 16, y + h, 32, 140)
+        ctx.fill()
+        ctx.move_to(lx - 70, y + h + 140)
+        ctx.line_to(lx + 70, y + h + 18)
+        ctx.move_to(lx + 70, y + h + 140)
+        ctx.line_to(lx - 70, y + h + 18)
+        ctx.stroke()
+
+
+class DriveIn(SafeScene):
+    """Wide night shot of an empty drive-in: the big screen, rows of speaker posts,
+    the projection booth, and one car left in the back row. The screen flashes white
+    twice from the word 'flashed'."""
+    has_dynamic = True
+    fog = 0.4
+    push = 0.07
+    SCR = (130, 420, 820, 420)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1000, [(0, "#04050a", 1), (0.7, "#0e1320", 1), (1, "#1a2030", 1)]))
+        ctx.rectangle(0, 0, W, 1000)
+        ctx.fill()
+        for _ in range(150):
+            setc(ctx, "#dfe8f5", rng.uniform(0.15, 0.75))
+            ctx.arc(rng.uniform(0, W), rng.uniform(0, 900), rng.uniform(0.7, 2.0), 0, TAU)
+            ctx.fill()
+        treeline(ctx, 930, 70, "#06080d", rng, W, step=16)
+        ctx.set_source(vgrad(ctx, 0, 995, 0, H, [(0, "#1a1d24", 1), (0.4, "#121419", 1), (1, "#08090b", 1)]))
+        ctx.rectangle(0, 995, W, H - 995)
+        ctx.fill()
+        for _ in range(900):
+            y = 1000 + rng.random() ** 1.4 * 920
+            setc(ctx, "#5c6270", rng.uniform(0.05, 0.18))
+            ctx.arc(rng.uniform(0, W), y, 0.6 + 2.2 * (y - 1000) / 920, 0, TAU)
+            ctx.fill()
+        x, y, w, h = self.SCR
+        screen_frame(ctx, x, y, w, h)
+        for row, (ry, sc) in enumerate(((1050, 0.35), (1120, 0.45), (1215, 0.6), (1345, 0.8))):
+            n = int(10 / sc)
+            for i in range(n + 1):
+                px = (i + 0.5 * (row % 2)) * W / n
+                speaker_post(ctx, px, ry, sc, "#07080b")
+        # projection booth
+        setc(ctx, "#0a0b0e")
+        ctx.rectangle(420, 1060, 240, 130)
+        ctx.fill()
+        ctx.rectangle(405, 1050, 270, 16)
+        ctx.fill()
+        lit_window(ctx, 470, 1100, 50, 40, inner="#ffd48a", outer="#b9772a", frame="#0a0b0e", bars=False)
+        setc(ctx, "#1c1a16")
+        ctx.rectangle(590, 1110, 40, 80)
+        ctx.fill()
+        glow(ctx, 495, 1120, 90, "#ffbf6a", 0.25)
+        # the car that stayed
+        ctx.save()
+        ctx.translate(760, 1520)
+        ctx.scale(1.0, 0.18)
+        glow(ctx, 0, 0, 380, "#000000", 0.6)
+        ctx.restore()
+        car_side(ctx, 760, 1520, 1.25, "#040507", win_col="#0d1119")
+        setc(ctx, "#2a3140", 0.35)
+        ctx.set_line_width(3)
+        ctx.move_to(760 - 230 * 1.25, 1520 - 70 * 1.25)
+        ctx.line_to(760 + 235 * 1.25, 1520 - 70 * 1.25)
+        ctx.stroke()
+        speaker_post(ctx, 1000, 1540, 1.2, "#030304")
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.SCR
+        t_f = self.word_time("flashed", 3, self.line_start(3))
+        b = 0.0
+        t_tw = self.word_time("twice", 3, t_f + 0.7)
+        for tf in (t_f, t_tw):
+            if tf <= t < tf + 0.5:
+                b = max(b, 1 - ((t - tf) / 0.5) ** 2)
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#2b303a", 1), (1, "#20242c", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        if b > 0:
+            setc(ctx, "#f2f4f6", b)
+            ctx.rectangle(x, y, w, h)
+            ctx.fill()
+            glow(ctx, x + w / 2, y + h / 2, 900, "#dfe6ee", 0.35 * b)
+            setc(ctx, "#e9eef4", 0.12 * b)
+            ctx.move_to(470, 1110)
+            ctx.line_to(520, 1110)
+            ctx.line_to(x + w, y + h)
+            ctx.line_to(x, y)
+            ctx.close_path()
+            ctx.fill()
+
+
+class FoggedWindow(SafeScene):
+    """Flashlight on the fogged side window of the empty car. A drive-in speaker hangs
+    on the glass. The fog is wiped clear at 'wipe' (line 2), showing an empty seat."""
+    has_dynamic = True
+    fog = 0.1
+    push = 0.08
+    WIN = (150, 470, 780, 560)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#050507")
+        x, y, w, h = self.WIN
+        # car door and body
+        ctx.set_source(vgrad(ctx, 0, 300, 0, 1700, [(0, "#1a1012", 1), (0.5, "#24161a", 1), (1, "#0c0809", 1)]))
+        ctx.rectangle(0, 380, W, 1320)
+        ctx.fill()
+        setc(ctx, "#8d939c", 0.55)
+        ctx.rectangle(0, 1150, W, 10)
+        ctx.fill()
+        setc(ctx, "#020203")
+        ctx.rectangle(0, 1310, W, 4)
+        ctx.fill()
+        setc(ctx, "#a7adb5", 0.6)
+        rrect(ctx, 760, 1215, 130, 26, 12)
+        ctx.fill()
+        # the interior behind the glass
+        ctx.save()
+        rrect(ctx, x, y, w, h, 40)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#121318", 1), (1, "#1c1d22", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        setc(ctx, "#0c0d10")
+        ctx.rectangle(x + w - 160, y, 160, h)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, y + 150, 0, y + h, [(0, "#5a4a4c", 1), (1, "#2e2527", 1)]))
+        rrect(ctx, x + 60, y + 150, 600, 470, 70)
+        ctx.fill()
+        setc(ctx, "#241c1e")
+        for i in range(6):
+            ctx.rectangle(x + 105 + i * 95, y + 175, 7, 380)
+        ctx.fill()
+        setc(ctx, "#7a6a6c", 0.5)
+        ctx.rectangle(x + 80, y + 160, 560, 8)
+        ctx.fill()
+        glow(ctx, x + 380, y + 330, 380, "#e9f0f8", 0.18)
+        ctx.restore()
+        setc(ctx, "#a7adb5", 0.7)
+        ctx.set_line_width(14)
+        rrect(ctx, x, y, w, h, 40)
+        ctx.stroke()
+        self.fogs = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        fc = cairo.Context(self.fogs)
+        rrect(fc, x, y, w, h, 40)
+        fc.clip()
+        setc(fc, "#5d6876", 0.88)
+        fc.rectangle(x, y, w, h)
+        fc.fill()
+        for _ in range(120):
+            setc(fc, "#9aa5b2" if rng.random() < 0.6 else "#3d4652", rng.uniform(0.05, 0.15))
+            ell(fc, rng.uniform(x, x + w), rng.uniform(y, y + h), rng.uniform(30, 160), rng.uniform(20, 90))
+            fc.fill()
+        fc.set_operator(cairo.OPERATOR_DEST_OUT)
+        fc.set_line_cap(cairo.LINE_CAP_ROUND)
+        for _ in range(16):
+            dx = rng.uniform(x + 30, x + w - 30)
+            dy = rng.uniform(y + h * 0.45, y + h - 60)
+            setc(fc, "#000000", 0.55)
+            fc.set_line_width(rng.uniform(4, 7))
+            fc.move_to(dx, dy)
+            fc.curve_to(dx + 3, dy + 30, dx - 3, dy + 60, dx + rng.uniform(-6, 6), y + h)
+            fc.stroke()
+        fc.set_operator(cairo.OPERATOR_OVER)
+        self.fogs.flush()
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.WIN
+        t_w = self.word_time("wipe", 2, self.line_start(2))
+        k = ramp(t, t_w, t_w + 1.1)
+        ctx.save()
+        rrect(ctx, x, y, w, h, 40)
+        if k > 0:
+            ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+            cx, cy = x + 140 + 300 * k, y + 300
+            ell(ctx, (x + 140 + cx) / 2, cy, 70 + 150 * k, 85)
+        ctx.clip()
+        ctx.set_source_surface(self.fogs, 0, 0)
+        ctx.paint()
+        ctx.restore()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        # flashlight
+        fx = 560 + 40 * math.sin(t * 0.9) + 14 * math.sin(t * 2.3)
+        fy = 760 + 30 * math.sin(t * 0.7 + 1)
+        glow(ctx, fx, fy, 520, "#e9f0f8", 0.28)
+        glow(ctx, fx, fy, 200, "#ffffff", 0.18)
+        # the speaker hooked on the glass
+        setc(ctx, "#1b1d21")
+        ctx.set_line_width(9)
+        ctx.move_to(250, 470)
+        ctx.curve_to(220, 380, 120, 330, -20, 300)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 200, 440, 330, 640, [(0, "#8a9099", 1), (1, "#3c4048", 1)]))
+        rrect(ctx, 190, 455, 140, 190, 14)
+        ctx.fill()
+        setc(ctx, "#15171a")
+        rrect(ctx, 208, 478, 104, 110, 8)
+        ctx.fill()
+        setc(ctx, "#5a6069")
+        for gy in range(490, 580, 14):
+            for gx in range(220, 302, 14):
+                ctx.arc(gx, gy, 3, 0, TAU)
+                ctx.fill()
+        setc(ctx, "#2a2d33")
+        ctx.rectangle(245, 600, 30, 22)
+        ctx.fill()
+        setc(ctx, "#c9cfd6", 0.5)
+        ctx.rectangle(206, 445, 108, 14)
+        ctx.fill()
+
+
+class ScreenTrailer(SafeScene):
+    """From the back row: the big screen lights up on its own (line 0), shows a
+    'COMING SOON' card (line 1), a bedroom seen through closet slats (lines 2-3) and a
+    'TONIGHT' card (line 4). A beam comes from the booth whenever the screen is lit."""
+    has_dynamic = True
+    fog = 0.35
+    push = 0.08
+    SCR = (110, 400, 860, 470)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1000, [(0, "#04050a", 1), (1, "#141a28", 1)]))
+        ctx.rectangle(0, 0, W, 1000)
+        ctx.fill()
+        for _ in range(120):
+            setc(ctx, "#dfe8f5", rng.uniform(0.15, 0.7))
+            ctx.arc(rng.uniform(0, W), rng.uniform(0, 380), rng.uniform(0.7, 1.9), 0, TAU)
+            ctx.fill()
+        treeline(ctx, 900, 60, "#06080d", rng, W, step=16)
+        ctx.set_source(vgrad(ctx, 0, 955, 0, H, [(0, "#16181e", 1), (1, "#070809", 1)]))
+        ctx.rectangle(0, 955, W, H - 955)
+        ctx.fill()
+        x, y, w, h = self.SCR
+        screen_frame(ctx, x, y, w, h)
+        setc(ctx, "#08090c")
+        ctx.rectangle(440, 1080, 200, 110)
+        ctx.fill()
+        ctx.rectangle(428, 1072, 224, 14)
+        ctx.fill()
+        for ry, sc in ((1060, 0.4), (1150, 0.55), (1300, 0.85)):
+            n = int(9 / sc)
+            for i in range(n + 1):
+                speaker_post(ctx, (i + 0.3) * W / n, ry, sc, "#050608")
+        speaker_post(ctx, 120, 1640, 1.9, "#020203")
+        # the bedroom shot, pre-rendered at screen size
+        self.room = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        rc = cairo.Context(self.room)
+        rc.set_source(vgrad(rc, 0, 0, 0, h, [(0, "#5a6578", 1), (1, "#353c48", 1)]))
+        rc.rectangle(0, 0, w, h)
+        rc.fill()
+        setc(rc, "#2a303a")
+        rc.rectangle(0, 300, w, h - 300)
+        rc.fill()
+        # window with blinds
+        setc(rc, "#9aa6b8")
+        rc.rectangle(330, 40, 190, 150)
+        rc.fill()
+        setc(rc, "#4a5262")
+        for by in range(46, 190, 16):
+            rc.rectangle(330, by, 190, 6)
+        rc.fill()
+        # bed: headboard, rumpled blanket, pillow
+        setc(rc, "#171a20")
+        rc.rectangle(40, 170, 34, 260)
+        rc.fill()
+        setc(rc, "#20242c")
+        rc.rectangle(60, 290, 480, 120)
+        rc.fill()
+        setc(rc, "#8a93a6")
+        rc.move_to(74, 300)
+        for i in range(10):
+            rc.line_to(74 + i * 47, 270 + (22 if i % 2 else -4))
+        rc.line_to(540, 300)
+        rc.line_to(540, 360)
+        rc.curve_to(420, 390, 250, 330, 74, 370)
+        rc.close_path()
+        rc.fill()
+        setc(rc, "#c3cad6")
+        ell(rc, 140, 262, 62, 24)
+        rc.fill()
+        # chair with the jacket
+        setc(rc, "#14161b")
+        rc.rectangle(640, 280, 120, 14)
+        rc.rectangle(645, 292, 12, 120)
+        rc.rectangle(745, 292, 12, 120)
+        rc.rectangle(744, 150, 14, 140)
+        rc.fill()
+        setc(rc, "#7a4a3a")
+        rc.move_to(712, 150)
+        rc.curve_to(735, 140, 765, 140, 772, 160)
+        rc.line_to(790, 330)
+        rc.line_to(700, 335)
+        rc.close_path()
+        rc.fill()
+        setc(rc, "#5a3428")
+        rc.rectangle(738, 160, 8, 160)
+        rc.fill()
+        # closet slats in the foreground
+        setc(rc, "#07080a")
+        for sy in range(0, h, 70):
+            rc.rectangle(0, sy, w, 18)
+        rc.fill()
+        rc.set_source(rgrad(w / 2, h / 2, h * 0.25, w * 0.62, [(0, "#000000", 0), (1, "#000000", 0.75)]))
+        rc.rectangle(0, 0, w, h)
+        rc.fill()
+        self.room.flush()
+
+    def _card(self, ctx, text, size, col="#eeeeee"):
+        x, y, w, h = self.SCR
+        setc(ctx, "#060606")
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(size)
+        e = extents(ctx, text)
+        setc(ctx, col)
+        ctx.move_to(x + w / 2 - e.width / 2 - e.x_bearing, y + h / 2 + e.height / 2)
+        ctx.show_text(text)
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.SCR
+        t_on = self.word_time("flickers", 0, self.line_start(0))
+        t_card = self.line_start(1)
+        t_room = self.line_start(2)
+        t_last = self.line_start(4)
+        lit = 0.0
+        ctx.save()
+        ctx.rectangle(x, y, w, h)
+        ctx.clip()
+        setc(ctx, "#23272f")
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        if t >= t_on:
+            fl = 0.75 + 0.25 * math.sin(t * 31) * math.sin(t * 7.7)
+            if t < t_card:
+                lit = fl * ramp(t, t_on, t_on + 0.15)
+                setc(ctx, "#eceff2", lit)
+                ctx.rectangle(x, y, w, h)
+                ctx.fill()
+            elif t < t_room:
+                self._card(ctx, "COMING SOON", 120)
+                lit = 0.35
+            elif t < t_last:
+                z = 1 + 0.06 * (t - t_room) / max(t_last - t_room, 0.1)
+                ctx.save()
+                ctx.translate(x + w / 2, y + h / 2)
+                ctx.scale(z, z)
+                ctx.set_source_surface(self.room, -w / 2, -h / 2)
+                ctx.paint()
+                ctx.restore()
+                lit = 0.45
+            else:
+                self._card(ctx, "TONIGHT", 190, "#f2eeea")
+                lit = 0.3
+            setc(ctx, "#000000", 0.12 * (1 - fl))
+            ctx.rectangle(x, y, w, h)
+            ctx.fill()
+            rr = np.random.default_rng(int(t * 24))
+            setc(ctx, "#ffffff", 0.25)
+            for _ in range(3):
+                sx = rr.uniform(x, x + w)
+                ctx.rectangle(sx, y, 1.5, h)
+            ctx.fill()
+            for _ in range(25):
+                setc(ctx, "#000000" if rr.random() < 0.5 else "#ffffff", 0.3)
+                ctx.arc(rr.uniform(x, x + w), rr.uniform(y, y + h), rr.uniform(1, 3), 0, TAU)
+                ctx.fill()
+        ctx.restore()
+        if lit > 0:
+            glow(ctx, x + w / 2, y + h / 2, 900, "#d8e0ea", 0.18 * lit)
+            setc(ctx, "#dfe6ee", 0.07 * lit)
+            ctx.move_to(520, 1095)
+            ctx.line_to(560, 1095)
+            ctx.line_to(x + w, y + h)
+            ctx.line_to(x, y)
+            ctx.close_path()
+            ctx.fill()
+            glow(ctx, 540, 1100, 60, "#f4f6f8", 0.6 * lit)
+
+
+class Headlights(SafeScene):
+    """The empty car, front-on and close, beside the narrator under a dark screen.
+    At the word 'snap' its headlights blaze on and flood the frame."""
+    has_dynamic = True
+    fog = 0.3
+    push = 0.05
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 900, [(0, "#04050a", 1), (1, "#10141f", 1)]))
+        ctx.rectangle(0, 0, W, 900)
+        ctx.fill()
+        for _ in range(110):
+            setc(ctx, "#dfe8f5", rng.uniform(0.15, 0.6))
+            ctx.arc(rng.uniform(0, W), rng.uniform(0, 300), rng.uniform(0.7, 1.8), 0, TAU)
+            ctx.fill()
+        screen_frame(ctx, 220, 330, 640, 300)
+        setc(ctx, "#15181e")
+        ctx.rectangle(220, 330, 640, 300)
+        ctx.fill()
+        treeline(ctx, 820, 50, "#05070b", rng, W, step=16)
+        ctx.set_source(vgrad(ctx, 0, 865, 0, H, [(0, "#14161b", 1), (1, "#060607", 1)]))
+        ctx.rectangle(0, 865, W, H - 865)
+        ctx.fill()
+        # the car, front-on
+        cx, base = 540, 1480
+        setc(ctx, "#000000", 0.7)
+        ell(ctx, cx, base + 10, 470, 40)
+        ctx.fill()
+        setc(ctx, "#0a0b0e")
+        ctx.move_to(cx - 330, base - 470)
+        ctx.curve_to(cx - 300, base - 560, cx + 300, base - 560, cx + 330, base - 470)
+        ctx.line_to(cx + 420, base - 330)
+        ctx.line_to(cx - 420, base - 330)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#121620")
+        ctx.move_to(cx - 300, base - 470)
+        ctx.curve_to(cx - 270, base - 535, cx + 270, base - 535, cx + 300, base - 470)
+        ctx.line_to(cx + 370, base - 345)
+        ctx.line_to(cx - 370, base - 345)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#2a3242", 0.4)
+        ctx.move_to(cx - 200, base - 500)
+        ctx.line_to(cx - 120, base - 500)
+        ctx.line_to(cx - 250, base - 360)
+        ctx.line_to(cx - 330, base - 360)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#08090b")
+        rrect(ctx, cx - 460, base - 340, 920, 260, 50)
+        ctx.fill()
+        setc(ctx, "#1e2128")
+        rrect(ctx, cx - 220, base - 250, 440, 110, 20)
+        ctx.fill()
+        setc(ctx, "#0b0c0f")
+        for gx in range(int(cx - 200), int(cx + 210), 30):
+            ctx.rectangle(gx, base - 240, 12, 90)
+        ctx.fill()
+        setc(ctx, "#5d636d", 0.6)
+        ctx.rectangle(cx - 470, base - 110, 940, 26)
+        ctx.fill()
+        setc(ctx, "#040405")
+        ctx.rectangle(cx - 430, base - 84, 140, 90)
+        ctx.rectangle(cx + 290, base - 84, 140, 90)
+        ctx.fill()
+        self.lamps = [(cx - 340, base - 230), (cx + 340, base - 230)]
+        for lx, ly in self.lamps:
+            setc(ctx, "#2c313a")
+            ctx.arc(lx, ly, 62, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#15181d")
+            ctx.arc(lx, ly, 48, 0, TAU)
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        t_s = self.word_time("snap", 1, self.line_start(1))
+        if t < t_s:
+            return
+        k = ramp(t, t_s, t_s + 0.05)
+        for lx, ly in self.lamps:
+            glow(ctx, lx, ly, 900, "#fff6dc", 0.55 * k)
+            glow(ctx, lx, ly, 260, "#ffffff", 0.9 * k)
+            setc(ctx, "#ffffff", k)
+            ctx.arc(lx, ly, 52, 0, TAU)
+            ctx.fill()
+            ctx.save()
+            ctx.translate(lx, ly)
+            ctx.scale(1.0, 0.05)
+            glow(ctx, 0, 0, 700, "#fffaf0", 0.6 * k)
+            ctx.restore()
+        burst = 1 - ramp(t, t_s, t_s + 0.9)
+        setc(ctx, "#fffdf6", 0.85 * burst * k)
+        ctx.rectangle(0, 0, self.W, self.H)
+        ctx.fill()
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
@@ -1479,5 +2025,9 @@ SCENES = {
     "shanty_hole": ShantyHole,
     "ice_camera": IceCamera,
     "shanty_door": ShantyDoor,
+    "drive_in": DriveIn,
+    "fogged_window": FoggedWindow,
+    "screen_trailer": ScreenTrailer,
+    "headlights": Headlights,
     "end_card": EndCard,
 }
