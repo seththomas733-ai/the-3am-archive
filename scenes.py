@@ -561,6 +561,518 @@ class Binoculars(Scene):
             ctx.fill()
 
 
+# ----------------------------------------------------------------- laundromat (file 002)
+def label_text(ctx, x, y, txt, size, col, a=1.0, font="Anonymous Pro", bold=True, center=True):
+    ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+    ext = extents(ctx, txt)
+    setc(ctx, col, a)
+    ctx.move_to(x - ext.width / 2 - ext.x_bearing if center else x, y)
+    ctx.show_text(txt)
+
+
+def blob(ctx, x, y, r, rot, rng_vals, col, a=1.0):
+    """Soft irregular lump (a wet bundle of cloth, or something like it)."""
+    setc(ctx, col, a)
+    p = [float(v) * 7.0 for v in rng_vals[:3]]
+    k = float(rng_vals[3]) if len(rng_vals) > 3 else 1.0
+    n = 40
+    for i in range(n + 1):
+        ang = TAU * (i % n) / n
+        rr = r * k * (1 + 0.2 * math.sin(2 * ang + p[0]) + 0.12 * math.sin(3 * ang + p[1])
+                      + 0.06 * math.sin(5 * ang + p[2]))
+        aa = ang + rot
+        px, py = x + math.cos(aa) * rr, y + math.sin(aa) * rr * 0.78
+        if i == 0:
+            ctx.move_to(px, py)
+        else:
+            ctx.line_to(px, py)
+    ctx.close_path()
+    ctx.fill()
+
+
+def fog_surface(size, seed, strength=0.55):
+    """Square RGBA cairo surface of condensation fog, used over dryer glass."""
+    rng = np.random.default_rng(seed)
+    n = rng.standard_normal((size // 8, size // 8)).astype(np.float32)
+    n = cv2.resize(n, (size, size), interpolation=cv2.INTER_CUBIC)
+    n = cv2.GaussianBlur(n, (0, 0), size / 40)
+    n = (n - n.min()) / (n.max() - n.min() + 1e-6)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    d = np.hypot(xx - size / 2, yy - size / 2) / (size / 2)
+    a = np.clip(strength * (0.55 + 0.45 * n) * (0.75 + 0.5 * d * d), 0, 0.92)
+    drops = rng.random((size, size)) > 0.9985
+    drops = cv2.dilate(drops.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    a[drops] *= 0.35
+    rgb = np.array([205, 200, 190], np.float32)
+    out = np.zeros((size, size, 4), np.uint8)
+    for c in range(3):
+        out[..., c] = (rgb[2 - c] * a).astype(np.uint8)
+    out[..., 3] = (a * 255).astype(np.uint8)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+    buf = np.ndarray((size, size, 4), np.uint8, surf.get_data())
+    buf[:] = out
+    surf.mark_dirty()
+    return surf
+
+
+class Laundromat(Scene):
+    """Wide shot of an empty 24-hour laundromat under cold fluorescent light. A wall of
+    stacked dryers; only dryer nine is lit, its fogged window full of tumbling shapes.
+    params.mode: "tumble" (it is running; wet-floor sign and mop bucket in the foreground)
+    or "phone" (the drum has stopped; the narrator stands in the foreground on the phone,
+    back to the dryer, and dryer nine flashes at the word 'buzzed').
+    params.clock: [hour, minute] for the wall clock."""
+    has_dynamic = True
+    fog = 0.22
+    grain = 1.0
+    vignette = 0.8
+    VP = (540, 800)
+    BACK = (100, 330, 980, 1080)
+    D9 = (432, 882)   # door centre of dryer nine (column 2, bottom row)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "tumble")
+        if self.mode == "phone":
+            self.push, self.focus = 0.07, (0.56, 0.5)
+        else:
+            self.push, self.focus = 0.2, (self.D9[0] / W, (self.D9[1] + 20) / H)
+        self.blobs = [(self.rng.uniform(0.75, 1.2, 9), self.rng.uniform(0, TAU), r)
+                      for r in (17, 14, 12, 15)]
+        self.t_buzz = self.word_time("buzzed", default=-1.0) if self.mode == "phone" else -1.0
+
+    # -- static layers
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        bx0, by0, bx1, by1 = self.BACK
+        fill_bg(ctx, W, H, "#06080a")
+        # ceiling
+        setc(ctx, "#0a0d11")
+        ctx.move_to(0, 0); ctx.line_to(W, 0); ctx.line_to(W, 223); ctx.line_to(bx1, by0)
+        ctx.line_to(bx0, by0); ctx.line_to(0, 223); ctx.close_path(); ctx.fill()
+        # back wall, lit from above
+        ctx.set_source(vgrad(ctx, 0, by0, 0, by1, [(0, "#2b3638", 1), (0.5, "#1c2427", 1), (1, "#121719", 1)]))
+        ctx.rectangle(bx0, by0, bx1 - bx0, by1 - by0); ctx.fill()
+        # side walls
+        for side in (-1, 1):
+            x_edge = 0 if side < 0 else W
+            xb = bx0 if side < 0 else bx1
+            ctx.set_source(vgrad(ctx, x_edge, 0, xb, 0, [(0, "#07090b", 1), (1, "#151b1d", 1)]))
+            ctx.move_to(x_edge, 223); ctx.line_to(xb, by0); ctx.line_to(xb, by1); ctx.line_to(x_edge, 1143)
+            ctx.close_path(); ctx.fill()
+        # floor + tiles
+        ctx.set_source(vgrad(ctx, 0, by1, 0, H, [(0, "#15191b", 1), (0.4, "#0b0e10", 1), (1, "#040506", 1)]))
+        ctx.move_to(0, 1143); ctx.line_to(bx0, by1); ctx.line_to(bx1, by1); ctx.line_to(W, 1143)
+        ctx.line_to(W, H); ctx.line_to(0, H); ctx.close_path(); ctx.fill()
+        vx, vy = self.VP
+        setc(ctx, "#252c30", 0.5)
+        ctx.set_line_width(2)
+        for xb in range(bx0, bx1 + 1, 88):
+            ctx.move_to(xb, by1)
+            ctx.line_to(vx + (xb - vx) * 4.2, vy + (by1 - vy) * 4.2)
+        for i in range(8):
+            y = vy + (by1 - vy) / (1 - 0.115 * i)
+            if y > H:
+                break
+            ctx.move_to(0, y); ctx.line_to(W, y)
+        ctx.stroke()
+        # baseboard
+        setc(ctx, "#0b0e10")
+        ctx.rectangle(bx0, by1 - 26, bx1 - bx0, 26); ctx.fill()
+        # fluorescent tube (the near one; the far one flickers in dynamic)
+        self._tube(ctx, 230, 850, 34, 18, 1.0)
+        glow(ctx, 540, 300, 520, "#bfe0d8", 0.08)
+        # wall clock
+        cx, cy, r = 800, 440, 46
+        setc(ctx, "#05070a"); ctx.arc(cx, cy, r + 7, 0, TAU); ctx.fill()
+        setc(ctx, "#a9b1ae"); ctx.arc(cx, cy, r, 0, TAU); ctx.fill()
+        setc(ctx, "#1a1f22")
+        for k in range(12):
+            a = TAU * k / 12
+            ctx.rectangle(cx + math.sin(a) * r * 0.82 - 2, cy - math.cos(a) * r * 0.82 - 2, 4, 4)
+        ctx.fill()
+        hh, mm = self.p.get("clock", [3, 12])
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for ang, ln, lw in ((TAU * ((hh % 12) + mm / 60) / 12, 0.5, 6), (TAU * mm / 60, 0.78, 4)):
+            ctx.set_line_width(lw)
+            ctx.move_to(cx, cy)
+            ctx.line_to(cx + math.sin(ang) * r * ln, cy - math.cos(ang) * r * ln)
+            ctx.stroke()
+        # price sign
+        setc(ctx, "#c9c3ae", 0.8)
+        ctx.rectangle(190, 400, 250, 84); ctx.fill()
+        label_text(ctx, 315, 436, "WASH  3.50", 28, "#1c1b18")
+        label_text(ctx, 315, 470, "DRY   .25", 28, "#1c1b18")
+        # stacked dryers: 4 columns x 2 rows, numbered 4-7 over 8-11
+        num = 4
+        for row in range(2):
+            for col in range(4):
+                ux, uy = 120 + col * 210, 520 + row * 230
+                self._dryer(ctx, ux, uy, 204, 224, num, lit=(num == 9))
+                num += 1
+        # warm spill from dryer nine onto the floor
+        dx, dy = self.D9
+        ctx.save(); ctx.translate(dx, 1150); ctx.scale(0.7, 1.6)
+        glow(ctx, 0, 0, 170, "#e0954a", 0.16)
+        ctx.restore()
+        glow(ctx, dx, dy, 190, "#f0a457", 0.12)
+        if self.mode == "phone":
+            self._bucket(ctx, 150, 1410)
+            self._narrator(ctx)
+        else:
+            self._sign(ctx, 240, 1330)
+            self._bucket(ctx, 780, 1420)
+
+    def _tube(self, ctx, x0, x1, y, h, k):
+        glow(ctx, (x0 + x1) / 2, y + h / 2, (x1 - x0) * 0.55, "#c9ece4", 0.16 * k)
+        setc(ctx, "#0d1013")
+        ctx.rectangle(x0 - 14, y - 10, x1 - x0 + 28, h + 16); ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#e8fbf6", k), (1, "#9fc9bf", k)]))
+        ctx.rectangle(x0, y, x1 - x0, h); ctx.fill()
+
+    def _dryer(self, ctx, x, y, w, h, num, lit=False):
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#2a3338", 1), (1, "#161c20", 1)]))
+        ctx.rectangle(x, y, w, h); ctx.fill()
+        setc(ctx, "#0a0d0f")
+        ctx.set_line_width(4); ctx.rectangle(x, y, w, h); ctx.stroke()
+        setc(ctx, "#11161a")
+        ctx.rectangle(x + 10, y + 10, w - 20, 34); ctx.fill()
+        label_text(ctx, x + 34, y + 37, str(num), 26, "#b9b3a2", 0.85)
+        setc(ctx, "#050607")
+        ctx.rectangle(x + w - 66, y + 18, 44, 18); ctx.fill()
+        cx, cy = x + w / 2, y + h / 2 + 20
+        ctx.set_source(rgrad(cx - 20, cy - 20, 10, 80, [(0, "#5a656e", 1), (1, "#20272d", 1)]))
+        ctx.arc(cx, cy, 72, 0, TAU); ctx.fill()
+        if not lit:
+            ctx.set_source(rgrad(cx, cy, 5, 58, [(0, "#0f1418", 1), (1, "#06080a", 1)]))
+            ctx.arc(cx, cy, 57, 0, TAU); ctx.fill()
+            setc(ctx, "#8fa1ab", 0.08)
+            ctx.arc(cx, cy, 46, math.radians(200), math.radians(250)); ctx.set_line_width(6); ctx.stroke()
+        else:
+            # a taped note on the panel
+            ctx.save(); ctx.translate(x + w - 46, y + 74); ctx.rotate(math.radians(8))
+            setc(ctx, "#d8d2bf", 0.9); ctx.rectangle(-24, -18, 48, 36); ctx.fill()
+            setc(ctx, "#3a352c", 0.8)
+            for k in range(3):
+                ctx.rectangle(-16, -9 + k * 8, 30 - k * 6, 2.5)
+            ctx.fill()
+            ctx.restore()
+
+    def _bucket(self, ctx, x, y):
+        setc(ctx, "#2f2a12")
+        ctx.move_to(x, y); ctx.line_to(x + 170, y); ctx.line_to(x + 150, y + 150); ctx.line_to(x + 20, y + 150)
+        ctx.close_path(); ctx.fill()
+        setc(ctx, "#4a421b", 0.8); ctx.rectangle(x - 4, y - 6, 178, 14); ctx.fill()
+        setc(ctx, "#060708")
+        ctx.set_line_width(12); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(x + 95, y + 40); ctx.line_to(x + 230, y - 560); ctx.stroke()
+        for k in range(9):
+            ctx.set_line_width(7)
+            ctx.move_to(x + 95, y + 40)
+            ctx.curve_to(x + 70 + k * 7, y + 10, x + 40 + k * 14, y - 4, x + 30 + k * 16, y + 4)
+            ctx.stroke()
+
+    def _sign(self, ctx, x, y):
+        """Yellow wet-floor A-frame."""
+        ctx.set_source(vgrad(ctx, 0, y - 190, 0, y + 150, [(0, "#b89a1c", 1), (1, "#5c4b0c", 1)]))
+        ctx.move_to(x - 40, y - 190); ctx.line_to(x + 40, y - 190); ctx.line_to(x + 95, y + 150)
+        ctx.line_to(x - 95, y + 150); ctx.close_path(); ctx.fill()
+        setc(ctx, "#141109")
+        ctx.move_to(x - 34, y - 70); ctx.line_to(x + 34, y - 70); ctx.line_to(x + 18, y - 8)
+        ctx.line_to(x - 18, y - 8); ctx.close_path(); ctx.fill()
+        label_text(ctx, x, y + 50, "CAUTION", 30, "#141109", font="Anton", bold=False)
+        label_text(ctx, x, y + 88, "WET FLOOR", 22, "#141109")
+
+    def _narrator(self, ctx):
+        col = "#030405"
+        cx, top, h = 770, 760, 560
+        info = figure(ctx, cx, top, h, col, thin=1.0, shoulders=1.3)
+        by = top + h * 1.4
+        setc(ctx, col)
+        ctx.move_to(cx - 94, by - 6); ctx.line_to(cx + 94, by - 6); ctx.line_to(cx + 104, self.H)
+        ctx.line_to(cx + 8, self.H); ctx.line_to(cx, by + 70); ctx.line_to(cx - 8, self.H)
+        ctx.line_to(cx - 104, self.H); ctx.close_path(); ctx.fill()
+        hx, hy, hrx, hry = info["head"]
+        sy = info["shoulder_y"]
+        setc(ctx, col)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND); ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        ctx.set_line_width(44)
+        ctx.move_to(cx - 0.21 * h, sy + 30); ctx.line_to(cx - 0.25 * h, sy + 175)
+        ctx.set_line_width(38)
+        ctx.line_to(hx - hrx * 0.95, hy + hry * 0.25)
+        ctx.stroke()
+        # phone against the ear, its screen lighting the cheek
+        glow(ctx, hx - hrx * 0.95, hy + 10, 80, "#9ec3ff", 0.18)
+        setc(ctx, "#0d1626")
+        ctx.save(); ctx.translate(hx - hrx * 0.95, hy + 6); ctx.rotate(math.radians(-18))
+        ctx.rectangle(-12, -40, 24, 80); ctx.fill()
+        setc(ctx, "#7fa7e0", 0.55); ctx.rectangle(-9, -34, 4, 66); ctx.fill()
+        ctx.restore()
+        setc(ctx, "#5f7aa0", 0.25)
+        ctx.set_line_width(3)
+        ctx.arc(hx, hy, hrx * 1.0, math.radians(140), math.radians(230)); ctx.stroke()
+        # rim light from the fluorescent tube
+        setc(ctx, "#bfe0d8", 0.12)
+        ctx.set_line_width(4)
+        ctx.arc(hx, hy, hrx * 1.02, math.radians(230), math.radians(320)); ctx.stroke()
+
+    # -- moving parts
+    def drum_angle(self, t):
+        return 2.4 * t if self.mode == "tumble" else 0.0
+
+    def dynamic(self, ctx, t):
+        # far tube flickers
+        fl = 0.55 + 0.45 * (1 if math.sin(t * 9.1) * math.sin(t * 2.3 + 1) > -0.55 else 0.15)
+        self._tube(ctx, 340, 740, 262, 10, fl)
+        cx, cy = self.D9
+        buzz = 0.0
+        if self.t_buzz >= 0 and t >= self.t_buzz:
+            buzz = 0.5 + 0.5 * math.sin((t - self.t_buzz) * TAU * 3.0)
+            buzz *= 1 - ramp(t, self.t_buzz + 1.6, self.t_buzz + 2.4) * 0.6
+        ctx.save()
+        ctx.arc(cx, cy, 57, 0, TAU); ctx.clip()
+        k = 0.85 if self.mode == "tumble" else 0.65
+        ctx.set_source(rgrad(cx, cy - 10, 4, 62, [(0, "#f2b15e", k), (0.6, "#b0661f", k), (1, "#4a2509", 1)]))
+        ctx.paint()
+        th = self.drum_angle(t)
+        for i, (vals, off, r) in enumerate(self.blobs):
+            if self.mode == "tumble":
+                ang = th * (0.8 + 0.1 * i) + off
+                rr = 26 + 6 * math.sin(th * 1.3 + i)
+                bx, by = cx + math.cos(ang) * rr, cy + math.sin(ang) * rr * 0.9
+            else:
+                bx, by = cx - 24 + i * 16, cy + 30 + (i % 2) * 6
+            blob(ctx, bx, by, r, th * 1.5 + off, vals, "#1e1008", 0.95)
+        setc(ctx, "#d8d2c4", 0.38); ctx.paint()
+        if buzz > 0:
+            setc(ctx, "#ffcf8a", 0.25 * buzz); ctx.paint()
+        ctx.restore()
+        setc(ctx, "#ffffff", 0.08)
+        ctx.set_line_width(5)
+        ctx.arc(cx, cy, 44, math.radians(195), math.radians(245)); ctx.stroke()
+        # LCD on dryer nine
+        lx, ly = 120 + 210 + 204 - 66, 750 + 18
+        setc(ctx, "#050607"); ctx.rectangle(lx, ly, 44, 18); ctx.fill()
+        if self.mode == "tumble":
+            label_text(ctx, lx + 22, ly + 15, "RUN", 15, "#ff3a2a", 0.9)
+        else:
+            on = buzz > 0.3 or (self.t_buzz < 0 or t < self.t_buzz) and (int(t * 1.6) % 2 == 0)
+            if on:
+                label_text(ctx, lx + 22, ly + 15, "0:00" if buzz <= 0 else "DONE", 15 if buzz <= 0 else 13,
+                           "#ff3a2a", 0.95)
+            if buzz > 0:
+                glow(ctx, lx + 22, ly + 9, 70, "#ff3a2a", 0.25 * buzz)
+
+
+class DryerDoor(Scene):
+    """Close-up of dryer nine's round door: fogged glass, an amber drum, dark lumps
+    tumbling. params.mode "stop": the drum slows at 'slowed' and stops at 'stopped'.
+    params.mode "reveal": drum still, display reads DONE; from 'clearing' a circle of fog
+    is wiped away from the inside by a hand that presses flat at 'palm'; from params.eyes_line
+    two pale eyes look out; at 'hungry' the light dies and the door comes ajar."""
+    has_dynamic = True
+    fog = 0.15
+    flicker = 0.04
+    vignette = 0.7
+    C = (540, 840)
+    R_RING, R_GLASS = 330, 250
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "stop")
+        if self.mode == "reveal":
+            self.push, self.focus = 0.2, (520 / W, 820 / H)
+        else:
+            self.push, self.focus = 0.09, (0.5, 840 / H)
+        self.fogs = fog_surface(2 * self.R_GLASS, self.p.get("seed", 9))
+        self.blobs = [(self.rng.uniform(0.72, 1.22, 11), self.rng.uniform(0, TAU), r, self.rng.uniform(0, TAU))
+                      for r in (78, 64, 92, 58, 70)]
+        self.dots = [(self.rng.uniform(0, TAU), self.rng.uniform(120, 240)) for _ in range(140)]
+        self.t_slow = self.word_time("slowed", default=self.dur * 0.4)
+        self.t_stop = self.word_time("stopped", default=self.dur * 0.7) + 0.15
+        self.t_clear = self.word_time("clearing", default=1.5)
+        self.t_palm = self.word_time("palm", default=self.t_clear + 3)
+        self.t_eyes = self.line_start(self.p.get("eyes_line", 3))
+        self.t_dark = self.word_time("hungry", default=self.dur - 1.5)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        cx, cy = self.C
+        ctx.set_source(vgrad(ctx, 0, 0, W, H, [(0, "#222a31", 1), (0.6, "#151b20", 1), (1, "#0b0e11", 1)]))
+        ctx.rectangle(0, 0, W, H); ctx.fill()
+        rng = np.random.default_rng(3)
+        for _ in range(140):
+            y = rng.uniform(0, H)
+            setc(ctx, "#ffffff", rng.uniform(0.005, 0.02))
+            ctx.rectangle(0, y, W, rng.uniform(1, 3)); ctx.fill()
+        # control strip
+        setc(ctx, "#0b0e11"); ctx.rectangle(0, 240, W, 210); ctx.fill()
+        setc(ctx, "#2c353d"); ctx.rectangle(0, 446, W, 6); ctx.fill()
+        label_text(ctx, 190, 395, "9", 150, "#cdc6b4", 0.92, font="Anton", bold=False)
+        setc(ctx, "#1a2026"); ctx.rectangle(330, 300, 90, 110); ctx.fill()
+        setc(ctx, "#020203"); ctx.rectangle(368, 318, 14, 60); ctx.fill()
+        setc(ctx, "#6b7782", 0.5); ctx.set_line_width(2); ctx.rectangle(330, 300, 90, 110); ctx.stroke()
+        label_text(ctx, 375, 402, "25¢", 20, "#8d959b", 0.8)
+        setc(ctx, "#030303"); ctx.rectangle(560, 292, 380, 120); ctx.fill()
+        setc(ctx, "#3a434b"); ctx.set_line_width(4); ctx.rectangle(560, 292, 380, 120); ctx.stroke()
+        # taped note, top right of the door
+        ctx.save(); ctx.translate(880, 560); ctx.rotate(math.radians(9))
+        setc(ctx, "#000000", 0.35); ctx.rectangle(-86, -56, 180, 124); ctx.fill()
+        setc(ctx, "#d9d3c0"); ctx.rectangle(-90, -62, 180, 124); ctx.fill()
+        setc(ctx, "#e8e2cf", 0.7); ctx.rectangle(-30, -72, 60, 20); ctx.fill()
+        ctx.select_font_face("Anonymous Pro", cairo.FONT_SLANT_ITALIC, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(30)
+        setc(ctx, "#2b2620")
+        for k, s in enumerate(("DO NOT", "OPEN")):
+            ext = extents(ctx, s)
+            ctx.move_to(-ext.width / 2 - ext.x_bearing, -8 + k * 40)
+            ctx.show_text(s)
+        ctx.restore()
+        # door ring and handle
+        R = self.R_RING
+        setc(ctx, "#000000", 0.5); ctx.arc(cx + 8, cy + 14, R + 6, 0, TAU); ctx.fill()
+        ctx.set_source(rgrad(cx - 90, cy - 110, 40, R * 1.1, [(0, "#6f7b86", 1), (0.6, "#39424b", 1), (1, "#161b20", 1)]))
+        ctx.arc(cx, cy, R, 0, TAU); ctx.fill()
+        setc(ctx, "#0a0c0e"); ctx.arc(cx, cy, self.R_GLASS + 26, 0, TAU); ctx.fill()
+        ctx.set_source(rgrad(cx, cy, self.R_GLASS, self.R_GLASS + 24, [(0, "#2a3138", 1), (1, "#0c0f12", 1)]))
+        ctx.arc(cx, cy, self.R_GLASS + 22, 0, TAU); ctx.fill()
+        setc(ctx, "#d6e2ea", 0.18); ctx.set_line_width(8)
+        ctx.arc(cx, cy, R - 20, math.radians(195), math.radians(260)); ctx.stroke()
+        setc(ctx, "#1b2127")
+        ctx.rectangle(cx + R - 30, cy - 70, 54, 140); ctx.fill()
+        setc(ctx, "#5c6670", 0.6); ctx.rectangle(cx + R - 22, cy - 60, 10, 120); ctx.fill()
+
+    def drum_angle(self, t):
+        w0 = 2.2
+        if self.mode != "stop":
+            return 0.0
+        ts, te = self.t_slow, max(self.t_stop, self.t_slow + 0.3)
+        if t < ts:
+            return w0 * t
+        if t < te:
+            u = t - ts
+            return w0 * ts + w0 * u - 0.5 * w0 / (te - ts) * u * u
+        return w0 * ts + 0.5 * w0 * (te - ts)
+
+    def dynamic(self, ctx, t):
+        cx, cy = self.C
+        rg = self.R_GLASS
+        dark = ramp(t, self.t_dark, self.t_dark + 0.08) if self.mode == "reveal" else 0.0
+        stopped = 1.0 if self.mode == "reveal" else ramp(t, self.t_stop - 0.3, self.t_stop + 0.6)
+        ctx.save()
+        ctx.arc(cx, cy, rg, 0, TAU); ctx.clip()
+        k = 1.0 - 0.25 * stopped
+        ctx.set_source(rgrad(cx, cy - 30, 10, rg * 1.05,
+                             [(0, "#f0ae5c", k), (0.55, "#a65f1d", k), (1, "#3a1c07", 1)]))
+        ctx.paint()
+        th = self.drum_angle(t)
+        # perforated drum wall + baffles
+        setc(ctx, "#2b1606", 0.55)
+        for a0, rr in self.dots:
+            a = a0 + th
+            ctx.arc(cx + math.cos(a) * rr, cy + math.sin(a) * rr, 3.2, 0, TAU)
+            ctx.new_sub_path()
+        ctx.fill()
+        setc(ctx, "#2a1405", 0.8)
+        for j in range(3):
+            a = th + TAU * j / 3
+            ctx.save(); ctx.translate(cx + math.cos(a) * (rg - 20), cy + math.sin(a) * (rg - 20)); ctx.rotate(a)
+            ctx.rectangle(-40, -22, 60, 44); ctx.fill()
+            ctx.restore()
+        # the load
+        for i, (vals, off, r, spin) in enumerate(self.blobs):
+            ang = th * (0.85 + 0.07 * i) + off
+            rr = 120 + 35 * math.sin(th * 1.2 + i * 1.7)
+            tx, ty = cx + math.cos(ang) * rr, cy + math.sin(ang) * rr
+            # resting pile at the bottom of the drum
+            px, py = cx - 140 + i * 70, cy + 150 - (i % 2) * 40
+            s = stopped
+            bx, by = tx + (px - tx) * s, ty + (py - ty) * s
+            blob(ctx, bx, by, r, th * 1.3 + spin, vals, "#1a0c05", 0.97)
+        if self.mode == "reveal":
+            self._reveal_inside(ctx, t)
+        if dark > 0:
+            setc(ctx, "#000000", 0.93 * dark); ctx.paint()
+            if t >= self.t_eyes:
+                self._eyes(ctx, t, 1.0)
+        # fog, with a wiped hole in reveal mode
+        ctx.push_group()
+        ctx.set_source_surface(self.fogs, cx - rg, cy - rg)
+        ctx.paint_with_alpha(1.0 - 0.5 * dark)
+        if self.mode == "reveal":
+            hr = 125 * ramp(t, self.t_clear, self.t_palm)
+            if hr > 1:
+                hx, hy = self._hole()
+                ctx.set_operator(cairo.OPERATOR_DEST_OUT)
+                ctx.set_source(rgrad(hx, hy, hr * 0.7, hr, [(0, "#000000", 1), (1, "#000000", 0)]))
+                ctx.arc(hx, hy, hr, 0, TAU); ctx.fill()
+                ctx.set_operator(cairo.OPERATOR_OVER)
+        ctx.pop_group_to_source()
+        ctx.paint()
+        # glass glare
+        setc(ctx, "#ffffff", 0.07)
+        ctx.move_to(cx - 210, cy - 40); ctx.line_to(cx - 120, cy - 200); ctx.line_to(cx - 70, cy - 200)
+        ctx.line_to(cx - 170, cy - 20); ctx.close_path(); ctx.fill()
+        ctx.restore()
+        # display
+        self._display(ctx, t, dark)
+        if dark > 0:
+            # the door has come off its latch
+            setc(ctx, "#000000", dark)
+            ctx.set_line_width(16)
+            ctx.arc(cx + 6, cy, self.R_RING + 6, math.radians(-55), math.radians(55)); ctx.stroke()
+
+    def _hole(self):
+        return self.C[0] - 20, self.C[1] - 30
+
+    def _reveal_inside(self, ctx, t):
+        hx, hy = self._hole()
+        a = ramp(t, self.t_clear - 0.3, self.t_clear + 0.6)
+        if a <= 0:
+            return
+        # behind the wiped glass it is darker: whatever is in there blocks the light
+        ctx.save()
+        ctx.arc(hx, hy, 150, 0, TAU); ctx.clip()
+        ctx.set_source(rgrad(hx, hy, 20, 150, [(0, "#0c0503", 0.9 * a), (1, "#0c0503", 0)]))
+        ctx.paint()
+        ctx.restore()
+        if t >= self.t_eyes:
+            self._eyes(ctx, t, ramp(t, self.t_eyes, self.t_eyes + 1.2))
+        # the hand: wiping in circles, then pressed flat
+        press = ramp(t, self.t_palm - 0.1, self.t_palm + 0.15)
+        wipe = (t - self.t_clear) * TAU * 0.55
+        ox, oy = math.cos(wipe) * 38 * (1 - press), math.sin(wipe) * 30 * (1 - press)
+        px, py = hx + 45 + ox, hy + 40 + oy
+        size = 120 + 22 * press
+        glow(ctx, px, py, 150, "#f4c48a", 0.10 * press)
+        hand(ctx, px, py, size, -8 + 10 * math.sin(wipe) * (1 - press), "#080302", a, spread=0.9 + 0.25 * press)
+
+    def _eyes(self, ctx, t, a):
+        hx, hy = self._hole()
+        ex, ey = hx - 70, hy - 50
+        blink = 0.1 if 0.0 < ((t - self.t_eyes) % 3.7) < 0.12 else 1.0
+        for dx in (-22, 22):
+            glow(ctx, ex + dx, ey, 26, "#e9efe6", 0.55 * a * blink)
+            setc(ctx, "#f4f7f0", 0.9 * a)
+            ctx.save(); ctx.translate(ex + dx, ey); ctx.scale(7, 4.5 * blink)
+            ctx.arc(0, 0, 1, 0, TAU); ctx.restore(); ctx.fill()
+
+    def _display(self, ctx, t, dark):
+        x, y = 750, 383
+        if self.mode == "stop":
+            if t < self.t_stop:
+                txt, on = "RUN", True
+            else:
+                txt, on = "0:00", int((t - self.t_stop) * 1.6) % 2 == 0
+        else:
+            txt, on = "DONE", dark < 0.5
+        if on:
+            glow(ctx, x, y - 34, 150, "#ff3a2a", 0.16)
+            label_text(ctx, x, y, txt, 96, "#ff3a2a", 0.95)
+
+
 class EndCard(Scene):
     has_dynamic = True
     fog = 0.25
@@ -615,5 +1127,7 @@ SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "laundromat": Laundromat,
+    "dryer_door": DryerDoor,
     "end_card": EndCard,
 }

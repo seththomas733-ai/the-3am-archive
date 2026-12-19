@@ -1,0 +1,162 @@
+{
+  "file_no": 2,
+  "slug": "dryer-nine",
+  "title": "Dryer Nine Has Been Running for Eleven Days Straight",
+  "description": "Archive File 002. Dryer nine at the laundromat where I work nights has been running for eleven days. Nobody fed it quarters. The owner gave me one rule: if it ever stops, call him.\n\nAn original short horror story from The 3AM Archive. A new file every night.\n\n#shorts #scarystories #horrorstories #creepy #nightshift",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "night shift",
+    "laundromat",
+    "3am",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:12 AM",
+  "scenes": [
+    {
+      "kind": "laundromat",
+      "params": {
+        "seed": 4,
+        "clock": [
+          2,
+          41
+        ],
+        "mode": "tumble"
+      },
+      "lines": [
+        {
+          "text": "Dryer nine at my laundromat has been running for eleven days straight.",
+          "pause": 0.5
+        },
+        {
+          "text": "Nobody fed it quarters. Nobody has ever come back for the load.",
+          "pause": 0.6
+        },
+        {
+          "text": "On my first night, the owner gave me one rule. If nine ever stops, call him. Don't open it.",
+          "pause": 0.5
+        },
+        {
+          "text": "So for eleven nights, I've mopped around it and kept my eyes on the floor.",
+          "pause": 0.5
+        },
+        {
+          "text": "Through the fogged glass, I can see dark shapes tumbling. Heavy, like wet coats.",
+          "pause": 0.8
+        }
+      ]
+    },
+    {
+      "kind": "dryer_door",
+      "params": {
+        "seed": 9,
+        "mode": "stop"
+      },
+      "lines": [
+        {
+          "text": "Tonight, at 3:12 AM, it slowed down.",
+          "pause": 0.8,
+          "sfx": [
+            "riser_to_next"
+          ]
+        },
+        {
+          "text": "Then it stopped.",
+          "pause": 1.0,
+          "sfx": [
+            "boom",
+            "silence"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "laundromat",
+      "params": {
+        "seed": 4,
+        "clock": [
+          3,
+          13
+        ],
+        "mode": "phone"
+      },
+      "lines": [
+        {
+          "text": "I called the owner. He picked up on the first ring, like he'd been waiting.",
+          "pause": 0.5
+        },
+        {
+          "text": "\"Did it buzz?\" he asked. I told him no. It just stopped.",
+          "pause": 0.5
+        },
+        {
+          "text": "He let out a slow breath. \"Good. Then it isn't done yet. Stay where you are.\"",
+          "pause": 0.7
+        },
+        {
+          "text": "Behind me, the dryer buzzed.",
+          "pause": 1.0,
+          "sfx": [
+            "static@buzzed",
+            "boom@buzzed"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "dryer_door",
+      "params": {
+        "seed": 9,
+        "mode": "reveal"
+      },
+      "lines": [
+        {
+          "text": "I turned around. The fog on the glass was clearing, in a slow circle, from the inside.",
+          "pause": 0.5,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "Like someone wiping it with their palm.",
+          "pause": 0.7,
+          "sfx": [
+            "palm_thud@palm"
+          ]
+        },
+        {
+          "text": "On the phone, the owner's voice went very quiet. \"I'm sorry,\" he said.",
+          "pause": 0.5,
+          "sfx": [
+            "riser_to_next"
+          ]
+        },
+        {
+          "text": "\"I don't hire night staff to mop.\"",
+          "pause": 0.6,
+          "sfx": [
+            "heartbeat_stop",
+            "silence"
+          ]
+        },
+        {
+          "text": "\"I hire them because it always comes out hungry.\"",
+          "pause": 1.6,
+          "sfx": [
+            "hit@hungry"
+          ]
+        }
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 002",
+    "line2": "CLOSED",
+    "line3": "A new file every night"
+  }
+}
