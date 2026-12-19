@@ -611,9 +611,873 @@ class EndCard(Scene):
         ctx.restore()
 
 
+# ----------------------------------------------------------------- file 002: the frozen lake
+def shanty(ctx, cx, base, s, col, win_col=None, win_a=1.0):
+    """Ice-fishing shanty seen front-on: box, shed roof, stovepipe, one window."""
+    w, h = 140 * s, 120 * s
+    x0 = cx - w / 2
+    setc(ctx, col)
+    ctx.move_to(x0 - 6 * s, base - h)
+    ctx.line_to(x0 - 6 * s, base - h - 30 * s)
+    ctx.line_to(x0 + w + 6 * s, base - h - 6 * s)
+    ctx.line_to(x0 + w + 6 * s, base - h)
+    ctx.close_path()
+    ctx.fill()
+    ctx.rectangle(x0, base - h, w, h)
+    ctx.fill()
+    ctx.rectangle(x0 + w * 0.72, base - h - 62 * s, 9 * s, 52 * s)
+    ctx.fill()
+    win = (cx - 17 * s, base - h + 34 * s, 34 * s, 28 * s)
+    if win_col:
+        x, y, ww, hh = win
+        setc(ctx, win_col, win_a)
+        ctx.rectangle(x, y, ww, hh)
+        ctx.fill()
+    return win
+
+
+def plank_wall(ctx, x0, y0, x1, y1, rng, base=(0.12, 0.08, 0.05), width=96):
+    x = x0
+    while x < x1:
+        pw = width * rng.uniform(0.85, 1.15)
+        v = rng.uniform(0.8, 1.2)
+        ctx.set_source_rgb(base[0] * v, base[1] * v, base[2] * v)
+        ctx.rectangle(x, y0, pw, y1 - y0)
+        ctx.fill()
+        for _ in range(3):
+            gx = x + rng.uniform(8, pw - 8)
+            setc(ctx, "#000000", rng.uniform(0.05, 0.12))
+            ctx.set_line_width(rng.uniform(1, 3))
+            ctx.move_to(gx, y0)
+            ctx.line_to(gx + rng.uniform(-6, 6), y1)
+            ctx.stroke()
+        setc(ctx, "#050302")
+        ctx.rectangle(x + pw - 3, y0, 4, y1 - y0)
+        ctx.fill()
+        for ny in (y0 + 120, y1 - 140):
+            setc(ctx, "#050302", 0.8)
+            ctx.arc(x + pw / 2, ny, 3.5, 0, TAU)
+            ctx.fill()
+        x += pw
+
+
+def rrect(ctx, x, y, w, h, r):
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    ctx.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    ctx.arc(x + r, y + r, r, math.pi, 1.5 * math.pi)
+    ctx.close_path()
+
+
+def shake(t, hits, amp=0.006, decay=0.18):
+    """Camera-shake offset from a list of impact times."""
+    dx = dy = 0.0
+    for th in hits:
+        if th <= t < th + 1.0:
+            k = math.exp(-(t - th) / decay)
+            dx += amp * k * math.sin((t - th) * 70)
+            dy += amp * 0.7 * k * math.cos((t - th) * 55)
+    return dx, dy
+
+
+def safe_cam(z, fx, fy):
+    lim = max(0.0, (z - 1) / (2 * z))
+    return z, min(max(fx, 0.5 - lim), 0.5 + lim), min(max(fy, 0.5 - lim), 0.5 + lim)
+
+
+class SafeScene(Scene):
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        return safe_cam(z + 0.015, fx, fy)
+
+
+class FrozenLake(SafeScene):
+    """A frozen lake at night: far treeline, five lit shanties near the horizon and
+    the narrator's own shanty in the foreground, footprints leading to it, light snow."""
+    has_dynamic = True
+    fog = 0.35
+    push = 0.08
+    focus = (0.45, 0.6)
+    FAR = [(110, 872, 0.55), (290, 850, 0.36), (560, 846, 0.3), (760, 866, 0.48), (950, 896, 0.62)]
+    MINE = (430, 1395, 2.2)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 830, [(0, "#03050a", 1), (0.6, "#0c1220", 1), (1, "#1c2638", 1)]))
+        ctx.rectangle(0, 0, W, 830)
+        ctx.fill()
+        for _ in range(170):
+            x, y = rng.uniform(0, W), rng.uniform(0, 760) ** 1.0
+            setc(ctx, "#dfe8f5", rng.uniform(0.15, 0.8))
+            ctx.arc(x, y, rng.uniform(0.7, 2.1), 0, TAU)
+            ctx.fill()
+        moon(ctx, 820, 440, 30)
+        treeline(ctx, 772, 52, "#070a10", rng, W, step=14)
+        ctx.set_source(vgrad(ctx, 0, 822, 0, H, [(0, "#2a3446", 1), (0.2, "#1d2533", 1), (1, "#0b0f16", 1)]))
+        ctx.rectangle(0, 822, W, H - 822)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(820, 980)
+        ctx.scale(1.0, 0.35)
+        glow(ctx, 0, 0, 420, "#9fb3cc", 0.16)
+        ctx.restore()
+        for _ in range(60):
+            y = 830 + (rng.random() ** 1.6) * 1050
+            k = (y - 822) / 1100
+            ww = 40 + 520 * k * rng.uniform(0.5, 1.2)
+            hh = 2 + 16 * k
+            ctx.save()
+            ctx.translate(rng.uniform(-100, W + 100), y)
+            ctx.scale(ww, hh)
+            setc(ctx, "#4a5870", rng.uniform(0.12, 0.3))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        setc(ctx, "#6a7b92", 0.35)
+        ctx.set_line_width(2)
+        for _ in range(5):
+            x, y = rng.uniform(0, W), rng.uniform(1450, 1850)
+            ctx.move_to(x, y)
+            for _ in range(6):
+                x += rng.uniform(-90, 90)
+                y += rng.uniform(-40, 40)
+                ctx.line_to(x, y)
+            ctx.stroke()
+        for cx, base, sc in self.FAR:
+            ctx.save()
+            ctx.translate(cx, base + 6 * sc)
+            ctx.scale(1.0, 0.25)
+            glow(ctx, 0, 0, 110 * sc, "#ffae55", 0.28)
+            ctx.restore()
+            x, y, w, h = shanty(ctx, cx, base, sc, "#05070b", "#f6c46e")
+            glow(ctx, x + w / 2, y + h / 2, 34 * sc + 8, "#ffc06a", 0.45)
+        # footprints to my shanty
+        cx, base, sc = self.MINE
+        for i in range(14):
+            k = i / 13
+            x = 640 + (cx + 110 - 640) * k + 40 * math.sin(k * 3)
+            y = 1900 + (base + 10 - 1900) * k
+            s = 1.0 - 0.45 * k
+            for side in (-1, 1):
+                ctx.save()
+                ctx.translate(x + side * 16 * s + (8 if i % 2 else -8) * s, y + side * 5)
+                ctx.scale(10 * s, 5 * s)
+                setc(ctx, "#05070a", 0.6)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.fill()
+                ctx.restore()
+        ctx.save()
+        ctx.translate(cx, base + 10)
+        ctx.scale(1.0, 0.22)
+        glow(ctx, 0, 0, 380, "#ffae55", 0.3)
+        ctx.restore()
+        x, y, w, h = shanty(ctx, cx, base, sc, "#04060a")
+        self.my_win = (x, y, w, h)
+        setc(ctx, "#030406")
+        ctx.rectangle(cx - 140 * sc / 2 - 8, base - 6, 140 * sc + 16, 10)
+        ctx.fill()
+        rng2 = np.random.default_rng(self.p.get("seed", 1) + 100)
+        self.snow = [(rng2.uniform(0, W), rng2.uniform(0, H), rng2.uniform(25, 70), rng2.uniform(1.2, 3.4),
+                      rng2.uniform(0, TAU)) for _ in range(90)]
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.my_win
+        flick = 0.9 + 0.1 * math.sin(t * 13) * math.sin(t * 2.3 + 1)
+        lit_window(ctx, x, y, w, h, inner="#ffd585", outer="#c27a26", frame="#04060a")
+        setc(ctx, "#000000", 1 - flick)
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        glow(ctx, x + w / 2, y + h / 2, 150, "#ffb860", 0.22 * flick)
+        # stovepipe smoke
+        cx, base, sc = self.MINE
+        px, py = cx - 70 * sc + 140 * sc * 0.72 + 4 * sc, base - 120 * sc - 62 * sc
+        for i in range(7):
+            ph = (t * 0.22 + i / 7) % 1.0
+            setc(ctx, "#8a96a8", 0.10 * (1 - ph))
+            ctx.arc(px + 40 * ph + 8 * math.sin(t + i), py - 260 * ph, 10 + 40 * ph, 0, TAU)
+            ctx.fill()
+        for x0, y0, sp, r, ph in self.snow:
+            yy = (y0 + sp * t) % self.H
+            xx = x0 + 14 * math.sin(t * 0.6 + ph)
+            setc(ctx, "#e8eef6", 0.55)
+            ctx.arc(xx, yy, r, 0, TAU)
+            ctx.fill()
+
+
+class ShantyHole(SafeScene):
+    """Inside the shanty, looking down at the ice floor: plank wall, small window,
+    hanging lantern, bucket with a camera monitor. Knocks shake the room, cracks spread
+    at 'underneath', the hole opens at 'drill' and the cable goes in at 'camera'."""
+    has_dynamic = True
+    fog = 0.12
+    flicker = 0.04
+    push = 0.07
+    focus = (0.52, 0.6)
+    HOLE = (560, 1430, 175, 60)
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        hits = [self.word_time("twice", 0, 0.0), self.word_time("twice", 0, 0.0) + 0.3,
+                self.word_time("come", 1, 0.0), self.word_time("come", 1, 0.0) + 0.3]
+        dx, dy = shake(t, hits, 0.005)
+        bx, by = shake(t, [self.word_time("underneath", 1, 0.0)], 0.012, 0.3)
+        return safe_cam(z + 0.02, fx + dx + bx, fy + dy + by)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        plank_wall(ctx, 0, 0, W, 890, rng)
+        # window with the lake outside
+        wx, wy, ww, wh = 650, 400, 250, 200
+        ctx.set_source(vgrad(ctx, 0, wy, 0, wy + wh, [(0, "#060a12", 1), (0.6, "#16202e", 1), (1, "#1b2331", 1)]))
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.fill()
+        setc(ctx, "#05070b")
+        ctx.rectangle(wx, wy + 118, ww, 10)
+        ctx.fill()
+        for dx, dy in ((40, 128), (150, 132), (205, 126)):
+            glow(ctx, wx + dx, wy + dy - 6, 16, "#ffbf66", 0.6)
+            setc(ctx, "#ffd486")
+            ctx.rectangle(wx + dx - 3, wy + dy - 9, 6, 5)
+            ctx.fill()
+        for cx, cy in ((wx, wy), (wx + ww, wy), (wx, wy + wh), (wx + ww, wy + wh)):
+            ctx.save()
+            ctx.rectangle(wx, wy, ww, wh)
+            ctx.clip()
+            glow(ctx, cx, cy, 90, "#dfe8f2", 0.35)
+            ctx.restore()
+        setc(ctx, "#0e0905")
+        ctx.set_line_width(16)
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.stroke()
+        ctx.rectangle(wx + ww / 2 - 5, wy, 10, wh)
+        ctx.fill()
+        # floor of ice
+        ctx.set_source(vgrad(ctx, 0, 880, 0, H, [(0, "#3a3c42", 1), (0.35, "#262a31", 1), (1, "#101216", 1)]))
+        ctx.rectangle(0, 880, W, H - 880)
+        ctx.fill()
+        for _ in range(40):
+            setc(ctx, "#8a96a6", rng.uniform(0.04, 0.12))
+            ctx.save()
+            ctx.translate(rng.uniform(0, W), rng.uniform(920, 1900))
+            ctx.scale(rng.uniform(40, 200), rng.uniform(4, 16))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        setc(ctx, "#070504")
+        ctx.rectangle(0, 878, W, 22)
+        ctx.fill()
+        # lantern light over everything
+        glow(ctx, 290, 440, 1100, "#ffae55", 0.2)
+        # auger leaning on the wall
+        setc(ctx, "#08090a")
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_width(12)
+        ctx.move_to(968, 1250)
+        ctx.line_to(930, 640)
+        ctx.stroke()
+        ctx.set_line_width(14)
+        ctx.move_to(880, 642)
+        ctx.line_to(985, 636)
+        ctx.stroke()
+        ctx.set_line_width(5)
+        for i in range(6):
+            yy = 1236 - i * 40
+            xx = 968 - (1250 - yy) * 38 / 610
+            ctx.save()
+            ctx.translate(xx, yy)
+            ctx.rotate(-0.35)
+            ctx.scale(42, 13)
+            ctx.arc(0, 0, 1, 0.1, math.pi - 0.1)
+            ctx.restore()
+            ctx.stroke()
+        setc(ctx, "#3b4048", 0.5)
+        ctx.set_line_width(3)
+        ctx.move_to(963, 1240)
+        ctx.line_to(927, 660)
+        ctx.stroke()
+        # bucket and the monitor on it
+        setc(ctx, "#0c0d10")
+        ctx.move_to(118, 1150)
+        ctx.line_to(302, 1150)
+        ctx.line_to(288, 1340)
+        ctx.line_to(132, 1340)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#2b2f36", 0.8)
+        ctx.rectangle(112, 1146, 196, 10)
+        ctx.fill()
+        setc(ctx, "#121418")
+        rrect(ctx, 138, 1040, 146, 110, 12)
+        ctx.fill()
+        setc(ctx, "#030404")
+        ctx.rectangle(152, 1054, 118, 78)
+        ctx.fill()
+        # where the hole will be: a scuffed ring
+        x, y, rx, ry = self.HOLE
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(rx + 10, ry + 4)
+        setc(ctx, "#a9b4c0", 0.12)
+        ctx.set_line_width(0.06)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.stroke()
+        ctx.restore()
+        rng3 = np.random.default_rng(self.p.get("seed", 1) + 7)
+        self.cracks = []
+        for i in range(9):
+            a = TAU * i / 9 + rng3.uniform(-0.2, 0.2)
+            pts, r = [], 1.0
+            for _ in range(6):
+                r += rng3.uniform(0.25, 0.6)
+                aa = a + rng3.uniform(-0.12, 0.12)
+                pts.append((x + math.cos(aa) * rx * r, y + math.sin(aa) * ry * r))
+            self.cracks.append(pts)
+        self.shavings = [(x + math.cos(a) * rx * rr, y + math.sin(a) * ry * rr, rng3.uniform(2, 6))
+                         for a, rr in zip(rng3.uniform(0, TAU, 160), rng3.uniform(1.08, 1.7, 160))]
+
+    def dynamic(self, ctx, t):
+        x, y, rx, ry = self.HOLE
+        t_crack = self.word_time("underneath", 1, self.dur * 0.3)
+        t_drill = self.word_time("drill", 3, self.dur * 0.7)
+        t_cam = self.word_time("camera", 3, self.dur * 0.85)
+        # lantern
+        sw = math.radians(3 * math.sin(t * 1.3))
+        for th in (self.word_time("underneath", 1, -9),):
+            if th <= t < th + 2:
+                sw += math.radians(9 * math.exp(-(t - th) / 0.5) * math.sin((t - th) * 9))
+        ctx.save()
+        ctx.translate(290, 0)
+        ctx.rotate(sw)
+        setc(ctx, "#060606")
+        ctx.set_line_width(4)
+        ctx.move_to(0, 0)
+        ctx.line_to(0, 330)
+        ctx.stroke()
+        ctx.set_line_width(5)
+        ctx.arc(0, 380, 48, math.pi, TAU)
+        ctx.stroke()
+        flick = 0.9 + 0.1 * math.sin(t * 19) * math.sin(t * 3.7)
+        glow(ctx, 0, 410, 190, "#ffb45c", 0.45 * flick)
+        ctx.set_source(rgrad(0, 410, 4, 40, [(0, "#fff1c8", 1), (0.6, "#ffbe62", 1), (1, "#c47a2a", 1)]))
+        ctx.save()
+        ctx.translate(0, 412)
+        ctx.scale(34, 44)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#0a0a0a")
+        ctx.rectangle(-38, 358, 76, 14)
+        ctx.rectangle(-42, 452, 84, 18)
+        ctx.fill()
+        ctx.restore()
+        # cracks under the floor
+        k = ramp(t, t_crack, t_crack + 0.35)
+        if k > 0:
+            setc(ctx, "#d5dee8", 0.42)
+            ctx.set_line_width(2.2)
+            for pts in self.cracks:
+                n = max(1, int(len(pts) * k))
+                ctx.move_to(x, y)
+                for px, py in pts[:n]:
+                    ctx.line_to(px, py)
+                ctx.stroke()
+        # the hole
+        h = ramp(t, t_drill, t_drill + 0.5)
+        if h > 0:
+            for sx, sy, r in self.shavings:
+                setc(ctx, "#d9e1ea", 0.55 * h)
+                ctx.arc(sx, sy, r, 0, TAU)
+                ctx.fill()
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(rx * (0.6 + 0.4 * h), ry * (0.6 + 0.4 * h))
+            setc(ctx, "#c5d0db", 0.8 * h)
+            ctx.arc(0, 0, 1.13, 0, TAU)
+            ctx.fill()
+            ctx.set_source(rgrad(0, -0.2, 0.1, 1.0, [(0, "#0d1a24", h), (1, "#010203", h)]))
+            ctx.arc(0, 0, 1.0, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            for i in range(3):
+                ph = (t * 0.4 + i / 3) % 1
+                setc(ctx, "#ffcf8a", 0.16 * h * (1 - ph))
+                ctx.set_line_width(2)
+                ctx.save()
+                ctx.translate(x - 50, y - 12)
+                ctx.scale(30 + 90 * ph, 8 + 22 * ph)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.stroke()
+        # monitor and cable
+        c = ramp(t, t_cam, t_cam + 0.4)
+        if c > 0:
+            ctx.set_source(rgrad(211, 1093, 5, 80, [(0, "#7fd3a0", c), (1, "#1f5a3a", c)]))
+            ctx.rectangle(152, 1054, 118, 78)
+            ctx.fill()
+            glow(ctx, 211, 1093, 160, "#6fd39a", 0.18 * c)
+            drop = ramp(t, t_cam, t_cam + 1.2)
+            setc(ctx, "#030303", c)
+            ctx.set_line_width(6)
+            ctx.move_to(270, 1150)
+            ctx.curve_to(360, 1420, 470, 1380, x + 10, y - 10 + 40 * (1 - drop))
+            ctx.stroke()
+
+
+class IceCamera(SafeScene):
+    """Close-up of the underwater camera monitor, looking up at the underside of the ice.
+    Handprints appear at line 1, a hand slides in at line 3, knocks at 'knocks', the
+    feed dies at 'black'."""
+    has_dynamic = True
+    fog = 0.05
+    flicker = 0.03
+    push = 0.06
+    focus = (0.5, 0.45)
+    SCR = (140, 380, 800, 960)
+    HOLE = (560, 468)
+    ICE_END = 820
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        tk = self.word_time("knocks", 4, -9)
+        dx, dy = shake(t, [tk, tk + 0.3], 0.007)
+        return safe_cam(z + 0.02, fx + dx, fy + dy)
+
+    def _ice_y(self, d):
+        return self.SCR[1] + (self.ICE_END - self.SCR[1]) * (d ** 0.75)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#0b0806")
+        glow(ctx, 160, 200, 900, "#ffae55", 0.14)
+        # device body
+        setc(ctx, "#15171b")
+        rrect(ctx, 90, 320, 900, 1200, 46)
+        ctx.fill()
+        setc(ctx, "#262a30", 0.9)
+        ctx.set_line_width(4)
+        rrect(ctx, 92, 322, 896, 1196, 44)
+        ctx.stroke()
+        setc(ctx, "#050607")
+        rrect(ctx, 126, 366, 828, 988, 16)
+        ctx.fill()
+        for i, bx in enumerate((400, 540, 680)):
+            setc(ctx, "#0a0b0d")
+            ctx.arc(bx, 1435, 34, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#30353c", 0.8)
+            ctx.set_line_width(3)
+            ctx.arc(bx, 1435, 34, 0, TAU)
+            ctx.stroke()
+        ctx.select_font_face("Anonymous Pro")
+        ctx.set_font_size(24)
+        setc(ctx, "#5d636c")
+        ctx.move_to(150, 1442)
+        ctx.show_text("CAM-1")
+        setc(ctx, "#2bd46a")
+        ctx.arc(860, 1435, 7, 0, TAU)
+        ctx.fill()
+        # screen: underside of the ice, then open water
+        x, y, w, h = self.SCR
+        ctx.save()
+        ctx.rectangle(x, y, w, h)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#8dbaa0", 1), (0.46, "#2f5b49", 1),
+                                                  (0.5, "#24493b", 1), (1, "#06120c", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for _ in range(70):
+            d = rng.random()
+            yy = self._ice_y(d)
+            ctx.save()
+            ctx.translate(rng.uniform(x - 60, x + w + 60), yy)
+            ctx.scale((220 - 170 * d) * rng.uniform(0.5, 1.4), (26 - 20 * d) * rng.uniform(0.5, 1.4))
+            setc(ctx, "#d6f2df" if rng.random() < 0.5 else "#123326", rng.uniform(0.04, 0.12))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        hx, hy = self.HOLE
+        for i in range(5):
+            a = -0.5 + i * 0.25
+            setc(ctx, "#e8fff0", 0.05)
+            ctx.move_to(hx - 40, hy)
+            ctx.line_to(hx + 40, hy)
+            ctx.line_to(hx + 40 + math.sin(a) * 900 + 120, hy + 900)
+            ctx.line_to(hx - 40 + math.sin(a) * 900 - 120, hy + 900)
+            ctx.close_path()
+            ctx.fill()
+        glow(ctx, hx, hy, 220, "#f2fff5", 0.55)
+        ctx.save()
+        ctx.translate(hx, hy)
+        ctx.scale(92, 38)
+        setc(ctx, "#fbfffc")
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+        setc(ctx, "#04100a", 0.9)
+        ctx.set_line_width(6)
+        ctx.move_to(hx + 4, hy)
+        ctx.line_to(hx + 70, y)
+        ctx.stroke()
+        ctx.restore()
+        # handprints, pre-rendered and faded in later
+        self.prints = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        pc = cairo.Context(self.prints)
+        pc.rectangle(x, y, w, h)
+        pc.clip()
+        r2 = np.random.default_rng(self.p.get("seed", 1) + 31)
+        placed = []
+        tries = 0
+        while len(placed) < 46 and tries < 6000:
+            tries += 1
+            d = 0.03 + 0.9 * r2.random() ** 1.3
+            u = r2.uniform(-1.15, 1.15)
+            sz = 105 * (1 - 0.72 * d)
+            px = hx + u * (1 - 0.5 * d) * 560
+            py = self._ice_y(d)
+            if py < y + 70 and abs(px - (x + w / 2)) < 330:
+                continue
+            if math.hypot(px - hx, (py - hy) * 2.2) < 170:
+                continue
+            if any(math.hypot(px - qx, py - qy) < 0.95 * max(sz, qs) for qx, qy, qs in placed):
+                continue
+            placed.append((px, py, sz))
+            ang = 70 + r2.uniform(-35, 35) + (180 if r2.random() < 0.15 else 0)
+            hand(pc, px, py, sz, ang, "#0a1f16", r2.uniform(0.5, 0.72), spread=r2.uniform(1.05, 1.35))
+        self.prints.flush()
+        # scanlines + screen vignette
+        self.scan = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        sc2 = cairo.Context(self.scan)
+        setc(sc2, "#000000", 0.16)
+        for yy in range(y, y + h, 4):
+            sc2.rectangle(x, yy, w, 1.6)
+        sc2.fill()
+        sc2.set_source(rgrad(x + w / 2, y + h / 2, h * 0.3, h * 0.72,
+                             [(0, "#000000", 0), (1, "#000000", 0.6)]))
+        sc2.rectangle(x, y, w, h)
+        sc2.fill()
+        self.scan.flush()
+        r3 = np.random.default_rng(5)
+        self.motes = [(r3.uniform(x, x + w), r3.uniform(y, y + h), r3.uniform(4, 16), r3.uniform(1, 3), r3.uniform(0, TAU))
+                      for _ in range(70)]
+        self.fish = [(260, 1000, 22, 0.0), (620, 1120, -16, 1.2), (820, 940, 12, 2.3)]
+
+    def _perch(self, ctx, x, y, s, flip, t, ph):
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(flip * s, s)
+        wig = math.sin(t * 6 + ph) * 0.25
+        setc(ctx, "#0b2018", 0.8)
+        ctx.save()
+        ctx.scale(46, 15)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.move_to(-40, 0)
+        ctx.line_to(-70, -16 + 10 * wig)
+        ctx.line_to(-70, 16 + 10 * wig)
+        ctx.close_path()
+        ctx.fill()
+        ctx.move_to(-10, -12)
+        ctx.line_to(8, -26)
+        ctx.line_to(22, -12)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.SCR
+        hx, hy = self.HOLE
+        t_hp = self.line_start(1)
+        t_hand = self.line_start(3)
+        t_hand_end = self.line_start(4)
+        t_kn = self.word_time("knocks", 4, self.line_start(4))
+        t_blk = self.word_time("black", 5, self.line_start(5))
+        ctx.save()
+        ctx.rectangle(x, y, w, h)
+        ctx.clip()
+        for mx, my, sp, r, ph in self.motes:
+            yy = y + (my - y + sp * t) % h
+            setc(ctx, "#cfeedd", 0.22)
+            ctx.arc(mx + 8 * math.sin(t * 0.7 + ph), yy, r, 0, TAU)
+            ctx.fill()
+        flee = max(0.0, t - t_hp)
+        for fx, fy, v, ph in self.fish:
+            xx = fx + v * t + (v * 14) * flee
+            self._perch(ctx, xx, fy + 10 * math.sin(t * 0.8 + ph), 1.0, 1 if v > 0 else -1, t, ph)
+        a = ramp(t, t_hp - 0.05, t_hp + 0.6)
+        if a > 0:
+            ctx.set_source_surface(self.prints, 0, 0)
+            ctx.paint_with_alpha(a)
+        if t >= t_hand:
+            k = ramp(t, t_hand, t_hand_end)
+            px = 1040 + (hx + 175 - 1040) * k
+            py = hy + 150 - 40 * k
+            if t >= t_kn:
+                for th in (t_kn, t_kn + 0.3):
+                    if th <= t < th + 0.25:
+                        q = (t - th) / 0.25
+                        py += 34 * math.sin(math.pi * q) * (1 if q < 1 else 0)
+            col = "#04100b"
+            setc(ctx, col, 0.95)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_line_width(70)
+            ctx.move_to(px + 80, py + 40)
+            ctx.line_to(px + 420, py + 230)
+            ctx.stroke()
+            hand(ctx, px, py, 215, -62, col, 0.95, spread=1.15)
+        if t >= t_kn:
+            for th in (t_kn, t_kn + 0.3):
+                if th <= t < th + 0.2:
+                    setc(ctx, "#eafff0", 0.18 * (1 - (t - th) / 0.2))
+                    ctx.rectangle(x, y, w, h)
+                    ctx.fill()
+        rng = np.random.default_rng(int(t * 30) + 1)
+        for _ in range(140):
+            setc(ctx, "#e4ffe9", rng.uniform(0.05, 0.22))
+            ctx.rectangle(rng.uniform(x, x + w), rng.uniform(y, y + h), rng.uniform(1, 4), rng.uniform(1, 3))
+        ctx.fill()
+        ctx.set_source_surface(self.scan, 0, 0)
+        ctx.paint()
+        # on-screen display
+        ctx.select_font_face("Anonymous Pro")
+        ctx.set_font_size(32)
+        setc(ctx, "#e2fbe6", 0.85)
+        ctx.move_to(x + 30, y + 52)
+        ctx.show_text("CAM 1   DEPTH 14.2 FT")
+        ctx.move_to(x + w - 120, y + 52)
+        ctx.show_text("34°F")
+        secs = 37 + int(t)
+        ctx.move_to(x + 30, y + h - 30)
+        ctx.show_text(f"02:{14 + secs // 60:02d}:{secs % 60:02d}")
+        if int(t * 1.6) % 2 == 0:
+            setc(ctx, "#ff3b30", 0.9)
+            ctx.arc(x + w - 132, y + h - 41, 9, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#e2fbe6", 0.85)
+            ctx.move_to(x + w - 112, y + h - 30)
+            ctx.show_text("REC")
+        # signal dies
+        if t >= t_blk - 0.05:
+            k = (t - t_blk + 0.05) / 0.4
+            if k < 1:
+                rr = np.random.default_rng(int(t * 60) + 7)
+                for _ in range(40):
+                    v = rr.uniform(0.2, 1.0)
+                    ctx.set_source_rgba(v, v, v, 0.8)
+                    ctx.rectangle(x, rr.uniform(y, y + h), w, rr.uniform(2, 30))
+                    ctx.fill()
+            else:
+                setc(ctx, "#020303")
+                ctx.rectangle(x, y, w, h)
+                ctx.fill()
+                if True:
+                    ctx.set_font_size(54)
+                    e = extents(ctx, "NO SIGNAL")
+                    setc(ctx, "#d8d8d8", 0.85)
+                    ctx.move_to(x + w / 2 - e.width / 2 - e.x_bearing, y + 330)
+                    ctx.show_text("NO SIGNAL")
+        ctx.restore()
+        setc(ctx, "#ffffff", 0.035)
+        ctx.move_to(x + 80, y)
+        ctx.line_to(x + 300, y)
+        ctx.line_to(x + 40, y + h)
+        ctx.line_to(x - 180, y + h)
+        ctx.close_path()
+        ctx.fill()
+
+
+class ShantyDoor(SafeScene):
+    """Inside the shanty, facing the door and a small window. The lanterns across the lake
+    go dark one by one from 'dark' (line 0); two knocks shake the door (params.door_line,
+    word 'knocks'); from params.seep_line, lake water seeps in under the door."""
+    has_dynamic = True
+    fog = 0.08
+    flicker = 0.05
+    push = 0.04
+    DOOR = (150, 430, 400, 1020)
+    WIN = (640, 520, 300, 250)
+    LIGHTS = [(690, 650, 0.8), (745, 640, 0.6), (812, 646, 0.7), (868, 656, 1.0), (905, 642, 0.55)]
+
+    def _times(self):
+        dl = self.p.get("door_line", 2)
+        sl = self.p.get("seep_line", 3)
+        t_dark = self.word_time("dark", 0, self.line_start(0) + 1.5)
+        t_k = self.word_time("knocks", dl, self.line_start(dl))
+        return t_dark, t_k, self.line_start(sl)
+
+    def camera(self, t):
+        t_dark, t_k, t_seep = self._times()
+        k = smooth(t / max(self.dur, 0.01))
+        s = ramp(t, t_seep - 0.3, t_seep + 3.2)
+        z = 1 + 0.04 * k + 0.2 * s
+        fx = 0.5 + (0.36 - 0.5) * s
+        fy = 0.5 + (0.66 - 0.5) * s
+        dx, dy = shake(t, [t_k, t_k + 0.3], 0.004)
+        return safe_cam(z + 0.02, fx + dx, fy + dy)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        plank_wall(ctx, 0, 0, W, 1452, rng, base=(0.11, 0.075, 0.045))
+        ctx.set_source(vgrad(ctx, 0, 1450, 0, H, [(0, "#34363c", 1), (0.4, "#1f2227", 1), (1, "#0e1013", 1)]))
+        ctx.rectangle(0, 1450, W, H - 1450)
+        ctx.fill()
+        for _ in range(25):
+            setc(ctx, "#8a96a6", rng.uniform(0.04, 0.1))
+            ctx.save()
+            ctx.translate(rng.uniform(0, W), rng.uniform(1470, 1900))
+            ctx.scale(rng.uniform(60, 240), rng.uniform(4, 14))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+        x, y, w, h = self.DOOR
+        setc(ctx, "#060403")
+        ctx.rectangle(x - 22, y - 22, w + 44, h + 22)
+        ctx.fill()
+        # gap under the door: moonlit snow outside
+        setc(ctx, "#9fb4c9", 0.9)
+        ctx.rectangle(x + 10, y + h - 2, w - 20, 12)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(x + w / 2, y + h + 14)
+        ctx.scale(1.0, 0.12)
+        glow(ctx, 0, 0, 260, "#9fb4c9", 0.3)
+        ctx.restore()
+        # window and the lake
+        wx, wy, ww, wh = self.WIN
+        ctx.set_source(vgrad(ctx, 0, wy, 0, wy + wh, [(0, "#04070d", 1), (0.5, "#111a28", 1), (1, "#1b2331", 1)]))
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.fill()
+        setc(ctx, "#05070b")
+        ctx.rectangle(wx, wy + 122, ww, 12)
+        ctx.fill()
+        for lx, ly, s in self.LIGHTS:
+            setc(ctx, "#04060a")
+            ctx.rectangle(lx - 14 * s, ly - 20 * s, 28 * s, 22 * s)
+            ctx.fill()
+        for _ in range(30):
+            setc(ctx, "#dfe8f5", rng.uniform(0.2, 0.7))
+            ctx.arc(rng.uniform(wx, wx + ww), rng.uniform(wy, wy + 100), rng.uniform(0.6, 1.6), 0, TAU)
+            ctx.fill()
+        # lantern light from up right
+        glow(ctx, 1020, 260, 1300, "#ffae55", 0.2)
+        # the door itself, pre-rendered so it can rattle
+        self.door = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        dc = cairo.Context(self.door)
+        plank_wall(dc, 0, 0, w, h, np.random.default_rng(77), base=(0.15, 0.1, 0.06), width=100)
+        dc.set_source(rgrad(w + 300, -200, 100, 1400, [(0, "#ffae55", 0.18), (1, "#ffae55", 0)]))
+        dc.rectangle(0, 0, w, h)
+        dc.fill()
+        setc(dc, "#0b0704")
+        for by in (150, h - 190):
+            dc.rectangle(0, by, w, 46)
+        dc.fill()
+        dc.set_line_width(46)
+        dc.move_to(20, h - 170)
+        dc.line_to(w - 20, 196)
+        dc.stroke()
+        setc(dc, "#050505")
+        for by in (160, h - 180):
+            dc.rectangle(-4, by + 6, 120, 30)
+        dc.fill()
+        dc.set_line_width(10)
+        dc.arc(w - 70, h * 0.5, 28, -math.pi / 2, math.pi / 2)
+        dc.stroke()
+        dc.rectangle(w - 82, h * 0.5 - 40, 18, 80)
+        dc.fill()
+        self.door.flush()
+        r2 = np.random.default_rng(3)
+        self.dust = [(r2.uniform(x, x + w), r2.uniform(0, 0.25), r2.uniform(1.5, 3.5)) for _ in range(40)]
+
+    def dynamic(self, ctx, t):
+        t_dark, t_k, t_seep = self._times()
+        x, y, w, h = self.DOOR
+        wx, wy, ww, wh = self.WIN
+        # lights across the lake, going out one by one
+        ctx.save()
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.clip()
+        order = [3, 0, 4, 1, 2]
+        for n, i in enumerate(order):
+            lx, ly, s = self.LIGHTS[i]
+            off = t_dark + n * 0.55
+            on = 1 - ramp(t, off, off + 0.15)
+            if on > 0:
+                f = on * (0.9 + 0.1 * math.sin(t * 11 + i))
+                glow(ctx, lx, ly - 10 * s, 34 * s, "#ffbf66", 0.6 * f)
+                setc(ctx, "#ffd486", f)
+                ctx.rectangle(lx - 5 * s, ly - 15 * s, 10 * s, 7 * s)
+                ctx.fill()
+        for cx, cy in ((wx, wy), (wx + ww, wy), (wx, wy + wh), (wx + ww, wy + wh)):
+            glow(ctx, cx, cy, 110, "#dfe8f2", 0.3)
+        ctx.restore()
+        setc(ctx, "#0e0905")
+        ctx.set_line_width(18)
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.stroke()
+        ctx.rectangle(wx + ww / 2 - 6, wy, 12, wh)
+        ctx.rectangle(wx, wy + wh / 2 - 6, ww, 12)
+        ctx.fill()
+        # something standing outside, blocking the gap
+        fa = ramp(t, t_k - 0.4, t_k)
+        if fa > 0:
+            for fx0 in (x + 135, x + 245):
+                setc(ctx, "#020203", fa)
+                ctx.rectangle(fx0, y + h - 2, 62, 12)
+                ctx.fill()
+        # the door rattles on each knock
+        dx = 0.0
+        for th in (t_k, t_k + 0.3):
+            if th <= t < th + 0.3:
+                dx += 5 * math.exp(-(t - th) / 0.07) * math.sin((t - th) * 90)
+        ctx.set_source_surface(self.door, x + dx, y)
+        ctx.paint()
+        if t >= t_k:
+            for dx0, d0, r in self.dust:
+                fall = (t - t_k) - d0
+                if 0 < fall < 1.6:
+                    setc(ctx, "#cdbfa8", 0.5 * (1 - fall / 1.6))
+                    ctx.arc(dx0 + 10 * math.sin(fall * 3 + r), y + 260 * fall * fall + 4, r, 0, TAU)
+                    ctx.fill()
+        # lake water seeping in under the door
+        k = ramp(t, t_seep, t_seep + 3.0)
+        if k > 0:
+            ctx.save()
+            ctx.rectangle(0, y + h + 6, self.W, self.H)
+            ctx.clip()
+            cx, cy = x + w / 2, y + h + 6
+            ctx.save()
+            ctx.translate(cx, cy)
+            ctx.scale(70 + 250 * k, 10 + 120 * k)
+            ctx.set_source(rgrad(0, 0, 0.1, 1.0, [(0, "#020406", 0.92), (0.85, "#05090d", 0.85), (1, "#05090d", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            for i, (ox, sx) in enumerate(((-0.55, 0.35), (0.5, 0.3), (0.05, 0.5))):
+                ctx.save()
+                ctx.translate(cx + ox * (70 + 250 * k), cy + (20 + 60 * k) * (0.6 + 0.3 * i))
+                ctx.scale((60 + 120 * k) * sx * 2, (6 + 40 * k) * 0.8)
+                setc(ctx, "#04070a", 0.8 * k)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.fill()
+                ctx.restore()
+            ctx.save()
+            ctx.translate(cx + 90 * k, cy + 30 + 40 * k)
+            ctx.scale(90 * k + 1, 3.5 * k + 0.5)
+            setc(ctx, "#ffcf8a", 0.12 * k * (0.85 + 0.15 * math.sin(t * 2.2)))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            ctx.restore()
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "frozen_lake": FrozenLake,
+    "shanty_hole": ShantyHole,
+    "ice_camera": IceCamera,
+    "shanty_door": ShantyDoor,
     "end_card": EndCard,
 }
