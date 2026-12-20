@@ -1,0 +1,66 @@
+{
+  "file_no": 3,
+  "slug": "frozen-lake-knocking",
+  "title": "Something Under the Frozen Lake Is Knocking Back",
+  "description": "Archive File 003. I'm ice fishing alone, a mile from shore. I tap my boot on the ice twice. Something underneath knocks back.\n\nAn original short horror story from The 3AM Archive. New files every day.\n\n#shorts #scarystories #horrorstories #creepy #icefishing",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "frozen lake",
+    "ice fishing",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "-14\u00b0F",
+  "scenes": [
+    {
+      "kind": "frozen_lake",
+      "params": {"knock_line": 3, "seed": 5},
+      "lines": [
+        {"text": "Something under the frozen lake is knocking back.", "pause": 0.6},
+        {"text": "I'm ice fishing alone tonight, in a plywood shanty a mile from shore.", "pause": 0.5},
+        {"text": "Out of habit, I tap my boot on the ice. Twice.", "pause": 0.7},
+        {"text": "Two knocks answer. From underneath.", "pause": 0.9, "sfx": ["knock2"]}
+      ]
+    },
+    {
+      "kind": "ice_hole",
+      "params": {"my_knock_line": 1, "answer_line": 2, "seed": 9},
+      "lines": [
+        {"text": "Sound does strange things on a frozen lake. I know that. The ice groans and pops all night.", "pause": 0.5},
+        {"text": "So I kneel by the hole I drilled and knock three times, slow.", "pause": 0.7},
+        {"text": "Three knocks come back, right under my hand.", "pause": 0.9, "sfx": ["knock"]}
+      ]
+    },
+    {
+      "kind": "under_ice",
+      "params": {"seed": 4},
+      "lines": [
+        {"text": "I kill the lantern and shine my flashlight straight down through the black ice.", "pause": 0.6},
+        {"text": "There's a man under it.", "pause": 0.8, "sfx": ["boom"]},
+        {"text": "He's pressed flat against the ice, pounding with both fists, mouthing one word over and over.", "pause": 0.5, "sfx": ["palm_thud@pounding", "heartbeat_start"]},
+        {"text": "Out.", "pause": 0.9},
+        {"text": "Then the bubbles slide off his face, and I see the orange hat. My hat. My coat. My face.", "pause": 0.9}
+      ]
+    },
+    {
+      "kind": "ice_hole",
+      "params": {"prints": true, "seed": 9},
+      "lines": [
+        {"text": "I look back at the hole. It's wider than I drilled it.", "pause": 0.5},
+        {"text": "Wet footprints lead out of the water, across the ice, to my boots.", "pause": 0.7},
+        {"text": "I'm not cold. I haven't been cold all night.", "pause": 0.8, "sfx": ["heartbeat_stop", "riser_to_next"]},
+        {"text": "Not since I climbed out.", "pause": 1.6, "sfx": ["hit"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 003",
+    "line2": "CLOSED",
+    "line3": "New files every day"
+  }
+}

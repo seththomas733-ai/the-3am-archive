@@ -561,6 +561,737 @@ class Binoculars(Scene):
             ctx.fill()
 
 
+def crack_path(rng, x, y, ang, length, steps, jitter=0.45):
+    pts = [(x, y)]
+    seg = length / steps
+    for _ in range(steps):
+        ang += rng.uniform(-jitter, jitter)
+        x += math.cos(ang) * seg
+        y += math.sin(ang) * seg
+        pts.append((x, y))
+    return pts
+
+
+def poly(ctx, pts):
+    ctx.move_to(*pts[0])
+    for p in pts[1:]:
+        ctx.line_to(*p)
+
+
+class FrozenLake(Scene):
+    """(File 003) A lone plywood ice-fishing shanty far out on a frozen lake at night:
+    warm light in its window, snow blowing across the ice. On params.knock_line the
+    window light jumps and a crack runs out from under the shanty, one step per knock."""
+    has_dynamic = True
+    fog = 0.3
+    push = 0.15
+    focus = (540 / 1080, 900 / 1920)
+    HORIZON = 790
+    BASE = 990
+    WIN = (590, 846, 58, 50)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        hz = self.HORIZON
+        ctx.set_source(vgrad(ctx, 0, 0, 0, hz, [(0, "#03050a", 1), (0.55, "#0a1220", 1), (1, "#1c2a3e", 1)]))
+        ctx.rectangle(0, 0, W, hz + 5)
+        ctx.fill()
+        for _ in range(190):
+            x, y = rng.uniform(0, W), rng.uniform(240, hz - 30)
+            setc(ctx, "#dfe6f0", rng.uniform(0.15, 0.75))
+            ctx.arc(x, y, rng.uniform(0.6, 2.1), 0, TAU)
+            ctx.fill()
+        moon(ctx, 830, 470, 30)
+        treeline(ctx, hz - 46, 44, "#070b11", rng, W, step=11)
+        # the ice
+        ctx.set_source(vgrad(ctx, 0, hz, 0, H, [(0, "#3d4d63", 1), (0.12, "#2c3a4e", 1),
+                                                (0.45, "#18212e", 1), (1, "#07090d", 1)]))
+        ctx.rectangle(0, hz, W, H - hz)
+        ctx.fill()
+        # moonlight smear on the ice
+        ctx.save()
+        ctx.translate(830, hz + 120)
+        ctx.scale(0.35, 1.0)
+        glow(ctx, 0, 0, 260, "#9fb3cc", 0.18)
+        ctx.restore()
+        # wind-blown snow streaks, bigger toward the viewer
+        for _ in range(260):
+            y = hz + (H - hz) * rng.random() ** 1.6
+            k = (y - hz) / (H - hz)
+            x = rng.uniform(-100, W + 100)
+            lw = 40 + 260 * k * rng.uniform(0.5, 1.4)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(lw, 2 + 9 * k)
+            setc(ctx, "#a9b9cc", rng.uniform(0.03, 0.09) * (1.2 - k))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+        # old pressure cracks in the foreground
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for _ in range(7):
+            pts = crack_path(rng, rng.uniform(0, W), rng.uniform(1250, 1800), rng.uniform(-0.4, 0.4) + (math.pi if rng.random() < 0.5 else 0), rng.uniform(200, 500), 9)
+            setc(ctx, "#020304", 0.55)
+            ctx.set_line_width(2.5)
+            poly(ctx, pts)
+            ctx.stroke()
+            setc(ctx, "#7f93ab", 0.10)
+            ctx.set_line_width(1.2)
+            poly(ctx, [(x + 1, y + 2) for x, y in pts])
+            ctx.stroke()
+        # the shanty
+        b = self.BASE
+        ctx.save()
+        ctx.translate(540, b + 6)
+        ctx.scale(1.0, 0.12)
+        glow(ctx, 0, 0, 260, "#000000", 0.75)
+        ctx.restore()
+        setc(ctx, "#0c0e12")
+        ctx.move_to(400, b)
+        ctx.line_to(400, 760)
+        ctx.line_to(690, 790)
+        ctx.line_to(690, b)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#070809")
+        ctx.move_to(388, 752)
+        ctx.line_to(704, 785)
+        ctx.line_to(704, 797)
+        ctx.line_to(388, 764)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#15181e")
+        for xx in range(430, 690, 44):
+            ctx.rectangle(xx, 770 + (xx - 400) * 0.1, 2, b - 772 - (xx - 400) * 0.1)
+        ctx.fill()
+        # door with a sliver of light at its edge
+        setc(ctx, "#08090b")
+        ctx.rectangle(428, 840, 92, b - 840)
+        ctx.fill()
+        setc(ctx, "#f0a850", 0.55)
+        ctx.rectangle(519, 842, 3, b - 844)
+        ctx.fill()
+        # stovepipe
+        setc(ctx, "#06070a")
+        ctx.rectangle(640, 700, 16, 90)
+        ctx.rectangle(634, 696, 28, 10)
+        ctx.fill()
+        # lantern light spilling onto the ice
+        ctx.save()
+        ctx.translate(560, b + 26)
+        ctx.scale(1.0, 0.16)
+        glow(ctx, 0, 0, 220, "#f0a850", 0.28)
+        ctx.restore()
+        # sled and auger beside it
+        setc(ctx, "#08090c")
+        ctx.move_to(712, b - 4)
+        ctx.line_to(812, b - 4)
+        ctx.curve_to(830, b - 4, 836, b - 22, 826, b - 30)
+        ctx.line_to(712, b - 30)
+        ctx.close_path()
+        ctx.fill()
+        ctx.set_line_width(6)
+        ctx.move_to(352, b + 4)
+        ctx.line_to(346, 868)
+        ctx.stroke()
+        ctx.set_line_width(7)
+        ctx.move_to(316, 872)
+        ctx.line_to(378, 864)
+        ctx.stroke()
+        # pre-baked snow particles
+        self.snow = [(rng.uniform(0, W), rng.uniform(300, 1700), rng.uniform(1.2, 3.6), rng.uniform(90, 220), rng.uniform(0, TAU))
+                     for _ in range(140)]
+        k_line = self.p.get("knock_line")
+        self.knocks = []
+        if k_line is not None:
+            t0 = self.line_start(k_line)
+            self.knocks = [t0, t0 + 0.3]
+        self.crack = crack_path(np.random.default_rng(3), 548, b + 8, math.pi / 2 + 0.25, 560, 14, 0.35)
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.WIN
+        jump = 0.0
+        for tk in self.knocks:
+            if t >= tk:
+                jump = max(jump, math.exp(-(t - tk) / 0.18))
+        flick = 0.9 + 0.1 * math.sin(t * 13.0) * math.sin(t * 2.3) - 0.55 * jump
+        glow(ctx, x + w / 2, y + h / 2, 120, "#f0b45a", 0.22 * flick)
+        lit_window(ctx, x, y, w, h, inner="#f6c878", outer="#b06d22", frame="#0b0805")
+        setc(ctx, "#000000", max(0.0, 1 - flick))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        # crack grows one step per knock
+        n_k = sum(1 for tk in self.knocks if t >= tk)
+        if n_k:
+            frac = 0.0
+            for i, tk in enumerate(self.knocks):
+                frac = max(frac, (i + ramp(t, tk, tk + 0.12)) / len(self.knocks))
+            m = max(2, int(len(self.crack) * frac))
+            pts = self.crack[:m]
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+            setc(ctx, "#010203", 0.8)
+            ctx.set_line_width(4)
+            poly(ctx, pts)
+            ctx.stroke()
+            setc(ctx, "#b8cadc", 0.22)
+            ctx.set_line_width(1.5)
+            poly(ctx, [(px + 2, py + 2) for px, py in pts])
+            ctx.stroke()
+        # blowing snow
+        for sx, sy, r, v, ph in self.snow:
+            xx = (sx + v * t) % (self.W + 40) - 20
+            yy = sy + 18 * math.sin(t * 0.8 + ph)
+            setc(ctx, "#dfe8f2", 0.35)
+            ctx.arc(xx, yy, r, 0, TAU)
+            ctx.fill()
+
+
+class IceHole(Scene):
+    """(File 003) Straight down at the floor of the ice shanty: lantern-lit ice, a round
+    hole of black water with a fishing line in it. Ripples spread when the narrator knocks
+    (params.my_knock_line, word 'knock') and harder when something answers
+    (params.answer_line). With params.prints: the lantern is out, the hole is wider and
+    ragged, and a flashlight sweeps from the hole along wet boot prints to the narrator's
+    own boots on the second line."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.08
+    focus = (0.5, 0.45)
+    HC = (540, 760)
+
+    def _floor(self, ctx, lit, prints):
+        W, H = self.W, self.H
+        rng = np.random.default_rng(self.p.get("seed", 9))
+        hx, hy = self.HC
+        r = 200 if prints else 150
+        base = "#4a5b6e" if lit else "#3a4b5e"
+        fill_bg(ctx, W, H, base)
+        ctx.set_source(rgrad(hx, hy, 40, 1100, [(0, "#61748a", 1), (0.6, "#33414f", 1), (1, "#121820", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # frozen bubbles and scratches in the ice
+        for _ in range(240):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            setc(ctx, "#dfe9f2", rng.uniform(0.05, 0.22))
+            ctx.arc(x, y, rng.uniform(1, 6), 0, TAU)
+            ctx.fill()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for _ in range(40):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            a = rng.uniform(0, TAU)
+            l = rng.uniform(40, 220)
+            setc(ctx, "#e4edf5", rng.uniform(0.04, 0.12))
+            ctx.set_line_width(rng.uniform(1, 3))
+            ctx.move_to(x, y)
+            ctx.line_to(x + math.cos(a) * l, y + math.sin(a) * l)
+            ctx.stroke()
+        for _ in range(6):
+            pts = crack_path(rng, hx + rng.uniform(-60, 60), hy + rng.uniform(-60, 60), rng.uniform(0, TAU), rng.uniform(300, 700), 12)
+            setc(ctx, "#0c1218", 0.35)
+            ctx.set_line_width(2.2)
+            poly(ctx, pts)
+            ctx.stroke()
+            setc(ctx, "#e8f0f7", 0.12)
+            ctx.set_line_width(1.2)
+            poly(ctx, [(x + 2, y + 1) for x, y in pts])
+            ctx.stroke()
+        # plywood wall edge at the top, bucket and the jig rod
+        setc(ctx, "#1b1610")
+        ctx.rectangle(0, 0, W, 300)
+        ctx.fill()
+        setc(ctx, "#2a2117")
+        for yy in range(20, 300, 70):
+            ctx.rectangle(0, yy, W, 3)
+        ctx.fill()
+        setc(ctx, "#0e0b08")
+        ctx.rectangle(0, 292, W, 14)
+        ctx.fill()
+        # five-gallon bucket seen from above: white rim, dark inside, wire handle
+        ctx.save()
+        ctx.translate(890, 480)
+        ctx.scale(1.0, 0.9)
+        glow(ctx, 14, 20, 170, "#000000", 0.5)
+        ctx.restore()
+        setc(ctx, "#c9cdd0" if lit else "#9aa2a8")
+        ctx.arc(890, 470, 112, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#8d9398" if lit else "#6a7177")
+        ctx.arc(890, 470, 96, 0, TAU)
+        ctx.fill()
+        ctx.set_source(rgrad(905, 485, 10, 92, [(0, "#2a2f34", 1), (1, "#5c6369", 1)]))
+        ctx.arc(890, 470, 90, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#b8bec2", 0.9)
+        ctx.set_line_width(4)
+        ctx.move_to(780, 470)
+        ctx.curve_to(800, 330, 980, 330, 1000, 470)
+        ctx.stroke()
+        setc(ctx, "#0a0b0d")
+        ctx.set_line_width(10)
+        ctx.move_to(130, 1010)
+        ctx.line_to(400, 860)
+        ctx.stroke()
+        ctx.set_line_width(4)
+        ctx.move_to(400, 860)
+        ctx.line_to(hx - 40, hy - 30)
+        ctx.stroke()
+        setc(ctx, "#111316")
+        ctx.arc(205, 968, 26, 0, TAU)
+        ctx.fill()
+        # slush rim and the hole
+        ctx.save()
+        ctx.translate(hx, hy)
+        pts = []
+        for i in range(90):
+            a = TAU * i / 90
+            rr = r * (1 + (0.09 if prints else 0.03) * math.sin(a * 5 + 1) + (0.06 if prints else 0.015) * rng.standard_normal())
+            pts.append((math.cos(a) * rr, math.sin(a) * rr))
+        self._hole_pts = [(hx + x, hy + y) for x, y in pts]
+        setc(ctx, "#e6edf3", 0.55 if lit else 0.4)
+        ctx.set_line_width(36 if prints else 28)
+        poly(ctx, pts)
+        ctx.close_path()
+        ctx.stroke()
+        if prints:
+            ctx.set_source(rgrad(0, 0, r * 0.9, r * 1.8, [(0, "#0b1015", 0.75), (1, "#0b1015", 0)]))
+            ctx.arc(0, 0, r * 1.8, 0, TAU)
+            ctx.fill()
+        ctx.set_source(rgrad(-r * 0.2, -r * 0.25, 0, r * 1.05, [(0, "#0d141b", 1), (0.7, "#04070a", 1), (1, "#010203", 1)]))
+        poly(ctx, pts)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+        if prints:
+            # splashed water and wet boot prints from the hole to the boots
+            for _ in range(26):
+                a = rng.uniform(0, TAU)
+                d = r * rng.uniform(1.05, 1.6)
+                setc(ctx, "#0a0f14", rng.uniform(0.3, 0.6))
+                ctx.save()
+                ctx.translate(hx + math.cos(a) * d, hy + math.sin(a) * d)
+                ctx.scale(rng.uniform(8, 26), rng.uniform(5, 14))
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+            self.prints = []
+            y = hy + r + 90
+            side = -1
+            while y < 1300:
+                self.prints.append((540 + side * 58 + rng.uniform(-6, 6), y, side))
+                y += 150
+                side = -side
+            for px, py, s in self.prints:
+                self._bootprint(ctx, px, py, s)
+            # the narrator's boots, toes pointing away, shins running off the bottom edge
+            ctx.set_source(rgrad(540, 1530, 40, 300, [(0, "#05080b", 0.9), (0.7, "#05080b", 0.6), (1, "#05080b", 0)]))
+            ctx.save()
+            ctx.translate(540, 1530)
+            ctx.scale(1.0, 0.55)
+            ctx.arc(0, 0, 300, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+            for i in range(9):
+                setc(ctx, "#dfeaf3", rng.uniform(0.08, 0.2))
+                ctx.save()
+                ctx.translate(540 + rng.uniform(-240, 240), 1500 + rng.uniform(-60, 60))
+                ctx.scale(rng.uniform(20, 60), rng.uniform(2, 4))
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+            for s in (-1, 1):
+                ctx.save()
+                ctx.translate(540 + s * 92, 1440)
+                ctx.rotate(math.radians(s * 7))
+                # trouser leg, then the boot
+                setc(ctx, "#020304")
+                ctx.rectangle(-62, 150, 124, 400)
+                ctx.fill()
+                setc(ctx, "#06080a")
+                ctx.move_to(-58, 520)
+                ctx.line_to(-60, 40)
+                ctx.curve_to(-62, -60, -36, -92, 0, -92)
+                ctx.curve_to(36, -92, 62, -60, 60, 40)
+                ctx.line_to(58, 520)
+                ctx.close_path()
+                ctx.fill()
+                # rubber toe cap and laces catching the light
+                setc(ctx, "#33404d", 0.8)
+                ctx.set_line_width(4)
+                ctx.move_to(-50, -30)
+                ctx.curve_to(-44, -82, 44, -82, 50, -30)
+                ctx.stroke()
+                setc(ctx, "#5d6c7a", 0.65)
+                ctx.set_line_width(3)
+                for j in range(4):
+                    yy = 10 + j * 34
+                    ctx.move_to(-22, yy)
+                    ctx.line_to(22, yy + 18)
+                    ctx.move_to(22, yy)
+                    ctx.line_to(-22, yy + 18)
+                ctx.stroke()
+                setc(ctx, "#dfeaf3", 0.22)
+                ctx.save()
+                ctx.translate(-28, -40)
+                ctx.scale(6, 22)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+                ctx.restore()
+
+    def _bootprint(self, ctx, x, y, s):
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(math.radians(-s * 4))
+        # boot sole: wide toe, narrow waist, separate heel; toe points away (up)
+        setc(ctx, "#05080b", 0.85)
+        ctx.move_to(0, -66)
+        ctx.curve_to(30, -66, 38, -40, 36, -14)
+        ctx.curve_to(34, 8, 26, 16, 24, 26)
+        ctx.line_to(-24, 26)
+        ctx.curve_to(-26, 16, -34, 8, -36, -14)
+        ctx.curve_to(-38, -40, -30, -66, 0, -66)
+        ctx.close_path()
+        ctx.fill()
+        ctx.move_to(-26, 36)
+        ctx.line_to(26, 36)
+        ctx.curve_to(28, 60, 20, 72, 0, 72)
+        ctx.curve_to(-20, 72, -28, 60, -26, 36)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#a9bfd3", 0.22)
+        ctx.set_line_width(3)
+        for i in range(5):
+            yy = -50 + i * 14
+            ctx.move_to(-24, yy)
+            ctx.line_to(0, yy + 6)
+            ctx.line_to(24, yy)
+        ctx.stroke()
+        # wet sheen
+        setc(ctx, "#dfeaf3", 0.16)
+        ctx.save()
+        ctx.translate(-10, -40)
+        ctx.scale(8, 18)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.restore()
+
+    def static(self, ctx):
+        prints = bool(self.p.get("prints"))
+        self.prints_mode = prints
+        if prints:
+            self._floor(ctx, False, True)
+            setc(ctx, "#000000", 0.82)
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+            self._lit = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.W, self.H)
+            c2 = cairo.Context(self._lit)
+            self._floor(c2, True, True)
+            self._lit.flush()
+        else:
+            self._floor(ctx, True, False)
+            hx, hy = self.HC
+            glow(ctx, 160, 420, 700, "#f0a850", 0.16)
+        ml = self.p.get("my_knock_line")
+        al = self.p.get("answer_line")
+        self.ripples = []
+        if ml is not None:
+            tk = self.word_time("knock", line=ml, default=self.line_start(ml))
+            self.ripples += [(tk + i * 0.5, 0.35) for i in range(3)]
+        if al is not None:
+            ta = self.line_start(al)
+            self.ripples += [(ta + i * 0.26, 1.0) for i in range(3)]
+        self.t_answer = self.line_start(al) if al is not None else None
+
+    def _ripples(self, ctx, t):
+        hx, hy = self.HC
+        ctx.save()
+        poly(ctx, self._hole_pts)
+        ctx.close_path()
+        ctx.clip()
+        for t0, strength in self.ripples:
+            age = t - t0
+            if 0 <= age < 2.2:
+                for k in range(3):
+                    rr = 12 + 90 * (age - k * 0.12)
+                    if rr <= 4:
+                        continue
+                    a = strength * 0.35 * math.exp(-age / 0.8) * (1 - k * 0.3)
+                    setc(ctx, "#9fb6cc", a)
+                    ctx.set_line_width(3)
+                    ctx.arc(hx + 10, hy + 6, rr, 0, TAU)
+                    ctx.stroke()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        hx, hy = self.HC
+        if not self.prints_mode:
+            flick = 0.85 + 0.15 * math.sin(t * 11.0) * math.sin(t * 2.7)
+            glow(ctx, 160, 420, 520, "#f0a850", 0.06 * flick)
+            # reflection of the lantern on the water
+            setc(ctx, "#f0b45a", 0.16 * flick)
+            ctx.arc(hx - 50, hy - 55, 16, 0, TAU)
+            ctx.fill()
+            self._ripples(ctx, t)
+            # fishing line: jerks when something answers
+            jerk = 0.0
+            if self.t_answer is not None and t >= self.t_answer:
+                jerk = 18 * math.sin((t - self.t_answer) * 30) * math.exp(-(t - self.t_answer) / 0.5)
+            setc(ctx, "#e8eef3", 0.55)
+            ctx.set_line_width(1.6)
+            ctx.move_to(hx - 40, hy - 30)
+            ctx.curve_to(hx - 20 + jerk, hy - 10, hx + jerk * 0.5, hy + 10, hx + 4 + jerk, hy + 30)
+            ctx.stroke()
+            return
+        # flashlight sweep: hole first, then down the prints to the boots
+        t1 = self.line_start(1)
+        t2 = self.line_start(2)
+        k = ramp(t, t1 + 0.2, t2 - 0.3)
+        sx = 540 + 30 * math.sin(t * 1.3)
+        sy = hy + 40 + (1440 - hy - 40) * k
+        on = ramp(t, 0.0, 0.5)
+        rad = 430 + 60 * k
+        pat = rgrad(sx, sy, 0, rad, [(0, "#ffffff", 0.95 * on), (0.55, "#ffffff", 0.55 * on), (1, "#ffffff", 0.0)])
+        ctx.set_source_surface(self._lit, 0, 0)
+        ctx.mask(pat)
+        glow(ctx, sx, sy, rad * 0.8, "#dbe7f2", 0.07 * on)
+
+
+class UnderIce(Scene):
+    """(File 003) Flashlight pointed straight down through clear black lake ice. The
+    light comes on at the word 'flashlight' and finds a man pressed under the ice on the
+    next line: fists pounding from 'pounding', mouth shaping one word, then the bubbles
+    slide off ('slide') and his orange hat shows its colour ('hat')."""
+    has_dynamic = True
+    fog = 0.0
+    flicker = 0.0
+    vignette = 0.85
+    push = 0.12
+    focus = (0.5, 820 / 1920)
+    FC = (540, 800)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#020407")
+        # the lit view of the ice, painted later through the flashlight spot
+        self._lit = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(self._lit)
+        c.set_source(rgrad(540, 820, 0, 900, [(0, "#1d3044", 1), (0.5, "#0f1c2a", 1), (1, "#060b12", 1)]))
+        c.rectangle(0, 0, W, H)
+        c.fill()
+        # deep particles in the water
+        for _ in range(220):
+            setc(c, "#9fb6cc", rng.uniform(0.04, 0.16))
+            c.arc(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0.8, 2.6), 0, TAU)
+            c.fill()
+        self._lit.flush()
+        # cracks and frozen bubble columns that sit in the ice, above the man
+        self._ice = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(self._ice)
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        for _ in range(9):
+            pts = crack_path(rng, rng.uniform(0, W), rng.uniform(300, 1500), rng.uniform(0, TAU), rng.uniform(300, 800), 14, 0.5)
+            setc(c, "#d8e6f2", 0.32)
+            c.set_line_width(rng.uniform(1.4, 3.0))
+            poly(c, pts)
+            c.stroke()
+            for j in range(2, len(pts) - 1, 4):
+                bp = crack_path(rng, pts[j][0], pts[j][1], rng.uniform(0, TAU), rng.uniform(40, 140), 4, 0.6)
+                c.set_line_width(1.0)
+                setc(c, "#d8e6f2", 0.2)
+                poly(c, bp)
+                c.stroke()
+        for _ in range(11):
+            bx = rng.uniform(80, W - 80)
+            by = rng.uniform(380, 1450)
+            if abs(bx - 540) < 330 and abs(by - 800) < 300:
+                bx += 360 if bx > 540 else -360
+            for i in range(int(rng.integers(4, 9))):
+                rx = rng.uniform(10, 34) * (1 - i * 0.07)
+                setc(c, "#eef4f9", rng.uniform(0.22, 0.45))
+                c.save()
+                c.translate(bx + rng.uniform(-6, 6), by + i * rng.uniform(16, 26))
+                c.scale(rx, rx * 0.42)
+                c.arc(0, 0, 1, 0, TAU)
+                c.restore()
+                c.fill()
+        self._ice.flush()
+        self.t_light = self.word_time("flashlight", line=0, default=self.dur * 0.15)
+        self.t_man = self.line_start(1)
+        self.t_pound = self.word_time("pounding", line=2, default=self.line_start(2))
+        self.t_out = self.line_start(3)
+        self.t_slide = self.word_time("slide", line=4, default=self.line_start(4))
+        self.t_hat = self.word_time("hat", line=4, default=self.line_start(4) + 1.5)
+        self.t_face = self.word_time("face", line=4, default=self.dur - 1)
+        brng = np.random.default_rng(21)
+        self.bubbles = [(brng.uniform(-170, 170), brng.uniform(-200, 220), brng.uniform(5, 18), brng.uniform(0, TAU))
+                        for _ in range(46)]
+
+    def _light(self, t):
+        if t < self.t_light:
+            return 0.0
+        a = ramp(t, self.t_light, self.t_light + 0.25)
+        if t < self.t_light + 0.5:
+            a *= 0.6 + 0.4 * (math.sin((t - self.t_light) * 70) > -0.2)
+        return a
+
+    def _fist(self, ctx, x, y, s, col, a, side):
+        """Underside of a fist against the ice: a soft pale block, curled fingers as creases."""
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(math.radians(side * -12))
+        ctx.scale(s, s)
+        ctx.set_source(rgrad(0, 0, 10, 120, [(0, col, a), (0.6, col, a * 0.8), (1, col, 0)]))
+        ctx.save()
+        ctx.scale(1.0, 0.8)
+        ctx.arc(0, 0, 120, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#0b141d", a * 0.55)
+        ctx.set_line_width(5)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for i in range(3):
+            xx = -38 + i * 38
+            ctx.move_to(xx, -54)
+            ctx.curve_to(xx + 4, -20, xx + 4, 10, xx, 30)
+        ctx.stroke()
+        # wrist fading into the dark water
+        ctx.set_source(vgrad(ctx, 0, 40, 0, 260, [(0, col, a * 0.55), (1, col, 0)]))
+        ctx.rectangle(-54, 40, 108, 220)
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        L = self._light(t)
+        if L <= 0:
+            return
+        k_move = ramp(t, self.t_light, self.t_man)
+        sx = 360 + (540 - 360) * k_move + 14 * math.sin(t * 1.1)
+        sy = 1150 + (820 - 1150) * k_move + 10 * math.sin(t * 0.9 + 1)
+        spot = rgrad(sx, sy, 0, 620, [(0, "#ffffff", L), (0.5, "#ffffff", 0.75 * L), (1, "#ffffff", 0)])
+        ctx.set_source_surface(self._lit, 0, 0)
+        ctx.mask(spot)
+        # the man under the ice
+        fa = ramp(t, self.t_man - 0.6, self.t_man + 0.4) * L
+        if fa > 0.01:
+            fx, fy = self.FC
+            fy += 4 * math.sin(t * 0.8)
+            clear = ramp(t, self.t_face - 0.3, self.t_face + 0.4)
+            skin = "#aebdca"
+            # shoulders and coat, fading into the water
+            ctx.set_source(vgrad(ctx, 0, fy + 220, 0, fy + 620, [(0, "#1a2633", 0.95 * fa), (1, "#1a2633", 0)]))
+            ctx.move_to(fx - 420, fy + 640)
+            ctx.curve_to(fx - 400, fy + 330, fx - 230, fy + 250, fx - 90, fy + 230)
+            ctx.line_to(fx + 90, fy + 230)
+            ctx.curve_to(fx + 230, fy + 250, fx + 400, fy + 330, fx + 420, fy + 640)
+            ctx.close_path()
+            ctx.fill()
+            # head: a long oval, pressed flat and pale
+            ctx.save()
+            ctx.translate(fx, fy + 20)
+            ctx.scale(0.74, 1.0)
+            ctx.set_source(rgrad(0, -10, 20, 215, [(0, skin, 0.66 * fa), (0.7, skin, 0.5 * fa), (1, skin, 0)]))
+            ctx.arc(0, 0, 215, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            # cheek and jaw shadow, nose shadow
+            for sx_ in (-1, 1):
+                ctx.set_source(rgrad(fx + sx_ * 120, fy + 70, 0, 110, [(0, "#0b1621", 0.4 * fa), (1, "#0b1621", 0)]))
+                ctx.arc(fx + sx_ * 120, fy + 70, 110, 0, TAU)
+                ctx.fill()
+            ctx.set_source(rgrad(fx + 10, fy + 62, 0, 30, [(0, "#0b1621", 0.55 * fa), (1, "#0b1621", 0)]))
+            ctx.arc(fx + 10, fy + 62, 30, 0, TAU)
+            ctx.fill()
+            # hat: murky until 'hat'
+            hk = ramp(t, self.t_hat - 0.1, self.t_hat + 0.5)
+            r0, g0, b0 = 0x34 / 255, 0x3a / 255, 0x42 / 255
+            r1, g1, b1 = 0xc8 / 255, 0x62 / 255, 0x1c / 255
+            hc = (r0 + (r1 - r0) * hk, g0 + (g1 - g0) * hk, b0 + (b1 - b0) * hk)
+            ctx.set_source_rgba(*hc, 0.9 * fa)
+            ctx.move_to(fx - 166, fy - 80)
+            ctx.curve_to(fx - 170, fy - 270, fx + 170, fy - 270, fx + 166, fy - 80)
+            ctx.close_path()
+            ctx.fill()
+            ctx.set_source_rgba(hc[0] * 0.72, hc[1] * 0.72, hc[2] * 0.72, 0.95 * fa)
+            ctx.move_to(fx - 172, fy - 120)
+            ctx.curve_to(fx - 60, fy - 136, fx + 60, fy - 136, fx + 172, fy - 120)
+            ctx.line_to(fx + 168, fy - 70)
+            ctx.curve_to(fx + 60, fy - 84, fx - 60, fy - 84, fx - 168, fy - 70)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#000000", 0.12 * fa)
+            ctx.set_line_width(4)
+            for i in range(-5, 6):
+                ctx.move_to(fx + i * 28, fy - 136)
+                ctx.line_to(fx + i * 30, fy - 230 + abs(i) * 9)
+            ctx.stroke()
+            # eye hollows, eyes wide open
+            ea = 0.8 * fa
+            for ex in (-54, 54):
+                ctx.set_source(rgrad(fx + ex, fy - 6, 0, 46, [(0, "#04070b", ea), (0.6, "#04070b", ea * 0.7), (1, "#04070b", 0)]))
+                ctx.save()
+                ctx.translate(fx + ex, fy - 6)
+                ctx.scale(1.0, 0.62)
+                ctx.arc(0, 0, 46, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+                setc(ctx, "#dfe8ef", 0.38 * fa)
+                ctx.arc(fx + ex, fy - 6, 6, 0, TAU)
+                ctx.fill()
+            mouth = 0.2
+            if t >= self.t_pound - 0.8:
+                mouth = 0.5 + 0.5 * math.sin((t - self.t_pound) * TAU / 1.1)
+            if self.t_out - 0.1 <= t < self.t_out + 0.9:
+                mouth = max(mouth, 1 - ramp(t, self.t_out + 0.4, self.t_out + 0.9))
+            if t >= self.t_face - 0.3:
+                mouth = 0.7
+            mh = 8 + 30 * mouth
+            ctx.set_source(rgrad(fx, fy + 128, 0, 50, [(0, "#020305", 0.85 * fa), (1, "#020305", 0)]))
+            ctx.save()
+            ctx.translate(fx, fy + 128)
+            ctx.scale(26 + 4 * mouth, mh)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+            # fists pounding, then palms flat on the ice
+            if t >= self.t_pound - 0.3:
+                hits = [self.t_pound, self.t_pound + 0.11]
+                tt = self.t_pound + 0.9
+                while tt < self.t_slide:
+                    hits.append(tt)
+                    tt += 0.85
+                s = 0.92
+                for th in hits:
+                    if th - 0.18 <= t < th + 0.35:
+                        s = 0.92 + 0.16 * (ramp(t, th - 0.18, th) - ramp(t, th, th + 0.35))
+                if t < self.t_slide:
+                    for side in (-1, 1):
+                        self._fist(ctx, fx + side * 300, fy - 30, s, skin, 0.62 * fa * min(1, s + 0.1), side)
+                else:
+                    for side in (-1, 1):
+                        hand(ctx, fx + side * 285, fy - 10, 195, side * 10, skin, 0.55 * fa, spread=1.05)
+            # bubbles drifting over his face until they slide off
+            off = ramp(t, self.t_slide, self.t_slide + 1.4)
+            if off < 1:
+                for bx, by, br, ph in self.bubbles:
+                    xx = fx + bx + off * (520 if bx > 0 else -520) + 6 * math.sin(t * 1.3 + ph)
+                    yy = fy + by - off * 60
+                    setc(ctx, "#e6eef5", 0.3 * fa * (1 - off))
+                    ctx.arc(xx, yy, br, 0, TAU)
+                    ctx.fill()
+                ctx.set_source(rgrad(fx, fy, 0, 420, [(0, "#081018", 0.38 * (1 - off) * fa), (0.7, "#081018", 0.2 * (1 - off) * fa), (1, "#081018", 0)]))
+                ctx.arc(fx, fy, 420, 0, TAU)
+                ctx.fill()
+            if clear < 1:
+                ctx.set_source(rgrad(fx, fy, 0, 420, [(0, "#0a1520", 0.2 * (1 - clear) * fa), (1, "#0a1520", 0)]))
+                ctx.arc(fx, fy, 420, 0, TAU)
+                ctx.fill()
+        ctx.set_source_surface(self._ice, 0, 0)
+        ctx.mask(spot)
+
+
 class EndCard(Scene):
     has_dynamic = True
     fog = 0.25
@@ -615,5 +1346,8 @@ SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "frozen_lake": FrozenLake,
+    "ice_hole": IceHole,
+    "under_ice": UnderIce,
     "end_card": EndCard,
 }

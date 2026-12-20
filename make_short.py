@@ -6,7 +6,7 @@
 EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
-Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
+Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, knock2, heartbeat_start,
           heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
 """
 import argparse
@@ -246,6 +246,8 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_tap(rng), at)
             elif name == "knock":
                 add(fx, sfx_knock(rng), at)
+            elif name == "knock2":
+                add(fx, sfx_thud(rng, 2, 0.3) * 1.1, at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
             elif name == "heartbeat_start":
