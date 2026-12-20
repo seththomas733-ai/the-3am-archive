@@ -13,5 +13,21 @@
     ],
     "buffer_post_id": "6b242263d03bb74d1f13ca90",
     "posted_for": "2026-12-17T19:00:00-06:00"
+  },
+  {
+    "file_no": 2,
+    "date": "2026-12-19",
+    "title": "Dryer Nine Has Been Running for Eleven Days Straight",
+    "subgenre": "night shift / job rules",
+    "premise": "A laundromat night attendant mops around dryer nine, which has run for eleven days with no quarters; the owner's one rule is to call him if it stops.",
+    "twist": "It buzzes done, something wipes the fogged glass from inside, and the owner admits he hires night staff because it always comes out hungry.",
+    "scenes": [
+      "laundromat",
+      "dryer_door",
+      "laundromat",
+      "dryer_door"
+    ],
+    "buffer_post_id": "6b274044cdca2b4c2a54bae8",
+    "posted_for": "2026-12-19T20:41:12-06:00"
   }
 ]
