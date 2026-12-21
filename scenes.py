@@ -561,6 +561,518 @@ class Binoculars(Scene):
             ctx.fill()
 
 
+# ----------------------------------------------------------------- File 003: the low siren
+def ellipse(ctx, cx, cy, rx, ry):
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(max(rx, 0.1), max(ry, 0.1))
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+
+
+def sitter(ctx, x, base, s, col="#010102", a=1.0, head_dx=0.0):
+    """Someone sitting wrapped in a blanket, seen from behind/front: a lump with a head."""
+    setc(ctx, col, a)
+    ctx.move_to(x - s * 0.48, base)
+    ctx.curve_to(x - s * 0.5, base - s * 0.45, x - s * 0.3, base - s * 0.78, x, base - s * 0.8)
+    ctx.curve_to(x + s * 0.3, base - s * 0.78, x + s * 0.5, base - s * 0.45, x + s * 0.48, base)
+    ctx.close_path()
+    ctx.fill()
+    ellipse(ctx, x + head_dx, base - s * 0.92, s * 0.17, s * 0.2)
+    ctx.fill()
+
+
+def fog_band(ctx, W, top, bottom, t, col, a, ph=0.0, warm=None):
+    """Rolling ground fog with a soft wavy top edge."""
+    ctx.move_to(0, bottom)
+    x = 0
+    while x <= W + 20:
+        y = top + 16 * math.sin(x * 0.009 + t * 0.45 + ph) + 9 * math.sin(x * 0.023 - t * 0.8 + ph * 2)
+        ctx.line_to(x, y)
+        x += 20
+    ctx.line_to(W, bottom)
+    ctx.close_path()
+    ctx.set_source(vgrad(ctx, 0, top - 30, 0, bottom, [(0, col, 0), (0.12, col, a * 0.7), (0.4, col, a), (1, col, a)]))
+    ctx.fill()
+
+
+class SirenTower(Scene):
+    """A civil-defence siren on a pole above a small town at night. Porch lights glow along the
+    street; from params.siren_word the siren turns slowly and throws out low rings of sound,
+    and one by one the porch lights go out."""
+    has_dynamic = True
+    fog = 0.35
+    push = 0.12
+    focus = (0.55, 0.47)
+    PX = 650
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        rng = np.random.default_rng(self.p.get("seed", 5) + 100)
+        self.houses = []
+        x = -40
+        while x < W + 120:
+            w = rng.uniform(150, 215)
+            self.houses.append((x + w / 2, w, rng.uniform(105, 150), rng.uniform(70, 100),
+                                rng.random() < 0.5))
+            x += w + rng.uniform(40, 80)
+        self.t_siren = self.word_time(self.p.get("siren_word", "heard"), default=self.dur * 0.6)
+        n = len(self.houses)
+        offs = rng.permutation(n)
+        span = max(self.dur - 0.8 - (self.t_siren + 1.6), 1.0)
+        self.off_t = [self.t_siren + 1.6 + span * (k / max(n - 1, 1)) for k in offs]
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1300, [(0, "#070b14", 1), (0.55, "#141c2b", 1), (1, "#25304a", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(540, 1260)
+        ctx.scale(1.0, 0.35)
+        glow(ctx, 0, 0, 900, "#46587a", 0.3)
+        ctx.restore()
+        for i in range(6):
+            y = 330 + i * 120 + rng.uniform(-30, 30)
+            ctx.save()
+            ctx.translate(rng.uniform(100, 980), y)
+            ctx.scale(1.0, 0.09)
+            glow(ctx, 0, 0, rng.uniform(380, 620), "#33405a", 0.35)
+            ctx.restore()
+        treeline(ctx, 1210, 100, "#0b0f17", rng, W)
+        setc(ctx, "#040508")
+        ctx.rectangle(0, 1495, W, 500)
+        ctx.fill()
+        for cx, w, h, rh, chim in self.houses:
+            house(ctx, cx, 1505, w, h, rh, "#06080c", chimney=chim)
+            setc(ctx, "#0e1219")
+            ctx.rectangle(cx - w * 0.3, 1505 - h * 0.7, w * 0.16, h * 0.22)
+            ctx.rectangle(cx + w * 0.14, 1505 - h * 0.7, w * 0.16, h * 0.22)
+            ctx.fill()
+        # pole, crossarm, wires
+        P = self.PX
+        setc(ctx, "#020305")
+        ctx.move_to(P - 11, 1510)
+        ctx.line_to(P - 6, 360)
+        ctx.line_to(P + 6, 360)
+        ctx.line_to(P + 11, 1510)
+        ctx.close_path()
+        ctx.fill()
+        ctx.rectangle(P - 95, 560, 190, 12)
+        ctx.fill()
+        for dx in (-85, -35, 35, 85):
+            ctx.rectangle(P + dx - 4, 540, 8, 22)
+        ctx.fill()
+        ctx.set_line_width(3)
+        for x0, x1, y1, sag in ((P - 85, -10, 660, 70), (P - 35, -10, 720, 90),
+                                (P + 35, W + 10, 640, 60), (P + 85, W + 10, 700, 80)):
+            ctx.move_to(x0, 542)
+            ctx.curve_to(x0 + (x1 - x0) * 0.35, 542 + sag, x0 + (x1 - x0) * 0.7, y1 + sag * 0.3, x1, y1)
+            ctx.stroke()
+        # control box on the pole
+        ctx.rectangle(P - 30, 1180, 60, 90)
+        ctx.fill()
+
+    def horn(self, ctx, t):
+        P = self.PX
+        ang = 0.0 if t < self.t_siren else 0.32 * (t - self.t_siren) * ramp(t, self.t_siren, self.t_siren + 1.5)
+        c, s = math.cos(ang), math.sin(ang)
+        col = "#030407"
+        mouth = (P - 185 * c, 440)
+        mrx = max(10, 70 * abs(s))
+
+        def draw_mouth():
+            ellipse(ctx, mouth[0], mouth[1], mrx, 68)
+            setc(ctx, "#0f141d")
+            ctx.fill_preserve()
+            setc(ctx, "#2a3448", 0.8)
+            ctx.set_line_width(3)
+            ctx.stroke()
+
+        if s < 0:
+            draw_mouth()
+        ctx.save()
+        ctx.translate(P, 0)
+        ctx.scale(c if abs(c) > 0.02 else 0.02, 1)
+        setc(ctx, col)
+        ctx.move_to(-28, 412)
+        ctx.line_to(-185, 372)
+        ctx.line_to(-185, 508)
+        ctx.line_to(-28, 468)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+        setc(ctx, col)
+        ctx.rectangle(P - 34, 396, 68, 92)
+        ctx.fill()
+        ellipse(ctx, P, 396, 34, 10)
+        ctx.fill()
+        if s >= 0:
+            draw_mouth()
+        # rim light on the housing
+        setc(ctx, "#4a5a78", 0.5)
+        ctx.set_line_width(2)
+        ctx.move_to(P - 34, 400)
+        ctx.line_to(P - 34, 486)
+        ctx.stroke()
+        return mouth
+
+    def dynamic(self, ctx, t):
+        # porch lights along the street
+        for (cx, w, h, rh, chim), toff in zip(self.houses, self.off_t):
+            k = 1.0 - ramp(t, toff, toff + 0.12)
+            if k <= 0.01:
+                setc(ctx, "#141820")
+                ctx.rectangle(cx + w * 0.22, 1505 - 58, 8, 12)
+                ctx.fill()
+                continue
+            px, py = cx + w * 0.22 + 4, 1505 - 52
+            glow(ctx, px, py + 26, 95, "#f0a64a", 0.28 * k)
+            glow(ctx, px, py, 22, "#ffd28a", 0.9 * k)
+        mouth = self.horn(ctx, t)
+        if t >= self.t_siren:
+            age = t - self.t_siren
+            for i in range(8):
+                ta = age - i * 1.15
+                if ta <= 0 or ta > 3.4:
+                    continue
+                r = 40 + ta * 230
+                a = 0.2 * (1 - ta / 3.4) * ramp(age, 0, 1.0)
+                setc(ctx, "#b9c8dc", a)
+                ctx.set_line_width(7 - ta)
+                ctx.arc(mouth[0], mouth[1], r, 0, TAU)
+                ctx.stroke()
+        blink = 0.5 + 0.5 * math.cos(TAU * 0.5 * t)
+        glow(ctx, self.PX, 352, 46, "#ff3b30", 0.55 * blink ** 3)
+        setc(ctx, "#c42a20", 0.9)
+        ctx.arc(self.PX, 352, 6, 0, TAU)
+        ctx.fill()
+
+
+class RoofRow(Scene):
+    """From the narrator's roof (chimney at left): the houses across the street, a neighbor
+    wrapped in a blanket on every ridge. Ground fog fills the street from the word 'fog';
+    from 'walking' something wide moves through it, stopping and leaning at each porch."""
+    has_dynamic = True
+    fog = 0.2
+    push = 0.07
+    focus = (0.5, 0.5)
+    BASE = 1060
+    HOUSES = ((175, 300, 270, 190), (545, 320, 285, 200), (915, 300, 265, 185))
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_fog = self.word_time("fog", default=self.dur * 0.4)
+        self.t_walk = self.word_time("walking", default=self.dur * 0.55)
+        n = len(timing["lines"])
+        self.t_stop0 = self.line_start(4) if n > 4 else self.dur * 0.65
+        self.t_dark = self.line_start(5) if n > 5 else self.dur * 0.85
+        self.t_stops_end = self.t_dark + 0.55 * (self.dur - self.t_dark)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1100, [(0, "#080c16", 1), (0.6, "#172033", 1), (1, "#2a3550", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        for i in range(5):
+            ctx.save()
+            ctx.translate(rng.uniform(80, 1000), 380 + i * 90)
+            ctx.scale(1.0, 0.08)
+            glow(ctx, 0, 0, rng.uniform(400, 650), "#3a4864", 0.3)
+            ctx.restore()
+        treeline(ctx, 690, 150, "#0d121b", rng, W)
+        setc(ctx, "#0b0f16")
+        ctx.rectangle(0, self.BASE, W, 400)
+        ctx.fill()
+        B = self.BASE
+        for i, (cx, w, h, rh) in enumerate(self.HOUSES):
+            house(ctx, cx, B, w, h, rh, "#0a0d14", chimney=(i == 1))
+            setc(ctx, "#36425a", 0.55)
+            ctx.set_line_width(3)
+            ctx.move_to(cx - w / 2 - 26, B - h + 4)
+            ctx.line_to(cx, B - h - rh)
+            ctx.line_to(cx + w / 2 + 26, B - h + 4)
+            ctx.stroke()
+            setc(ctx, "#121722")
+            for wx in (cx - w * 0.36, cx + w * 0.16):
+                ctx.rectangle(wx, B - h * 0.78, w * 0.2, h * 0.28)
+            ctx.fill()
+            setc(ctx, "#05070a")
+            ctx.rectangle(cx - 26, B - 120, 52, 120)
+            ctx.fill()
+            setc(ctx, "#10141c")
+            ctx.rectangle(cx - 70, B - 140, 140, 16)
+            ctx.fill()
+            setc(ctx, "#1c2029")
+            ctx.rectangle(cx + 38, B - 100, 9, 14)
+            ctx.fill()
+            # neighbors on the ridge
+            ridge = B - h - rh
+            sitter(ctx, cx - 34, ridge + 34, 78, head_dx=-2)
+            if i != 1:
+                sitter(ctx, cx + 42, ridge + 44, 66, head_dx=2)
+        setc(ctx, "#1d2430", 0.8)
+        ctx.rectangle(0, B + 52, W, 5)
+        ctx.fill()
+
+    def foreground(self, ctx):
+        W, H = self.W, self.H
+        setc(ctx, "#07090d")
+        ctx.move_to(0, 1430)
+        ctx.line_to(W, 1520)
+        ctx.line_to(W, H)
+        ctx.line_to(0, H)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#252c3a", 0.9)
+        ctx.set_line_width(5)
+        ctx.move_to(0, 1430)
+        ctx.line_to(W, 1520)
+        ctx.stroke()
+        setc(ctx, "#10131a")
+        ctx.set_line_width(3)
+        for k in range(1, 6):
+            y0 = 1430 + k * 75
+            ctx.move_to(0, y0)
+            ctx.line_to(W, y0 + 90)
+            ctx.stroke()
+        # chimney
+        setc(ctx, "#0c0a0a")
+        ctx.rectangle(-10, 1000, 120, 520)
+        ctx.fill()
+        setc(ctx, "#171312")
+        ctx.rectangle(-20, 975, 143, 34)
+        ctx.fill()
+        setc(ctx, "#15110f")
+        ctx.set_line_width(2)
+        for r, y in enumerate(range(1040, 1500, 38)):
+            ctx.move_to(-10, y)
+            ctx.line_to(110, y)
+            ctx.stroke()
+            off = 0 if r % 2 else 40
+            for x in range(off, 110, 80):
+                ctx.move_to(x, y)
+                ctx.line_to(x, y + 38)
+                ctx.stroke()
+        setc(ctx, "#3a4660", 0.5)
+        ctx.set_line_width(3)
+        ctx.move_to(110, 1009)
+        ctx.line_to(110, 1500)
+        ctx.stroke()
+
+    def creature_x(self, t):
+        stops = [h[0] for h in self.HOUSES]
+        if t < self.t_stop0:
+            return -220 + (stops[0] + 220) * smooth((t - self.t_walk) / max(self.t_stop0 - self.t_walk, 0.1)), 0.0
+        if t < self.t_stops_end:
+            seg = (self.t_stops_end - self.t_stop0) / 3
+            k = int((t - self.t_stop0) // seg)
+            k = min(k, 2)
+            u = (t - self.t_stop0 - k * seg) / seg
+            lean = math.sin(math.pi * min(u / 0.6, 1.0)) if u < 0.6 else 0.0
+            if u < 0.6 or k == 2:
+                return stops[k], lean if u < 0.6 else 0.0
+            v = smooth((u - 0.6) / 0.4)
+            return stops[k] + (stops[k + 1] - stops[k]) * v, 0.0
+        u = (t - self.t_stops_end) / max(self.dur - self.t_stops_end, 0.1)
+        return stops[2] + (1400 - stops[2]) * smooth(u), 0.0
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        rise = ramp(t, self.t_fog, self.t_fog + 3.5)
+        fog_top = 1440 - 470 * rise
+        if t >= self.t_walk:
+            x, lean = self.creature_x(t)
+            a = ramp(t, self.t_walk, self.t_walk + 0.8)
+            base = 1200
+            w, h = 470, 400
+            setc(ctx, "#020305", a)
+            ellipse(ctx, x, base - h * 0.42, w / 2, h / 2)
+            ctx.fill()
+            ellipse(ctx, x + 30 * lean, base - h * 0.8 - 45 * lean, w * 0.2 - 10 * lean, h * 0.24 + 6 * lean)
+            ctx.fill()
+            setc(ctx, "#56657f", 0.3 * a)
+            ctx.set_line_width(3)
+            ctx.save()
+            ctx.translate(x, base - h * 0.42)
+            ctx.scale(w / 2, h / 2)
+            ctx.arc(0, 0, 0.99, math.pi * 1.12, math.pi * 1.88)
+            ctx.restore()
+            ctx.stroke()
+        if rise > 0:
+            fog_band(ctx, W, fog_top + 40, 1530, t, "#4c576b", 0.42 * rise, ph=0.0)
+            fog_band(ctx, W, fog_top + 120, 1530, t * 1.3, "#66728a", 0.3 * rise, ph=2.1)
+        self.foreground(ctx)
+
+
+class PorchLight(Scene):
+    """Looking down over the narrator's gutter at their own porch: the only lit porch on the
+    street. From line 1 something huge rises out of the fog at the foot of the steps; the
+    light buzzes at 'buzzed', the thing breathes at 'breath', and the light dies at 'new'."""
+    has_dynamic = True
+    fog = 0.18
+    push = 0.09
+    focus = (0.5, 0.52)
+    LX, LY = 800, 800
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_rise = self.line_start(1)
+        self.t_buzz = self.word_time("buzzed", default=self.dur * 0.5)
+        self.t_breath = self.word_time("breath", default=self.dur * 0.6)
+        self.t_out = self.word_time("new", default=self.dur * 0.92)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#050607")
+        # yard
+        setc(ctx, "#080a0b")
+        ctx.rectangle(0, 300, W, 1620)
+        ctx.fill()
+        # porch floor seen from above
+        ctx.set_source(vgrad(ctx, 0, 430, 0, 900, [(0, "#16110c", 1), (1, "#2c2116", 1)]))
+        ctx.move_to(110, 430)
+        ctx.line_to(970, 430)
+        ctx.line_to(930, 900)
+        ctx.line_to(150, 900)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#0d0a07", 0.9)
+        ctx.set_line_width(3)
+        for k in range(1, 12):
+            y = 430 + k * 40
+            ctx.move_to(110 + k * 3.4, y)
+            ctx.line_to(970 - k * 3.4, y)
+            ctx.stroke()
+        setc(ctx, "#130e0a")
+        ctx.rectangle(380, 520, 280, 110)
+        ctx.fill()
+        # steps
+        for i in range(3):
+            y = 900 + i * 95
+            x0, x1 = 300 - i * 14, 760 + i * 14
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + 60, [(0, "#3a2c1d", 1), (1, "#2a1f14", 1)]))
+            ctx.rectangle(x0, y, x1 - x0, 60)
+            ctx.fill()
+            setc(ctx, "#0b0806")
+            ctx.rectangle(x0, y + 60, x1 - x0, 35)
+            ctx.fill()
+        # walkway
+        setc(ctx, "#111214")
+        ctx.move_to(330, 1185)
+        ctx.line_to(730, 1185)
+        ctx.line_to(800, 1920)
+        ctx.line_to(260, 1920)
+        ctx.close_path()
+        ctx.fill()
+        # bushes and railing posts
+        for bx, by, r in ((90, 960, 120), (1000, 1010, 130), (120, 1260, 90), (980, 1300, 100)):
+            setc(ctx, "#040505")
+            ctx.arc(bx, by, r, 0, TAU)
+            ctx.fill()
+        setc(ctx, "#0f0b08")
+        for px in (150, 930):
+            ctx.rectangle(px - 12, 430, 24, 480)
+        ctx.fill()
+        ctx.rectangle(150, 430, 780, 16)
+        ctx.fill()
+        # warm light pooled on the porch and steps
+        ctx.save()
+        ctx.translate(self.LX - 160, 1000)
+        ctx.scale(1.0, 0.75)
+        glow(ctx, 0, 0, 620, "#f0a64a", 0.32)
+        ctx.restore()
+        # our gutter, foreground
+        setc(ctx, "#060709")
+        ctx.rectangle(0, 0, W, 380)
+        ctx.fill()
+        setc(ctx, "#1d222b")
+        ctx.rectangle(0, 370, W, 18)
+        ctx.fill()
+        setc(ctx, "#0e1015")
+        ctx.set_line_width(3)
+        for x in range(-40, W, 70):
+            ctx.move_to(x, 300)
+            ctx.line_to(x + 30, 370)
+            ctx.stroke()
+
+    def light_level(self, t):
+        L = 1.0
+        if self.t_buzz <= t < self.t_buzz + 1.6:
+            n = math.sin(t * 91.0) * math.sin(t * 37.0 + 1.3) + 0.4 * math.sin(t * 13.0)
+            L = 0.35 if n < -0.35 else 1.0
+        if t >= self.t_out:
+            L = 0.06 + 0.4 * (1 - ramp(t, self.t_out, self.t_out + 0.08)) * (1 if t < self.t_out + 0.05 else 0)
+        return L
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        L = self.light_level(t)
+        # the thing at the foot of the steps
+        up = ramp(t, self.t_rise, self.t_rise + 2.6)
+        if up > 0:
+            br = 1.0 + 0.05 * math.sin(math.pi * min(max((t - self.t_breath) / 2.6, 0), 1))
+            cx, base = 520, 1620 - 200 * up
+            rx, ry = 340 * br, 250 * br
+            setc(ctx, "#020202", min(1.0, up * 1.4))
+            ellipse(ctx, cx, base, rx, ry)
+            ctx.fill()
+            ellipse(ctx, cx - 40, base - ry * 0.72, rx * 0.42, ry * 0.42)
+            ctx.fill()
+            setc(ctx, "#c8873c", 0.4 * up * L)
+            ctx.set_line_width(4)
+            ctx.save()
+            ctx.translate(cx, base)
+            ctx.scale(rx, ry)
+            ctx.arc(0, 0, 0.99, math.pi * 1.15, math.pi * 1.7)
+            ctx.restore()
+            ctx.stroke()
+            for k, (f, a0, a1) in enumerate(((0.8, 1.2, 1.62), (0.62, 1.25, 1.58), (0.45, 1.3, 1.55))):
+                setc(ctx, "#b37733", 0.16 * up * L)
+                ctx.set_line_width(3)
+                ctx.save()
+                ctx.translate(cx + 20, base + 10 + k * 8)
+                ctx.scale(rx * f, ry * f)
+                ctx.arc(0, 0, 1, math.pi * a0, math.pi * a1)
+                ctx.restore()
+                ctx.stroke()
+            ctx.save()
+            ctx.translate(cx - 40, base - ry * 0.72)
+            ctx.scale(rx * 0.42, ry * 0.42)
+            ctx.arc(0, 0, 0.99, math.pi * 1.1, math.pi * 1.75)
+            ctx.restore()
+            ctx.set_line_width(3)
+            ctx.stroke()
+            if t > self.t_breath:
+                for i in range(4):
+                    ta = t - self.t_breath - i * 0.5
+                    if 0 < ta < 3.0:
+                        glow(ctx, cx - 60 + i * 25, base - ry - 20 - ta * 70, 70 + ta * 40,
+                             "#e8c9a0", 0.16 * (1 - ta / 3.0) * L)
+        fog_band(ctx, W, 1440, H, t, "#3c404b", 0.4, ph=0.7)
+        fog_band(ctx, W, 1560, H, t * 1.2, "#5e5548", 0.28, ph=2.4)
+        # lantern on the post by the steps
+        LX, LY = self.LX, self.LY
+        setc(ctx, "#0d0a07")
+        ctx.rectangle(LX - 9, LY + 40, 18, 420)
+        ctx.fill()
+        glow(ctx, LX, LY, 330, "#f3b55c", 0.36 * L)
+        glow(ctx, LX, LY, 70, "#fff1cf", 0.85 * L)
+        setc(ctx, "#0a0806")
+        ctx.set_line_width(6)
+        ctx.rectangle(LX - 32, LY - 46, 64, 90)
+        ctx.stroke()
+        ctx.move_to(LX - 40, LY - 46)
+        ctx.line_to(LX, LY - 76)
+        ctx.line_to(LX + 40, LY - 46)
+        ctx.close_path()
+        ctx.fill()
+        if L < 1.0:
+            setc(ctx, "#000000", (1 - L) * 0.82)
+            ctx.rectangle(0, 0, W, H)
+            ctx.fill()
+
+
 class EndCard(Scene):
     has_dynamic = True
     fog = 0.25
@@ -615,5 +1127,8 @@ SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "siren_tower": SirenTower,
+    "roof_row": RoofRow,
+    "porch_light": PorchLight,
     "end_card": EndCard,
 }

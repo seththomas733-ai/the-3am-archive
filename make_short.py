@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, siren, buzz.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -170,6 +170,30 @@ def sfx_static(rng, dur=0.8):
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
 
 
+def sfx_siren(rng, dur=6.5):
+    """Distant low civil-defence siren: one long note that swells and sags."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 92 + 16 * np.sin(np.pi * np.clip(t / dur, 0, 1)) + 1.2 * np.sin(2 * np.pi * 0.6 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = sum(a * np.sin(k * ph) for k, a in ((1, 1.0), (2, 0.55), (3, 0.35), (4, 0.18), (5, 0.1)))
+    tone = lp(tone, 700)
+    env = np.minimum(1, t / 1.4) * np.minimum(1, (dur - t) / 1.8).clip(0, 1)
+    rough = 1 + 0.08 * lp(rng.standard_normal(n), 8)
+    return tone * env * rough * 0.32
+
+
+def sfx_buzz(rng, dur=1.6):
+    """Failing porch light: mains buzz with dropouts."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    b = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.5 + np.sin(2 * np.pi * 240 * t) * 0.3
+    b = bp(b, 100, 2500)
+    gate = (lp(rng.standard_normal(n), 14) > -0.25).astype(float)
+    gate = lp(gate, 60, 1)
+    return b * gate * env_exp(n, 1.2, 0.01) * 0.16
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -248,6 +272,10 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_knock(rng), at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
+            elif name == "siren":
+                add(fx, sfx_siren(rng), at)
+            elif name == "buzz":
+                add(fx, sfx_buzz(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:

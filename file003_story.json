@@ -1,0 +1,48 @@
+{
+  "file_no": 3,
+  "slug": "siren-plays-low",
+  "title": "When the Siren in My Town Plays Low, You Climb Onto Your Roof",
+  "description": "Archive File 003. When the siren in my town plays low, you don't go to the basement. You climb onto your roof, and you leave your porch light on. Tonight I found out why.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #smalltown",
+  "tags": ["scary stories", "horror stories", "creepy", "short horror", "small town horror", "scary shorts", "3am"],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:00 AM",
+  "scenes": [
+    {
+      "kind": "siren_tower",
+      "params": {"seed": 5, "siren_word": "heard"},
+      "lines": [
+        {"text": "When the siren in my town plays low, you climb onto your roof.", "pause": 0.5, "sfx": ["boom"]},
+        {"text": "Not the basement. The roof.", "pause": 0.7},
+        {"text": "My landlord taped that rule inside the attic hatch the day I moved in. Under it, rule two: leave your porch light on.", "pause": 0.6},
+        {"text": "Tonight, at 3 AM, I finally heard it.", "pause": 0.4, "sfx": ["siren@heard"]},
+        {"text": "Not the tornado wail. One long, low note I could feel in my teeth.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "roof_row",
+      "params": {"seed": 8},
+      "lines": [
+        {"text": "I climbed out through the hatch with a blanket and sat against the chimney.", "pause": 0.5},
+        {"text": "Up and down the street, my neighbors were already on their roofs. Silent. Watching the road.", "pause": 0.6},
+        {"text": "Then the fog came in from the fields, low and heavy, filling the street like a bathtub.", "pause": 0.5, "sfx": ["heartbeat_start"]},
+        {"text": "Something was walking inside it. Something wide, and slow.", "pause": 0.6, "sfx": ["boom@walking"]},
+        {"text": "At every house, it stopped, leaned toward the porch, and moved on.", "pause": 0.6},
+        {"text": "That's when I noticed every porch on the street was dark.", "pause": 0.5, "sfx": ["heartbeat_stop"]}
+      ]
+    },
+    {
+      "kind": "porch_light",
+      "params": {"seed": 13},
+      "lines": [
+        {"text": "Every porch but mine.", "pause": 0.9, "sfx": ["boom", "silence"]},
+        {"text": "It reached my steps, and it didn't move on.", "pause": 0.6, "sfx": ["heartbeat_start"]},
+        {"text": "Below me, the porch light buzzed. Something under it took a long, slow breath.", "pause": 0.7, "sfx": ["buzz@buzzed"]},
+        {"text": "My neighbors aren't up here to hide.", "pause": 0.6, "sfx": ["heartbeat_stop", "riser_to_next"]},
+        {"text": "They come up every year to watch it find whoever's new.", "pause": 1.6, "sfx": ["hit@new"]}
+      ]
+    }
+  ],
+  "end_card": {"line1": "ARCHIVE FILE 003", "line2": "CLOSED", "line3": "Two new files every day"}
+}
