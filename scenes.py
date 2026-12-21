@@ -611,9 +611,818 @@ class EndCard(Scene):
         ctx.restore()
 
 
+
+# ================================================================ File 004: mile marker 88
+HAZ_P = 0.72          # hazard / turn-signal period in seconds (matches the blinker sfx)
+PAINTS = ["#5d6068", "#5a2222", "#2c3a55", "#4b5245", "#6b6152", "#3a3a3e"]
+
+
+def blink(t, t0=0.0, p=HAZ_P):
+    """Bulb-like on/off: 1 for the first half of each period (phase anchored at t0)."""
+    ph = ((t - t0) / p) % 1.0
+    if ph < 0.5:
+        return min(1.0, ph / 0.05)
+    return max(0.0, 1.0 - (ph - 0.5) / 0.09)
+
+
+def mixc(a, b, k):
+    ca, cb = hexc(a), hexc(b)
+    k = min(max(k, 0.0), 1.0)
+    return tuple(ca[i] + (cb[i] - ca[i]) * k for i in range(3))
+
+
+def setrgb(ctx, rgb, a=1.0):
+    ctx.set_source_rgba(rgb[0], rgb[1], rgb[2], a)
+
+
+def quad(ctx, pts):
+    ctx.move_to(*pts[0])
+    for p in pts[1:]:
+        ctx.line_to(*p)
+    ctx.close_path()
+
+
+def star_field(ctx, rng, W, y0, y1, n=170):
+    for _ in range(n):
+        x, y = rng.uniform(0, W), rng.uniform(y0, y1)
+        a = rng.uniform(0.12, 0.55) * (1 - 0.6 * (y - y0) / (y1 - y0))
+        setc(ctx, "#d4dcff", a)
+        ctx.arc(x, y, rng.uniform(0.7, 1.9), 0, TAU)
+        ctx.fill()
+
+
+def wheat_strokes(ctx, rng, W, y0, y1, n, cols, amax=0.8, lmax=38, wmax=3.0):
+    """Short leaning strokes for a wheat field; longer and thicker toward y1."""
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for _ in range(n):
+        k = rng.random() ** 0.8
+        y = y0 + (y1 - y0) * k
+        L = 2 + lmax * k ** 1.6
+        x = rng.uniform(-20, W + 20)
+        setc(ctx, cols[rng.integers(len(cols))], (0.25 + 0.6 * rng.random()) * amax)
+        ctx.set_line_width(0.6 + wmax * k)
+        ctx.move_to(x, y)
+        ctx.line_to(x + L * rng.uniform(-0.35, 0.35), y - L)
+        ctx.stroke()
+
+
+class Proj:
+    """Pinhole camera over a flat road. X right, Y up, Z forward (metres)."""
+
+    def __init__(self, hy=760, vx=540, f=900, camh=1.25):
+        self.hy, self.vx, self.f, self.camh = hy, vx, f, camh
+
+    def __call__(self, X, Y, Z):
+        Z = max(Z, 0.35)
+        return (self.vx + self.f * X / Z, self.hy + self.f * (self.camh - Y) / Z)
+
+    def s(self, Z):
+        return self.f / max(Z, 0.35)
+
+
+def car3d(ctx, P, xc, zr, lum, haz, door=55.0, dome=0.0, paint="#62656d"):
+    """Sedan parked on the right shoulder, seen from behind and to its left.
+    lum = how much our headlights reach it (0..1), haz = hazard lamp brightness 0..1,
+    door = driver door open angle in degrees, dome = interior light 0..1."""
+    xl, xr = xc - 0.9, xc + 0.9
+    pr = hexc(paint)
+    rear = mixc("#050608", paint, lum)
+    side = tuple(c * 0.45 for c in mixc("#050608", paint, lum))
+    top = mixc("#06070a", "#3d4047", lum)
+    glass = mixc("#020203", "#15171c", lum)
+    warm = hexc("#ffcf86")
+    # shadow
+    setc(ctx, "#000000", 0.55)
+    quad(ctx, [P(xl - 0.15, 0, zr - 0.1), P(xr + 0.15, 0, zr - 0.1), P(xr + 0.15, 0, zr + 4.6), P(xl - 0.15, 0, zr + 4.6)])
+    ctx.fill()
+    # side panel + wheels
+    setrgb(ctx, side)
+    quad(ctx, [P(xl, 0.22, zr), P(xl, 0.95, zr + 0.1), P(xl, 0.95, zr + 4.5), P(xl, 0.25, zr + 4.5)])
+    ctx.fill()
+    setc(ctx, "#010101")
+    for zc in (zr + 0.85, zr + 3.65):
+        quad(ctx, [P(xl - 0.01, 0.0, zc - 0.33), P(xl - 0.01, 0.62, zc - 0.33), P(xl - 0.01, 0.62, zc + 0.33), P(xl - 0.01, 0.0, zc + 0.33)])
+        ctx.fill()
+    # cabin side glass (lit by the dome light when the door is open)
+    g = tuple(glass[i] + (warm[i] - glass[i]) * 0.14 * dome for i in range(3))
+    setrgb(ctx, g)
+    quad(ctx, [P(xl + 0.12, 0.95, zr + 1.1), P(xl + 0.2, 1.42, zr + 1.6), P(xl + 0.2, 1.42, zr + 3.0), P(xl + 0.12, 0.95, zr + 3.5)])
+    ctx.fill()
+    # roof (only when the camera is above it)
+    if P.camh > 1.42:
+        setrgb(ctx, top)
+        quad(ctx, [P(xl + 0.2, 1.42, zr + 1.6), P(xr - 0.2, 1.42, zr + 1.6), P(xr - 0.2, 1.42, zr + 3.0), P(xl + 0.2, 1.42, zr + 3.0)])
+        ctx.fill()
+    if dome > 0:
+        cx, cy = P(xc - 0.2, 1.15, zr + 2.4)
+        glow(ctx, cx, cy, P.s(zr + 2.4) * 1.1, "#ffc878", 0.35 * dome)
+    # open driver door, hinged at its front edge
+    if door > 0:
+        zh = zr + 3.05
+        a = math.radians(door)
+        xe, ze = xl - math.sin(a) * 1.05, zh - math.cos(a) * 1.05
+        inner = mixc("#040404", "#2e2b27", lum * 0.8)
+        setrgb(ctx, inner)
+        quad(ctx, [P(xl, 0.3, zh), P(xl, 1.36, zh - 0.15), P(xe, 1.3, ze), P(xe, 0.32, ze)])
+        ctx.fill()
+        setrgb(ctx, mixc("#060606", "#8f897c", lum))
+        ctx.set_line_width(max(1.0, P.s(ze) * 0.035))
+        ctx.move_to(*P(xe, 0.32, ze))
+        ctx.line_to(*P(xe, 1.3, ze))
+        ctx.line_to(*P(xl, 1.36, zh - 0.15))
+        ctx.stroke()
+        setrgb(ctx, g)
+        quad(ctx, [P(xl, 0.98, zh - 0.05), P(xl, 1.33, zh - 0.17), P(xe + 0.05 * math.sin(a), 1.28, ze + 0.1), P(xe, 0.98, ze)])
+        ctx.fill()
+    # trunk lid
+    setrgb(ctx, top)
+    quad(ctx, [P(xl, 0.95, zr + 0.1), P(xr, 0.95, zr + 0.1), P(xr, 0.95, zr + 1.15), P(xl, 0.95, zr + 1.15)])
+    ctx.fill()
+    # rear window
+    setrgb(ctx, g)
+    quad(ctx, [P(xl + 0.12, 0.95, zr + 1.12), P(xr - 0.12, 0.95, zr + 1.12), P(xr - 0.2, 1.42, zr + 1.6), P(xl + 0.2, 1.42, zr + 1.6)])
+    ctx.fill()
+    # rear face and bumper
+    setrgb(ctx, rear)
+    quad(ctx, [P(xl, 0.22, zr), P(xr, 0.22, zr), P(xr, 0.95, zr + 0.1), P(xl, 0.95, zr + 0.1)])
+    ctx.fill()
+    setrgb(ctx, mixc("#030304", "#2a2c31", lum))
+    quad(ctx, [P(xl, 0.22, zr - 0.02), P(xr, 0.22, zr - 0.02), P(xr, 0.42, zr - 0.02), P(xl, 0.42, zr - 0.02)])
+    ctx.fill()
+    # plate
+    setrgb(ctx, mixc("#0b0b0a", "#bdb8aa", lum))
+    quad(ctx, [P(xc - 0.16, 0.45, zr - 0.01), P(xc + 0.16, 0.45, zr - 0.01), P(xc + 0.16, 0.61, zr - 0.01), P(xc - 0.16, 0.61, zr - 0.01)])
+    ctx.fill()
+    # tail lamps: dim red, amber when the hazards fire
+    for x0, x1 in ((xl + 0.04, xl + 0.36), (xr - 0.36, xr - 0.04)):
+        lamp = mixc("#2a0505", "#ffb236", haz)
+        setrgb(ctx, lamp)
+        quad(ctx, [P(x0, 0.66, zr + 0.02), P(x1, 0.66, zr + 0.02), P(x1, 0.86, zr + 0.06), P(x0, 0.86, zr + 0.06)])
+        ctx.fill()
+        if haz > 0.02:
+            gx, gy = P((x0 + x1) / 2, 0.76, zr)
+            glow(ctx, gx, gy, P.s(zr) * 0.55, "#ff9a1c", 0.45 * haz)
+
+
+def mile_sign(ctx, P, X, Z, lum, num="88"):
+    s = P.s(Z)
+    setrgb(ctx, mixc("#050505", "#6d6a62", lum))
+    quad(ctx, [P(X - 0.03, 0, Z), P(X + 0.03, 0, Z), P(X + 0.03, 1.25, Z), P(X - 0.03, 1.25, Z)])
+    ctx.fill()
+    x0, y0 = P(X - 0.27, 2.15, Z)
+    x1, y1 = P(X + 0.27, 1.2, Z)
+    w, h = x1 - x0, y1 - y0
+    setrgb(ctx, mixc("#020a05", "#e9efe8", lum))
+    ctx.rectangle(x0, y0, w, h)
+    ctx.fill()
+    setrgb(ctx, mixc("#021008", "#13804a", lum))
+    ctx.rectangle(x0 + w * 0.07, y0 + w * 0.07, w * 0.86, h - w * 0.14)
+    ctx.fill()
+    if s * 0.5 < 14:
+        return
+    ink = mixc("#020a05", "#f2f5ef", lum)
+    setrgb(ctx, ink)
+    ctx.select_font_face("Anton")
+    ctx.set_font_size(h * 0.17)
+    e = extents(ctx, "MILE")
+    ctx.move_to(x0 + w / 2 - e.width / 2 - e.x_bearing, y0 + h * 0.27)
+    ctx.show_text("MILE")
+    ctx.set_font_size(h * 0.42)
+    e = extents(ctx, num)
+    ctx.move_to(x0 + w / 2 - e.width / 2 - e.x_bearing, y0 + h * 0.8)
+    ctx.show_text(num)
+    if lum > 0.3:
+        glow(ctx, x0 + w / 2, y0 + h / 2, w * 1.2, "#3cff9a", 0.08 * lum)
+
+
+def windshield(ctx, W, H, cluster=False):
+    """Car interior around the windshield: roof liner, A-pillars, mirror, dash, wheel."""
+    setc(ctx, "#030304")
+    ctx.move_to(0, 0)
+    ctx.line_to(W, 0)
+    ctx.line_to(W, 1330)
+    ctx.curve_to(1040, 900, 1000, 560, 965, 345)
+    ctx.curve_to(700, 318, 380, 318, 115, 345)
+    ctx.curve_to(80, 560, 40, 900, 0, 1330)
+    ctx.close_path()
+    ctx.fill()
+    # dashboard
+    ctx.move_to(0, 1490)
+    ctx.curve_to(300, 1455, 780, 1455, W, 1490)
+    ctx.line_to(W, H)
+    ctx.line_to(0, H)
+    ctx.close_path()
+    ctx.fill()
+    setc(ctx, "#1b1e26", 0.8)
+    ctx.set_line_width(3)
+    ctx.move_to(0, 1490)
+    ctx.curve_to(300, 1455, 780, 1455, W, 1490)
+    ctx.stroke()
+    # mirror
+    setc(ctx, "#020203")
+    ctx.rectangle(528, 318, 24, 50)
+    ctx.fill()
+    ctx.save()
+    ctx.translate(540, 395)
+    ctx.scale(150, 38)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+    ctx.fill()
+    setc(ctx, "#141822", 0.9)
+    ctx.save()
+    ctx.translate(540, 396)
+    ctx.scale(134, 27)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+    ctx.fill()
+    if cluster:
+        setc(ctx, "#020203")
+        ctx.move_to(250, 1478)
+        ctx.curve_to(270, 1370, 640, 1370, 660, 1478)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#3a4150", 0.7)
+        ctx.set_line_width(3)
+        ctx.arc(455, 1478, 92, math.pi * 1.1, math.pi * 1.9)
+        ctx.stroke()
+        for k in range(9):
+            a = math.pi * (1.12 + 0.76 * k / 8)
+            ctx.move_to(455 + math.cos(a) * 80, 1478 + math.sin(a) * 80)
+            ctx.line_to(455 + math.cos(a) * 92, 1478 + math.sin(a) * 92)
+        ctx.stroke()
+    # steering wheel
+    setc(ctx, "#010102")
+    ctx.set_line_width(48)
+    ctx.arc(455, 1780, 340, math.pi * 1.06, math.pi * 1.94)
+    ctx.stroke()
+
+
+def signal_arrow(ctx, x, y, size, side, k):
+    """Dashboard turn-signal arrow; k = brightness 0..1."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(side, 1)
+    quad(ctx, [(-size * 0.5, -size * 0.18), (0, -size * 0.18), (0, -size * 0.42), (size * 0.5, 0),
+               (0, size * 0.42), (0, size * 0.18), (-size * 0.5, size * 0.18)])
+    ctx.restore()
+    setc(ctx, "#0c1a10", 1.0)
+    ctx.fill_preserve()
+    if k > 0:
+        setc(ctx, "#38ff6a", k)
+        ctx.fill()
+        glow(ctx, x, y, size * 1.6, "#38ff6a", 0.35 * k)
+    else:
+        ctx.new_path()
+
+
+def night_ground(ctx, W, H, P, rng, road=True):
+    hy = P.hy
+    ctx.set_source(vgrad(ctx, 0, 0, 0, hy, [(0, "#04060b", 1), (0.75, "#0b1120", 1), (1, "#18213a", 1)]))
+    ctx.rectangle(0, 0, W, hy)
+    ctx.fill()
+    star_field(ctx, rng, W, 250, hy - 30)
+    # distant power line along the horizon
+    setc(ctx, "#030406", 0.9)
+    for i in range(9):
+        x = 30 + i * 128 + rng.uniform(-10, 10)
+        ctx.rectangle(x, hy - 26, 3, 26)
+        ctx.rectangle(x - 9, hy - 24, 21, 2)
+        ctx.fill()
+    ctx.set_source(vgrad(ctx, 0, hy, 0, H, [(0, "#0b0905", 1), (0.25, "#161107", 1), (1, "#241a0a", 1)]))
+    ctx.rectangle(0, hy, W, H - hy)
+    ctx.fill()
+    wheat_strokes(ctx, rng, W, hy + 2, H, 5200, ["#3a2c12", "#2a1f0c", "#4a3816", "#1a1408"], amax=0.7)
+    if not road:
+        return
+    far, near = 3000, 1.2
+    setc(ctx, "#121210")
+    quad(ctx, [P(1.9, 0, near), P(4.8, 0, near), P(4.8, 0, far), P(1.9, 0, far)])
+    ctx.fill()
+    setc(ctx, "#0b0c0e")
+    quad(ctx, [P(-5.5, 0, near), P(1.9, 0, near), P(1.9, 0, far), P(-5.5, 0, far)])
+    ctx.fill()
+    for x in (1.78, -5.4):
+        ctx.set_source(vgrad(ctx, 0, hy, 0, H, [(0, "#3a3a38", 1), (0.2, "#8d8c86", 1), (1, "#c8c6bd", 1)]))
+        quad(ctx, [P(x, 0, near), P(x + 0.12, 0, near), P(x + 0.12, 0, far), P(x, 0, far)])
+        ctx.fill()
+
+
+def headlight_wash(ctx, P, reach=55.0, a=0.3):
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_ADD)
+    y_far = P(0, 0, reach)[1]
+    ctx.set_source(vgrad(ctx, 0, P.hy + P.f * P.camh / 1.4, 0, y_far,
+                         [(0, "#d8c49a", a * 0.35), (0.3, "#b09a70", a * 0.6), (1, "#000000", 0)]))
+    quad(ctx, [P(-3.4, 0, 1.4), P(5.2, 0, 1.4), P(3.6, 0, reach), P(-2.2, 0, reach)])
+    ctx.fill()
+    ctx.restore()
+
+
+class NightHighway(Scene):
+    """(File 004) Driver's view down a straight two-lane highway through wheat country at night.
+    params.passes: [[line, delay_s, n_cars], ...]: each pass sends the MILE 88 marker and n_cars
+    hazard-blinking cars on the right shoulder past the car."""
+    has_dynamic = True
+    fog = 0.12
+    grain = 0.9
+    push = 0.05
+    focus = (0.55, 0.45)
+    V = 27.0
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.P = Proj(hy=770, vx=540, f=880, camh=1.25)
+        self.passes = [(self.line_start(l) + d, n) for l, d, n in self.p.get("passes", [[0, 0.6, 1]])]
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        night_ground(ctx, W, H, self.P, self.rng)
+        headlight_wash(ctx, self.P)
+
+    def dynamic(self, ctx, t):
+        P, W, H = self.P, self.W, self.H
+        objs = []
+        off = (self.V * t) % 12.0
+        for k in range(14):
+            z = 1.5 + 12 * k - off
+            if z > 1.0:
+                objs.append((z + 1.5, "dash", z))
+        off2 = (self.V * t) % 50.0
+        for k in range(12):
+            z = 3 + 50 * k - off2
+            if z > 2.0:
+                objs.append((z, "post", z))
+        for tp, n in self.passes:
+            zs = 170 - self.V * (t - tp)
+            if zs > 170 or zs < -60:
+                continue
+            if zs > 1.5:
+                objs.append((zs, "sign", zs))
+            for j in range(n):
+                zr = zs + 9 + 7.2 * j
+                if 2.6 < zr < 200:
+                    objs.append((zr + 2, "car", zr))
+        objs.sort(key=lambda o: -o[0])
+        haz = blink(t)
+        for _, kind, z in objs:
+            lum = min(1.0, max(0.0, 1.25 - z / 55.0))
+            if kind == "dash":
+                setc(ctx, "#c9a640", 0.25 + 0.75 * lum)
+                quad(ctx, [P(-1.9, 0, z), P(-1.78, 0, z), P(-1.78, 0, z + 3), P(-1.9, 0, z + 3)])
+                ctx.fill()
+            elif kind == "post":
+                setrgb(ctx, mixc("#060606", "#9a9890", lum))
+                quad(ctx, [P(5.0, 0, z), P(5.07, 0, z), P(5.07, 1.1, z), P(5.0, 1.1, z)])
+                ctx.fill()
+                x, y = P(5.035, 1.0, z)
+                setc(ctx, "#ffd8a0", 0.3 + 0.7 * lum)
+                ctx.arc(x, y, max(1.2, P.s(z) * 0.05), 0, TAU)
+                ctx.fill()
+            elif kind == "sign":
+                mile_sign(ctx, P, 3.7, z, lum)
+            else:
+                car3d(ctx, P, 3.35, z, lum * 0.85, haz, door=55, dome=0.8, paint=PAINTS[0])
+        windshield(ctx, W, H)
+
+
+class HazardRow(Scene):
+    """(File 004) Rolling slowly past a row of empty cars on the shoulder: doors open, dome lights on,
+    every hazard blinking in sync. The dashboard's right turn arrow starts blinking along with them
+    at params.tick_word (line params.tick_line), goes dark at 'off' and comes back at 'clicked'."""
+    has_dynamic = True
+    fog = 0.1
+    grain = 0.9
+    push = 0.08
+    focus = (0.6, 0.5)
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.P = Proj(hy=745, vx=470, f=900, camh=1.2)
+        tl = self.p.get("tick_line", 1)
+        self.t_tick = self.word_time(self.p.get("tick_word", "ticking"), line=tl, default=self.line_start(tl))
+        ol = self.p.get("off_line", 2)
+        self.t_off = self.word_time("off", line=ol, default=self.dur + 1)
+        self.t_on = self.word_time("clicked", line=ol, default=self.dur + 1)
+        self.n = self.p.get("cars", 6)
+
+    def travel(self, t):
+        d = max(self.dur, 1.0)
+        t = min(t, d)
+        return 1.6 * t - 0.5 * t * t / d
+
+    def static(self, ctx):
+        night_ground(ctx, self.W, self.H, self.P, self.rng)
+        headlight_wash(ctx, self.P, reach=45, a=0.32)
+
+    def dynamic(self, ctx, t):
+        P, W, H = self.P, self.W, self.H
+        haz = blink(t, self.t_tick)
+        # amber pulse on the wheat beside the row
+        if haz > 0:
+            ctx.save()
+            ctx.set_operator(cairo.OPERATOR_ADD)
+            ctx.set_source(vgrad(ctx, 0, P.hy, 0, P.hy + 420, [(0, "#000000", 0), (0.3, "#5a3006", 0.22 * haz), (1, "#000000", 0)]))
+            quad(ctx, [P(4.8, 0, 3), P(30, 0, 3), P(30, 0, 120), P(4.8, 0, 120)])
+            ctx.fill()
+            ctx.restore()
+        d = self.travel(t)
+        off = d % 12.0
+        for k in range(10, -1, -1):
+            z = 1.5 + 12 * k - off
+            if z > 1.0:
+                lum = min(1.0, max(0.0, 1.25 - z / 45.0))
+                setc(ctx, "#c9a640", 0.25 + 0.75 * lum)
+                quad(ctx, [P(-1.9, 0, z), P(-1.78, 0, z), P(-1.78, 0, z + 3), P(-1.9, 0, z + 3)])
+                ctx.fill()
+        cars = [(9 + 6.4 * j - d, PAINTS[j % len(PAINTS)]) for j in range(self.n)]
+        for zr, paint in sorted(cars, reverse=True):
+            if zr < 2.2:
+                continue
+            lum = min(0.85, max(0.12, 1.15 - zr / 40.0))
+            car3d(ctx, P, 3.45, zr, lum, haz, door=62, dome=1.0, paint=paint)
+        windshield(ctx, W, H, cluster=True)
+        on = t >= self.t_tick and not (self.t_off <= t < self.t_on)
+        k = blink(t, self.t_tick) if on else 0.0
+        signal_arrow(ctx, 560, 1432, 36, 1, k)
+        signal_arrow(ctx, 350, 1432, 36, -1, 0.0)
+
+
+def coat_figure(ctx, cx, top, h, col, a=1.0):
+    """Standing figure in a long hooded coat, seen from behind. Returns the outline path points."""
+    hr = 0.1 * h
+    sw = 0.2 * h
+    sh = top + hr * 2.1
+    hem = sh + 1.35 * h
+    pts = [
+        (cx - hr * 0.15, top),
+        (cx + hr * 0.75, top + hr * 0.35),
+        (cx + hr * 1.08, top + hr * 1.3),
+        (cx + hr * 0.95, top + hr * 2.0),
+        (cx + sw * 0.85, sh + 0.02 * h),
+        (cx + sw * 1.05, sh + 0.12 * h),
+        (cx + sw * 1.06, sh + 0.5 * h),
+        (cx + sw * 1.12, sh + 0.86 * h),
+        (cx + sw * 1.02, sh + 0.9 * h),
+        (cx + sw * 0.86, sh + 0.55 * h),
+        (cx + sw * 0.9, hem),
+        (cx - sw * 0.9, hem),
+        (cx - sw * 0.86, sh + 0.55 * h),
+        (cx - sw * 1.02, sh + 0.9 * h),
+        (cx - sw * 1.12, sh + 0.86 * h),
+        (cx - sw * 1.06, sh + 0.5 * h),
+        (cx - sw * 1.05, sh + 0.12 * h),
+        (cx - sw * 0.85, sh + 0.02 * h),
+        (cx - hr * 0.95, top + hr * 2.0),
+        (cx - hr * 1.1, top + hr * 1.2),
+        (cx - hr * 0.8, top + hr * 0.3),
+    ]
+    def path():
+        ctx.move_to(*pts[0])
+        n = len(pts)
+        for i in range(n):
+            p0, p1 = pts[i], pts[(i + 1) % n]
+            mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
+            ctx.curve_to(p0[0], p0[1], mx, my, p1[0], p1[1]) if False else ctx.line_to(*p1)
+        ctx.close_path()
+    return path
+
+
+def draw_coat(ctx, cx, top, h, k):
+    """The narrator's coat: black until k>0, then a dim, headlight-caught dark red with a rim of light."""
+    path = coat_figure(ctx, cx, top, h, "#040302")
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    path()
+    setc(ctx, "#040302")
+    ctx.fill()
+    if k <= 0:
+        return
+    path()
+    ctx.set_source(cairo.LinearGradient(cx - 0.25 * h, 0, cx + 0.25 * h, 0))
+    g = cairo.LinearGradient(cx - 0.25 * h, 0, cx + 0.25 * h, 0)
+    g.add_color_stop_rgba(0, *hexc("#5a1c16", 0.85 * k))
+    g.add_color_stop_rgba(0.45, *hexc("#2a0b09", 0.75 * k))
+    g.add_color_stop_rgba(1, *hexc("#0a0303", 0.6 * k))
+    ctx.set_source(g)
+    ctx.fill()
+    # hood seam and back seam
+    setc(ctx, "#050101", 0.7 * k)
+    ctx.set_line_width(2.5)
+    ctx.move_to(cx - 0.02 * h, top + 0.05 * h)
+    ctx.curve_to(cx - 0.03 * h, top + 0.12 * h, cx - 0.02 * h, top + 0.18 * h, cx - 0.01 * h, top + 0.21 * h)
+    ctx.move_to(cx, top + 0.3 * h)
+    ctx.line_to(cx + 0.01 * h, top + 0.9 * h)
+    ctx.stroke()
+    # rim light on the side facing the headlights
+    path()
+    ctx.save()
+    ctx.clip()
+    setc(ctx, "#e0b98a", 0.0)
+    ctx.restore()
+    ctx.save()
+    path()
+    ctx.clip()
+    setc(ctx, "#d9a878", 0.55 * k)
+    ctx.set_line_width(5)
+    path()
+    ctx.restore()
+    ctx.save()
+    ctx.rectangle(0, 0, cx - 0.02 * h, 4000)
+    ctx.clip()
+    path()
+    setc(ctx, "#d9a878", 0.5 * k)
+    ctx.set_line_width(3)
+    ctx.stroke()
+    ctx.restore()
+
+
+class WheatRow(Scene):
+    """(File 004) Out the passenger window as the car rolls to a stop: eleven people standing in the
+    wheat in one evenly spaced row, backs to the road, lit by the cars' synced amber hazards."""
+    has_dynamic = True
+    fog = 0.18
+    grain = 1.0
+    push = 0.1
+    focus = (0.5, 0.45)
+    HY = 860
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.n = self.p.get("count", 11)
+
+    def drift(self, t):
+        d = max(self.dur, 1.0)
+        t = min(t, d)
+        return 95 * t - 47.5 * t * t / d
+
+    def static(self, ctx):
+        W, H, rng, hy = self.W, self.H, self.rng, self.HY
+        ctx.set_source(vgrad(ctx, 0, 0, 0, hy, [(0, "#03050a", 1), (0.7, "#0c1426", 1), (1, "#1b2742", 1)]))
+        ctx.rectangle(0, 0, W, hy)
+        ctx.fill()
+        star_field(ctx, rng, W, 380, hy - 20, 140)
+        ctx.set_source(vgrad(ctx, 0, hy, 0, 1300, [(0, "#0d0a05", 1), (0.5, "#171107", 1), (1, "#22180a", 1)]))
+        ctx.rectangle(0, hy, W, 1300 - hy)
+        ctx.fill()
+        wheat_strokes(ctx, rng, W, hy + 2, 1300, 4200, ["#3a2c12", "#2a1f0c", "#4a3816", "#1a1408"], amax=0.7, lmax=26)
+        self.front = [(rng.uniform(-200, W + 1400), rng.uniform(1150, 1330), rng.uniform(60, 150), rng.uniform(-0.3, 0.3))
+                      for _ in range(160)]
+
+    def dynamic(self, ctx, t):
+        W, H, hy = self.W, self.H, self.HY
+        haz = blink(t)
+        dx = self.drift(t)
+        # amber wash from the hazards, strongest near the road
+        if haz > 0:
+            ctx.save()
+            ctx.set_operator(cairo.OPERATOR_ADD)
+            ctx.set_source(vgrad(ctx, 0, hy, 0, 1320, [(0, "#000000", 0), (0.55, "#4a2806", 0.2 * haz), (1, "#7a4208", 0.38 * haz)]))
+            ctx.rectangle(0, hy, W, 1320 - hy)
+            ctx.fill()
+            ctx.restore()
+        # the row: feet just below the horizon, everyone waist-deep and facing away
+        h = 118
+        top = hy - 122
+        for i in range(self.n):
+            x = 120 + i * 122 - dx * 0.45 + 300
+            if -60 < x < W + 60:
+                sway = 0.0
+                figure(ctx, x + sway, top, h, "#050302", thin=0.92,
+                       arms=[{"side": -1, "a1": 6, "a2": 3, "l1": 0.32, "l2": 0.3, "w": 0.06, "hand": False},
+                             {"side": 1, "a1": 6, "a2": 3, "l1": 0.32, "l2": 0.3, "w": 0.06, "hand": False}])
+                if haz > 0:
+                    glow(ctx, x, top + h * 1.15, 70, "#ff9a1c", 0.06 * haz)
+        # wheat in front of their waists
+        ctx.set_source(vgrad(ctx, 0, hy - 40, 0, hy + 30, [(0, "#0f0b05", 0), (0.45, "#120d06", 1), (1, "#151007", 1)]))
+        ctx.rectangle(0, hy - 18, W, 60)
+        ctx.fill()
+        rng = np.random.default_rng(5)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_width(2.0)
+        for _ in range(420):
+            x = (rng.uniform(0, W + 400) - dx * 0.45) % (W + 400) - 200
+            y = hy - 14 + rng.uniform(0, 26)
+            setc(ctx, "#2c210d", 0.9)
+            ctx.move_to(x, y + 22)
+            ctx.line_to(x + rng.uniform(-6, 6), y - rng.uniform(4, 22))
+            ctx.stroke()
+        # near stalks rushing past (slowing down)
+        for x0, y0, L, lean in self.front:
+            x = (x0 - dx * 3.2) % (W + 1600) - 200
+            setc(ctx, "#0b0804", 1.0)
+            ctx.set_line_width(5)
+            ctx.move_to(x, y0 + 60)
+            ctx.line_to(x + lean * L, y0 - L)
+            ctx.stroke()
+            setc(ctx, "#2a1f0c", 0.9)
+            ctx.save()
+            ctx.translate(x + lean * L, y0 - L)
+            ctx.rotate(lean)
+            ctx.scale(6, 16)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+        # passenger door and window frame
+        setc(ctx, "#030304")
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.rectangle(0, 0, W, H)
+        ctx.move_to(130, 440)
+        ctx.curve_to(400, 360, 760, 350, 960, 400)
+        ctx.curve_to(1000, 700, 1000, 1000, 985, 1290)
+        ctx.line_to(95, 1300)
+        ctx.curve_to(90, 1000, 100, 700, 130, 440)
+        ctx.close_path()
+        ctx.fill()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        setc(ctx, "#1a1d24", 0.9)
+        ctx.set_line_width(4)
+        ctx.move_to(95, 1300)
+        ctx.line_to(985, 1290)
+        ctx.stroke()
+        setc(ctx, "#08090c")
+        ctx.rectangle(140, 1410, 520, 46)
+        ctx.fill()
+        setc(ctx, "#161922", 0.9)
+        ctx.rectangle(580, 1420, 60, 18)
+        ctx.fill()
+        if haz > 0:
+            glow(ctx, 540, 1300, 520, "#ff9a1c", 0.05 * haz)
+
+
+class PlateReveal(Scene):
+    """(File 004) Stopped on the shoulder behind the first car, headlights on its bumper and plate.
+    Beyond it the row of drivers recedes along the field; at params.reveal_line the camera finds the
+    nearest one, in the narrator's long hooded coat."""
+    has_dynamic = True
+    fog = 0.12
+    grain = 1.0
+    vignette = 0.8
+    HY = 830
+    PLATE = "LKR 4196"
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.t_rev = self.line_start(self.p.get("reveal_line", 3))
+        self.t_dies = self.word_time("dies", line=0, default=0.6)
+
+    def camera(self, t):
+        k = ramp(t, self.t_rev - 0.1, self.t_rev + 1.8)
+        z0 = 1.08 + 0.12 * ramp(t, 0, self.t_rev)
+        z = z0 + (1.45 - z0) * k
+        fx = 0.5 + (0.76 - 0.5) * k
+        fy = 0.6 + (0.42 - 0.6) * k
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H, rng, hy = self.W, self.H, self.rng, self.HY
+        ctx.set_source(vgrad(ctx, 0, 0, 0, hy, [(0, "#03050a", 1), (0.7, "#0b1222", 1), (1, "#18223a", 1)]))
+        ctx.rectangle(0, 0, W, hy)
+        ctx.fill()
+        star_field(ctx, rng, W, 340, hy - 20, 150)
+        ctx.set_source(vgrad(ctx, 0, hy, 0, H, [(0, "#0b0905", 1), (0.3, "#161107", 1), (1, "#241a0a", 1)]))
+        ctx.rectangle(0, hy, W, H - hy)
+        ctx.fill()
+        wheat_strokes(ctx, rng, W, hy + 2, H, 4200, ["#3a2c12", "#2a1f0c", "#4a3816", "#1a1408"], amax=0.7)
+        # gravel shoulder and road in front
+        setc(ctx, "#121210")
+        quad(ctx, [(470, hy), (590, hy), (1500, H), (-300, H)])
+        ctx.fill()
+        setc(ctx, "#0b0c0e")
+        quad(ctx, [(380, hy), (470, hy), (-300, H), (-900, H)])
+        ctx.fill()
+        # headlight pool on the gravel
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        ctx.set_source(rgrad(540, 1330, 40, 640, [(0, "#bfae88", 0.42), (0.6, "#6b5c40", 0.18), (1, "#000000", 0)]))
+        ctx.rectangle(0, hy, W, H - hy)
+        ctx.fill()
+        ctx.restore()
+        # receding row of drivers along the field (nearest one is drawn in dynamic)
+        vx, vy = 548, hy
+        for i in range(1, 11):
+            z = 1.0 + i * 0.55
+            x = vx + 360 / z
+            hgt = 150 / z
+            figure(ctx, x, vy - hgt * 1.05, hgt, "#040302", thin=0.92)
+        setc(ctx, "#130e06")
+        ctx.rectangle(560, hy - 6, W - 560, 10)
+        ctx.fill()
+
+    def car(self, ctx, haz, lum):
+        # rear of the first car, close and centred, fully in the headlights
+        x0, x1 = 230, 850
+        setc(ctx, "#000000", 0.6)
+        ctx.save()
+        ctx.translate(540, 1312)
+        ctx.scale(360, 26)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#010101")
+        ctx.rectangle(265, 1235, 95, 78)
+        ctx.rectangle(720, 1235, 95, 78)
+        ctx.fill()
+        # roof and rear window
+        setrgb(ctx, mixc("#040406", "#3b3e45", lum))
+        quad(ctx, [(330, 905), (750, 905), (790, 1010), (290, 1010)])
+        ctx.fill()
+        setrgb(ctx, mixc("#020203", "#101218", lum))
+        quad(ctx, [(345, 918), (735, 918), (770, 1006), (310, 1006)])
+        ctx.fill()
+        # dome light glowing through the rear glass
+        glow(ctx, 470, 975, 120, "#ffc878", 0.22)
+        # trunk and rear face
+        ctx.set_source(vgrad(ctx, 0, 1010, 0, 1250, [(0, "#3c3f46", lum), (0.5, "#5a5d65", lum), (1, "#3a3c42", lum)]))
+        quad(ctx, [(275, 1010), (805, 1010), (845, 1060), (850, 1250), (230, 1250), (235, 1060)])
+        ctx.fill()
+        setc(ctx, "#1a1b1f", 0.9)
+        ctx.set_line_width(3)
+        ctx.move_to(240, 1062)
+        ctx.line_to(840, 1062)
+        ctx.stroke()
+        # bumper with a dent on the left
+        ctx.set_source(vgrad(ctx, 0, 1215, 0, 1290, [(0, "#2c2e33", 1), (1, "#141518", 1)]))
+        quad(ctx, [(222, 1215), (858, 1215), (860, 1290), (220, 1290)])
+        ctx.fill()
+        setc(ctx, "#060607", 0.75)
+        ctx.save()
+        ctx.translate(330, 1250)
+        ctx.scale(62, 22)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#5c5f66", 0.5)
+        ctx.set_line_width(2)
+        ctx.arc(330, 1244, 55, math.pi * 1.1, math.pi * 1.9)
+        ctx.stroke()
+        # plate
+        setc(ctx, "#cfc9b8")
+        ctx.rectangle(455, 1120, 170, 80)
+        ctx.fill()
+        setc(ctx, "#2a2a28")
+        ctx.set_line_width(3)
+        ctx.rectangle(455, 1120, 170, 80)
+        ctx.stroke()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(48)
+        e = extents(ctx, self.PLATE)
+        setc(ctx, "#1b2333")
+        ctx.move_to(540 - e.width / 2 - e.x_bearing, 1178)
+        ctx.show_text(self.PLATE)
+        # tail lamps
+        for xa, xb in ((240, 345), (735, 840)):
+            setrgb(ctx, mixc("#2a0505", "#ffb236", haz))
+            quad(ctx, [(xa, 1080), (xb, 1080), (xb, 1140), (xa, 1140)])
+            ctx.fill()
+            if haz > 0.02:
+                glow(ctx, (xa + xb) / 2, 1110, 190, "#ff9a1c", 0.5 * haz)
+
+    def dynamic(self, ctx, t):
+        W, H, hy = self.W, self.H, self.HY
+        haz = blink(t, self.t_dies)
+        lum = 1.0
+        if self.t_dies <= t < self.t_dies + 0.5:
+            lum = 0.55 + 0.45 * abs(math.sin((t - self.t_dies) * 28))
+        # the nearest driver, at the end of the row closest to the car, in a long hooded coat
+        k = ramp(t, self.t_rev + 0.3, self.t_rev + 1.6)
+        fx, ftop, fh = 905, 664, 128
+        if k > 0:
+            glow(ctx, fx, ftop + fh * 0.7, 200, "#c9b38a", 0.08 * k)
+        draw_coat(ctx, fx, ftop, fh, k)
+        # wheat at its waist
+        ctx.set_source(vgrad(ctx, 0, 760, 0, 860, [(0, "#120d06", 0), (0.35, "#140f07", 1), (1, "#17110a", 1)]))
+        quad(ctx, [(700, 800), (1080, 790), (1080, 870), (600, 870)])
+        ctx.fill()
+        rng = np.random.default_rng(9)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for _ in range(240):
+            x = rng.uniform(620, 1080)
+            y = rng.uniform(795, 850)
+            setc(ctx, "#2e220e", 0.9)
+            ctx.set_line_width(2.4)
+            ctx.move_to(x, y + 30)
+            ctx.line_to(x + rng.uniform(-8, 8), y - rng.uniform(6, 30))
+            ctx.stroke()
+        if haz > 0:
+            ctx.save()
+            ctx.set_operator(cairo.OPERATOR_ADD)
+            setc(ctx, "#5a3006", 0.12 * haz)
+            ctx.rectangle(0, hy, W, H - hy)
+            ctx.fill()
+            ctx.restore()
+        self.car(ctx, haz, lum)
+        windshield(ctx, W, H)
+        # our own hazards reflecting on the dash edge
+        if haz > 0:
+            glow(ctx, 540, 1480, 420, "#ff9a1c", 0.07 * haz)
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "night_highway": NightHighway,
+    "hazard_row": HazardRow,
+    "wheat_row": WheatRow,
+    "plate_reveal": PlateReveal,
     "end_card": EndCard,
 }

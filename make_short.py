@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, blinker_start, blinker_stop.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -170,6 +170,22 @@ def sfx_static(rng, dur=0.8):
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
 
 
+def blinker(rng, dur, period=0.72):
+    """Turn-signal relay: tick on, tock off, every half period (matches scenes.HAZ_P)."""
+    n = int(dur * SR)
+    out = np.zeros(n + SR)
+    k = 0
+    while k * period / 2 < dur:
+        m = int(0.03 * SR)
+        tt = np.arange(m) / SR
+        f = 1900 if k % 2 == 0 else 1500
+        click = (bp(rng.standard_normal(m), 1500, 6000) * 0.6 + np.sin(2 * np.pi * f * tt) * 0.4) * env_exp(m, 0.006, 0.0004)
+        o = int(k * period / 2 * SR)
+        out[o:o + m] += click * (0.32 if k % 2 == 0 else 0.22)
+        k += 1
+    return out
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -228,6 +244,7 @@ def make_fx(tl, total, ep, seed):
     fx = np.zeros(n)
     lines = [ln for sc in tl["scenes"] for ln in sc["lines"]]
     hb_start = None
+    bl_start = None
     for i, ln in enumerate(lines):
         nxt = lines[i + 1]["start"] if i + 1 < len(lines) else ln["end"] + ln["pause"]
         for item in ln["sfx"]:
@@ -250,6 +267,11 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_static(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
+            elif name == "blinker_start":
+                bl_start = at
+            elif name == "blinker_stop" and bl_start is not None:
+                add(fx, blinker(rng, at - bl_start), bl_start)
+                bl_start = None
             elif name == "heartbeat_stop" and hb_start is not None:
                 add(fx, heartbeat(rng, hb_start, at), hb_start)
                 hb_start = None
@@ -263,6 +285,8 @@ def make_fx(tl, total, ep, seed):
                     gain[b:b + fade] = np.minimum(gain[b:b + fade], np.linspace(0.12, 1, fade))
     if hb_start is not None:
         add(fx, heartbeat(rng, hb_start, tl["speech_end"]), hb_start)
+    if bl_start is not None:
+        add(fx, blinker(rng, tl["speech_end"] - bl_start), bl_start)
     fade_out = int(1.2 * SR)
     gain[-fade_out:] *= np.linspace(1, 0, fade_out)
     gain[:int(0.4 * SR)] *= np.linspace(0, 1, int(0.4 * SR))

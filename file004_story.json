@@ -1,0 +1,185 @@
+{
+  "file_no": 4,
+  "slug": "mile-marker-88",
+  "title": "I've Passed Mile Marker 88 Four Times Tonight",
+  "description": "Archive File 004. I've passed mile marker 88 four times tonight, on a straight highway with no exits. Every time I pass it, there are more empty cars on the shoulder.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #roadtrip",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "road trip horror",
+    "highway",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "MILE 88",
+  "scenes": [
+    {
+      "kind": "night_highway",
+      "params": {
+        "seed": 4,
+        "passes": [
+          [
+            0,
+            -2.75,
+            1
+          ],
+          [
+            2,
+            -3.5,
+            1
+          ],
+          [
+            3,
+            -4.1,
+            2
+          ],
+          [
+            4,
+            -5.2,
+            6
+          ]
+        ]
+      },
+      "lines": [
+        {
+          "text": "I've passed mile marker 88 four times tonight, and I haven't turned around once.",
+          "pause": 0.6,
+          "sfx": [
+            "boom"
+          ]
+        },
+        {
+          "text": "One straight highway through wheat country. No exits. No towns.",
+          "pause": 0.5
+        },
+        {
+          "text": "The first time, it was just a green sign and one car on the shoulder, hazards on.",
+          "pause": 0.5
+        },
+        {
+          "text": "Twenty minutes later: mile 88 again. Same car. Now there were two.",
+          "pause": 0.6,
+          "sfx": [
+            "boom@two"
+          ]
+        },
+        {
+          "text": "The third time, there were six. Doors hanging open. Nobody inside.",
+          "pause": 0.8
+        }
+      ]
+    },
+    {
+      "kind": "hazard_row",
+      "params": {
+        "seed": 8,
+        "cars": 6,
+        "tick_line": 1,
+        "tick_word": "ticking",
+        "off_line": 2
+      },
+      "lines": [
+        {
+          "text": "I slowed down. Their hazards were blinking in sync. Every car, like one heartbeat.",
+          "pause": 0.5
+        },
+        {
+          "text": "Then my own dashboard started ticking along with them.",
+          "pause": 0.5,
+          "sfx": [
+            "blinker_start@ticking"
+          ]
+        },
+        {
+          "text": "I never touched the signal. I switched it off. It clicked back on.",
+          "pause": 0.8,
+          "sfx": [
+            "blinker_stop@off",
+            "blinker_start@clicked"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "wheat_row",
+      "params": {
+        "seed": 21,
+        "count": 11
+      },
+      "lines": [
+        {
+          "text": "Now it's the fourth time. There are eleven cars.",
+          "pause": 0.6,
+          "sfx": [
+            "blinker_stop",
+            "boom"
+          ]
+        },
+        {
+          "text": "And this time, I can see the drivers.",
+          "pause": 0.6,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "They're standing out in the wheat in one long row, backs to the road. Perfectly still.",
+          "pause": 0.6
+        },
+        {
+          "text": "My car is slowing down on its own. My foot's still on the gas.",
+          "pause": 0.5,
+          "sfx": [
+            "riser_to_next"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "plate_reveal",
+      "params": {
+        "seed": 31,
+        "reveal_line": 3
+      },
+      "lines": [
+        {
+          "text": "The engine dies. My hazards blink on, in time with theirs.",
+          "pause": 0.5,
+          "sfx": [
+            "heartbeat_stop",
+            "blinker_start@blink"
+          ]
+        },
+        {
+          "text": "My headlights land on the first car, the one that's been here since the start.",
+          "pause": 0.5
+        },
+        {
+          "text": "It has my dent in the bumper. My license plate.",
+          "pause": 0.8,
+          "sfx": [
+            "boom@plate"
+          ]
+        },
+        {
+          "text": "And at the end of the row, closest to my car, someone is standing in my coat.",
+          "pause": 1.6,
+          "sfx": [
+            "blinker_stop@someone",
+            "silence@someone",
+            "hit@coat"
+          ]
+        }
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 004",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}
