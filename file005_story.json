@@ -1,0 +1,75 @@
+{
+  "file_no": 5,
+  "slug": "elevator-reflection-eight",
+  "title": "At 3 AM, My Reflection Gets Off the Elevator One Floor Before I Do",
+  "description": "Archive File 005. At 3 AM, my reflection in the elevator mirror gets off on the eighth floor. I live on nine. Every night, it makes it back just in time. Tonight, it didn't get off.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #elevator",
+  "tags": ["scary stories", "horror stories", "creepy", "short horror", "elevator", "mirror", "3am", "scary shorts"],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:00 AM",
+  "scenes": [
+    {
+      "kind": "elevator_mirror",
+      "params": {
+        "seed": 5,
+        "events": [
+          {"line": 0, "floor": 7, "doors": 0, "fig": "in"},
+          {"line": 2, "word": "eight", "floor": 8},
+          {"line": 2, "word": "opened", "doors": 1},
+          {"line": 3, "word": "walked", "fig": "exit"}
+        ]
+      },
+      "lines": [
+        {"text": "At 3 AM, my reflection in the elevator mirror gets off one floor before I do.", "pause": 0.6},
+        {"text": "I work late. I live on nine. The back wall of the car is a mirror.", "pause": 0.5},
+        {"text": "Last Tuesday, the doors opened on eight. Nobody was there. Nobody pressed it.", "pause": 0.5, "sfx": ["ding@eight"]},
+        {"text": "In the mirror, the doors were open too. And my reflection walked out.", "pause": 0.9, "sfx": ["boom@walked"]}
+      ]
+    },
+    {
+      "kind": "elevator_mirror",
+      "params": {
+        "seed": 6,
+        "events": [
+          {"line": 0, "floor": 8, "doors": 1, "fig": "out"},
+          {"line": 1, "word": "closed", "doors": 0},
+          {"line": 1, "word": "nine", "floor": 9},
+          {"line": 1, "word": "back", "fig": "fade_in"},
+          {"line": 3, "floor": 6},
+          {"line": 3, "word": "whole", "floor": 7},
+          {"line": 4, "word": "eight", "floor": 8},
+          {"line": 4, "word": "opened", "doors": 1},
+          {"line": 5, "word": "turned", "turn": 1},
+          {"line": 5, "word": "smiled", "smile": 1}
+        ]
+      },
+      "lines": [
+        {"text": "I stared at the glass. It showed an empty elevator. I wasn't in it.", "pause": 0.6, "sfx": ["silence"]},
+        {"text": "The doors closed. On nine, it was back in its place, a little out of breath.", "pause": 0.6, "sfx": ["ding@nine"]},
+        {"text": "It's happened every night since. Eight. Doors open. It walks out. It always gets back.", "pause": 0.6},
+        {"text": "Tonight, I watched it the whole way up.", "pause": 0.5, "sfx": ["heartbeat_start"]},
+        {"text": "On eight, the doors opened. It didn't get off.", "pause": 0.7, "sfx": ["ding@eight"]},
+        {"text": "It turned its head, and smiled at me. I wasn't smiling.", "pause": 0.9, "sfx": ["heartbeat_stop@smiled", "boom@smiled"]}
+      ]
+    },
+    {
+      "kind": "mirror_hall",
+      "params": {"seed": 9, "hit_line": 1, "hit_word": "hit", "door_line": 2},
+      "lines": [
+        {"text": "On nine, the doors opened, and it stepped out into my hallway.", "pause": 0.5, "sfx": ["ding@nine"]},
+        {"text": "I went after it, and hit cold glass.", "pause": 0.7, "sfx": ["palm_thud@hit"]},
+        {"text": "It didn't look back. It took out my keys and walked to my door.", "pause": 0.6}
+      ]
+    },
+    {
+      "kind": "button_panel",
+      "params": {"seed": 4, "light_line": 1, "light_word": "every"},
+      "lines": [
+        {"text": "The doors began to close, and I looked at the button panel.", "pause": 0.4, "sfx": ["riser_to_next"]},
+        {"text": "Every number on it was backwards.", "pause": 1.6, "sfx": ["hit"]}
+      ]
+    }
+  ],
+  "end_card": {"line1": "ARCHIVE FILE 005", "line2": "CLOSED", "line3": "Two new files every day"}
+}

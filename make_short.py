@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, ding.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -170,6 +170,18 @@ def sfx_static(rng, dur=0.8):
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
 
 
+def sfx_ding(rng):
+    """Two-tone elevator chime."""
+    out = np.zeros(int(2.2 * SR))
+    for k, (f, o) in enumerate(((1046.5, 0.0), (830.6, 0.32))):
+        n = int(1.6 * SR)
+        t = np.arange(n) / SR
+        tone = (np.sin(2 * np.pi * f * t) + 0.35 * np.sin(2 * np.pi * 2.01 * f * t)
+                + 0.12 * np.sin(2 * np.pi * 3.02 * f * t)) * env_exp(n, 0.55, 0.003)
+        add(out, tone * 0.16, o)
+    return out
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -246,6 +258,8 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_tap(rng), at)
             elif name == "knock":
                 add(fx, sfx_knock(rng), at)
+            elif name == "ding":
+                add(fx, sfx_ding(rng), at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
             elif name == "heartbeat_start":
