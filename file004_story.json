@@ -1,0 +1,48 @@
+{
+  "file_no": 4,
+  "slug": "count-her-fingers",
+  "title": "Every Night at 3 AM, a Nurse Asks Me to Count Her Fingers",
+  "description": "Archive File 004. Every night at 3 AM, a nurse I've never met asks me to count her fingers. Five. Then six. Then seven. The day nurse says nobody works nights on this ward.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #hospital",
+  "tags": ["scary stories", "horror stories", "creepy", "short horror", "hospital horror", "night nurse", "3am", "scary shorts"],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:00 AM",
+  "scenes": [
+    {
+      "kind": "night_ward",
+      "params": {"mode": "count", "seed": 4, "fingers_from_line": 2},
+      "lines": [
+        {"text": "Every night at 3 AM, a nurse I've never met comes into my hospital room and asks me to count her fingers.", "pause": 0.6},
+        {"text": "She says it's routine after surgery. To make sure the anesthesia has worn off.", "pause": 0.5},
+        {"text": "The first night, she held a hand up close to my face in the dark. I counted five.", "pause": 0.6},
+        {"text": "The second night, I counted six. I blamed the painkillers.", "pause": 0.6, "sfx": ["boom@six"]},
+        {"text": "Last night, seven. She wrote something on her clipboard and whispered, \"Almost.\"", "pause": 0.9, "sfx": ["silence@almost"]}
+      ]
+    },
+    {
+      "kind": "shift_board",
+      "params": {"seed": 9},
+      "lines": [
+        {"text": "This morning, I asked the day nurse who works nights on this floor.", "pause": 0.5},
+        {"text": "She checked the schedule. Then she looked at me like I'd said something cruel.", "pause": 0.6},
+        {"text": "\"Nobody,\" she said. \"This ward locks at midnight. Nobody comes in until six.\"", "pause": 0.9, "sfx": ["boom@nobody"]}
+      ]
+    },
+    {
+      "kind": "night_ward",
+      "params": {"mode": "lift", "seed": 5},
+      "lines": [
+        {"text": "Tonight, at 3 AM, I hear the door click open.", "pause": 0.6, "sfx": ["click@click", "heartbeat_start"]},
+        {"text": "I keep my eyes shut. I hear her pen. I feel her lean over the bed rail.", "pause": 0.5},
+        {"text": "Cold fingers close around my wrist and lift my arm into the air.", "pause": 0.6},
+        {"text": "\"Count,\" she whispers.", "pause": 0.9, "sfx": ["silence"]},
+        {"text": "And that's when I understand. She was never holding up her own hand.", "pause": 0.5, "sfx": ["riser_to_next"]},
+        {"text": "She was holding up mine.", "pause": 0.9, "sfx": ["heartbeat_stop", "boom"]},
+        {"text": "I don't need to open my eyes. I can feel every finger move.", "pause": 0.5},
+        {"text": "All eight of them.", "pause": 1.6, "sfx": ["hit@eight"]}
+      ]
+    }
+  ],
+  "end_card": {"line1": "ARCHIVE FILE 004", "line2": "CLOSED", "line3": "Two new files every day"}
+}

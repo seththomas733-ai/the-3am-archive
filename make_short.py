@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, click.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -165,6 +165,18 @@ def sfx_knock(rng):
     return sfx_thud(rng, 3, 0.26) * 1.1
 
 
+def sfx_click(rng):
+    """A single latch click: a sharp tick and a short low knock."""
+    n = int(0.25 * SR)
+    t = np.arange(n) / SR
+    tick = bp(rng.standard_normal(n), 2200, 7000) * env_exp(n, 0.006, 0.0004) * 0.7
+    body = np.sin(2 * np.pi * 140 * t) * env_exp(n, 0.04, 0.001) * 0.5
+    out = np.zeros(int(0.45 * SR))
+    out[:n] += tick + body
+    out[int(0.09 * SR):int(0.09 * SR) + n] += (tick * 0.5 + body * 0.35)
+    return out
+
+
 def sfx_static(rng, dur=0.8):
     n = int(dur * SR)
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
@@ -248,6 +260,8 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_knock(rng), at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
+            elif name == "click":
+                add(fx, sfx_click(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:

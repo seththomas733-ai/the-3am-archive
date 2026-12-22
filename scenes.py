@@ -611,7 +611,575 @@ class EndCard(Scene):
         ctx.restore()
 
 
+# ----------------------------------------------------------------- File 004: the night nurse
+def digit_hand(ctx, x, y, size, n, col="#000000", a=1.0, rot=0.0, open_k=1.0,
+               grow_last=1.0, twitch=0.0, rim=None, rim_a=0.0):
+    """Open hand with n digits (thumb included), palm centred at (x, y), fingers up.
+    Extra digits fan out wide and thin so every one can be counted.
+    open_k 0..1 curls/opens the fingers; grow_last 0..1 grows the last digit;
+    twitch (radians) wiggles the fingers; rim draws a faint edge light first."""
+    def draw(colr, alpha, dx, dy, widen):
+        setc(ctx, colr, alpha)
+        ctx.save()
+        ctx.translate(x + dx, y + dy)
+        ctx.rotate(math.radians(rot))
+        ctx.save()
+        ctx.scale(size * 0.37 + widen, size * 0.42 + widen)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        # thumb
+        ta = math.radians(-150 + 14 * (1 - open_k))
+        tx, ty = -size * 0.22, size * 0.06
+        ctx.set_line_width(size * 0.15 + widen * 2)
+        ctx.move_to(tx, ty)
+        jx, jy = tx + math.cos(ta) * size * 0.30, ty + math.sin(ta) * size * 0.30
+        ctx.line_to(jx, jy)
+        ta2 = ta + 0.35
+        ctx.line_to(jx + math.cos(ta2) * size * 0.26 * (0.5 + 0.5 * open_k),
+                    jy + math.sin(ta2) * size * 0.26 * (0.5 + 0.5 * open_k))
+        ctx.stroke()
+        m = max(n - 1, 1)
+        spread = 0.34 + 0.13 * (m - 4)
+        for i in range(m):
+            f = i / max(m - 1, 1)
+            ang = -math.pi / 2 + (f - 0.40) * 2 * spread
+            ang += twitch * math.sin(i * 1.7 + 0.5)
+            bx = (-0.25 + 0.53 * f) * size
+            by = -size * (0.28 + 0.07 * math.sin(f * math.pi))
+            ln = size * (0.56 + 0.18 * math.sin(f * math.pi) + 0.07 * (m - 4)) * (0.38 + 0.62 * open_k)
+            wd = size * max(0.085, 0.135 - 0.014 * (m - 4))
+            if i == m - 1 and grow_last < 1.0:
+                ln *= max(grow_last, 0.02)
+            curl = (1 - open_k) * 0.9 * (1 if f > 0.42 else -1)
+            px, py = bx, by
+            for k, frac in enumerate((0.42, 0.33, 0.25)):
+                aa = ang + curl * k + (0.06 * k if f > 0.5 else -0.06 * k)
+                nx, ny = px + math.cos(aa) * ln * frac, py + math.sin(aa) * ln * frac
+                ctx.set_line_width((wd + widen * 2) * (1.0 - 0.17 * k))
+                ctx.move_to(px, py)
+                ctx.line_to(nx, ny)
+                ctx.stroke()
+                px, py = nx, ny
+        ctx.restore()
+    if rim:
+        draw(rim, rim_a, 3, -3, 2)
+    draw(col, a, 0, 0, 0)
+
+
+def nurse(ctx, cx, top, h, col, a=1.0, tilt=0.0, reach=None, clipboard=True, rim=None, rim_a=0.0):
+    """Standing nurse silhouette with an old-fashioned cap. reach=(x, y) stretches her
+    near arm to that point. rim draws a faint edge light behind her first."""
+    if rim:
+        nurse(ctx, cx + 5, top - 4, h, rim, a * rim_a, tilt, None if reach is None else
+              (reach[0] + 5, reach[1] - 4), clipboard)
+    arms = []
+    if clipboard:
+        arms.append({"side": 1, "a1": 22, "a2": 245, "l1": 0.27, "l2": 0.22, "w": 0.06, "hand": False})
+    info = figure(ctx, cx, top, h, col, a, thin=0.86, neck=0.03, tilt=tilt,
+                  head_dx=math.sin(math.radians(tilt)) * h * 0.1, arms=arms, shoulders=0.95)
+    hx, hy, hrx, hry = info["head"]
+    setc(ctx, col, a)
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(math.radians(tilt))
+    ctx.move_to(-hrx * 1.05, -hry * 0.55)
+    ctx.line_to(-hrx * 0.8, -hry * 1.45)
+    ctx.line_to(hrx * 0.8, -hry * 1.45)
+    ctx.line_to(hrx * 1.05, -hry * 0.55)
+    ctx.close_path()
+    ctx.fill()
+    ctx.restore()
+    if clipboard:
+        sh = info["shoulder_y"]
+        ctx.save()
+        ctx.translate(cx + h * 0.05, sh + h * 0.2)
+        ctx.rotate(math.radians(-12))
+        ctx.rectangle(-h * 0.1, -h * 0.13, h * 0.2, h * 0.27)
+        ctx.fill()
+        ctx.restore()
+    if reach is not None:
+        sx, sy = cx - 0.15 * h, info["shoulder_y"] + 0.05 * h
+        ex, ey = reach
+        mx, my = (sx + ex) / 2 - 0.05 * h, (sy + ey) / 2 + 0.08 * h
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_width(0.06 * h)
+        ctx.move_to(sx, sy)
+        ctx.line_to(mx, my)
+        ctx.set_line_width(0.045 * h)
+        ctx.line_to(ex, ey)
+        ctx.stroke()
+    return info
+
+
+def ecg(ph):
+    """One heartbeat, ph in 0..1 -> -1..1 (P, QRS, T)."""
+    v = 0.12 * math.exp(-((ph - 0.12) / 0.03) ** 2)
+    v -= 0.15 * math.exp(-((ph - 0.27) / 0.008) ** 2)
+    v += 1.0 * math.exp(-((ph - 0.30) / 0.011) ** 2)
+    v -= 0.3 * math.exp(-((ph - 0.33) / 0.01) ** 2)
+    v += 0.22 * math.exp(-((ph - 0.55) / 0.05) ** 2)
+    return v
+
+
+class NightWard(Scene):
+    """Patient's-eye view from a hospital bed at 3 AM: privacy curtain, IV pole, a heart
+    monitor, and the door with its narrow lit window.
+    mode "count": the nurse stands by the bed; from line params.fingers_from_line a hand
+      rises in front of the door light showing 5, 6, then 7 digits (one more per line).
+    mode "lift": the door clicks open (word "click"), the nurse comes to the bed and
+      leans over ("lean"), the narrator's eyes shut ("shut": red eyelid tint), she lifts the
+      narrator's arm by the wrist ("lift"), the hand opens on line 3 with seven digits,
+      a pulse on line 5, and the eighth digit grows on the word "eight"."""
+    has_dynamic = True
+    fog = 0.12
+    flicker = 0.03
+    push = 0.08
+    focus = (0.5, 0.42)
+    DOOR = (430, 430, 240, 790)
+    WIN = (502, 500, 96, 330)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "count")
+        if self.mode == "lift":
+            self.flicker = 0.05
+            self.push = 0.14
+            self.focus = (0.5, 0.40)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#05070a", 1), (0.25, "#0c1117", 1),
+                                               (0.62, "#121820", 1), (1, "#06080b", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # ceiling line and floor
+        setc(ctx, "#040507")
+        ctx.rectangle(0, 0, W, 300)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 1220, 0, 1500, [(0, "#0e1318", 1), (1, "#07090c", 1)]))
+        ctx.rectangle(0, 1220, W, 300)
+        ctx.fill()
+        # door frame + door
+        x, y, w, h = self.DOOR
+        glow(ctx, x + w / 2, y + h * 0.35, 520, "#9ec3d6", 0.10)
+        setc(ctx, "#030405")
+        ctx.rectangle(x - 22, y - 22, w + 44, h + 22)
+        ctx.fill()
+        setc(ctx, "#0b0f13")
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        setc(ctx, "#05070a")
+        ctx.rectangle(x + w - 46, y + h * 0.52, 26, 9)
+        ctx.fill()
+        # privacy curtain on the left
+        setc(ctx, "#020303")
+        ctx.rectangle(0, 318, 260, 10)
+        ctx.fill()
+        for i in range(7):
+            cx0 = i * 38
+            ctx.set_source(vgrad(ctx, cx0, 0, cx0 + 38, 0, [(0, "#151d1c", 1), (0.5, "#1d2826", 1), (1, "#0c1111", 1)]))
+            ctx.move_to(cx0, 330)
+            ctx.line_to(cx0 + 38, 330)
+            ctx.line_to(cx0 + 38 + 6 * math.sin(i), 1450)
+            ctx.line_to(cx0 + 6 * math.sin(i + 1), 1450)
+            ctx.close_path()
+            ctx.fill()
+        glow(ctx, 300, 720, 420, "#8fb0c0", 0.09)
+        # IV pole and bag (right of the curtain)
+        setc(ctx, "#030405")
+        ctx.rectangle(318, 360, 9, 1100)
+        ctx.fill()
+        ctx.set_line_width(5)
+        ctx.move_to(285, 372)
+        ctx.line_to(360, 372)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 0, 385, 0, 520, [(0, "#4f5f66", 0.5), (1, "#26323a", 0.5)]))
+        ctx.move_to(296, 388)
+        ctx.line_to(352, 388)
+        ctx.curve_to(362, 450, 356, 505, 324, 520)
+        ctx.curve_to(292, 505, 286, 450, 296, 388)
+        ctx.fill()
+        setc(ctx, "#2b363d", 0.7)
+        ctx.set_line_width(3)
+        ctx.move_to(324, 520)
+        ctx.curve_to(330, 760, 420, 1080, 470, 1520)
+        ctx.stroke()
+        # heart monitor on an arm, right wall
+        setc(ctx, "#030405")
+        ctx.rectangle(930, 760, 14, 120)
+        ctx.rectangle(890, 860, 190, 14)
+        ctx.fill()
+        setc(ctx, "#080b0d")
+        ctx.rectangle(745, 585, 270, 190)
+        ctx.fill()
+        setc(ctx, "#020604")
+        ctx.rectangle(762, 600, 236, 150)
+        ctx.fill()
+        glow(ctx, 880, 675, 330, "#2dff8a", 0.07)
+        # bed: rails and the blanket over the narrator's legs
+        ctx.set_source(vgrad(ctx, 0, 1330, 0, 1920, [(0, "#2a323a", 1), (0.25, "#1b2128", 1), (1, "#0a0d10", 1)]))
+        ctx.move_to(-20, 1520)
+        ctx.curve_to(220, 1400, 420, 1355, 560, 1370)
+        ctx.curve_to(720, 1385, 900, 1430, 1100, 1500)
+        ctx.line_to(1100, 1920)
+        ctx.line_to(-20, 1920)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#3b4651", 0.35)
+        ctx.set_line_width(3)
+        for k in range(3):
+            ctx.move_to(160 + k * 220, 1560 + k * 30)
+            ctx.curve_to(260 + k * 220, 1480 + k * 20, 340 + k * 220, 1500, 420 + k * 220, 1620)
+            ctx.stroke()
+        setc(ctx, "#050607")
+        for side in (-1, 1):
+            x0 = 0 if side < 0 else W
+            ctx.set_line_width(22)
+            ctx.move_to(x0, 1470)
+            ctx.line_to(x0 - side * 300, 1395)
+            ctx.stroke()
+            ctx.set_line_width(14)
+            for k in range(4):
+                xx = x0 - side * (40 + k * 75)
+                ctx.move_to(xx, 1470 - (40 + k * 75) * 0.25)
+                ctx.line_to(xx, 1600)
+                ctx.stroke()
+
+    # ---- moving parts
+    def _monitor(self, ctx, t, rate, hr):
+        x0, y0, w, h = 762, 600, 236, 150
+        ctx.save()
+        ctx.rectangle(x0, y0, w, h)
+        ctx.clip()
+        setc(ctx, "#2dff8a", 0.9)
+        ctx.set_line_width(3)
+        base = y0 + 92
+        period = 60.0 / rate
+        for px in range(0, 148, 2):
+            ph = ((t - (148 - px) / 150.0) / period) % 1.0
+            yy = base - ecg(ph) * 52
+            if px == 0:
+                ctx.move_to(x0 + 8 + px, yy)
+            else:
+                ctx.line_to(x0 + 8 + px, yy)
+        ctx.stroke()
+        ctx.select_font_face("Anonymous Pro")
+        ctx.set_font_size(30)
+        setc(ctx, "#2dff8a", 0.85)
+        ctx.move_to(x0 + 168, y0 + 40)
+        ctx.show_text("HR")
+        ctx.set_font_size(34)
+        ctx.move_to(x0 + 164, y0 + 84)
+        ctx.show_text(str(int(hr)))
+        ctx.restore()
+
+    def _door(self, ctx, t, open_k):
+        x, y, w, h = self.DOOR
+        wx, wy, ww, wh = self.WIN
+        flick = 0.93 + 0.07 * math.sin(t * 19.0) * math.sin(t * 2.7)
+        if open_k > 0:
+            gap = 175 * open_k
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#e6f1f4", flick), (1, "#b9ccd4", flick)]))
+            ctx.rectangle(x + w - gap, y, gap, h)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, y + h, 0, 1500, [(0, "#a9c4cf", 0.55 * open_k), (1, "#a9c4cf", 0)]))
+            ctx.move_to(x + w - gap, y + h)
+            ctx.line_to(x + w, y + h)
+            ctx.line_to(x + w + 260 * open_k, 1500)
+            ctx.line_to(x + w - gap - 120 * open_k, 1500)
+            ctx.close_path()
+            ctx.fill()
+            glow(ctx, x + w - gap / 2, y + h * 0.4, 600, "#cfe5ee", 0.16 * open_k)
+        glow(ctx, wx + ww / 2, wy + wh / 2, 300, "#bcd8e6", 0.22 * flick)
+        ctx.set_source(vgrad(ctx, 0, wy, 0, wy + wh, [(0, "#eaf3f6", flick), (1, "#a8c2ce", flick)]))
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.fill()
+        setc(ctx, "#bcd8e6", 0.5 * flick * (1 - open_k))
+        ctx.rectangle(x + 4, y + h - 5, w - 8, 5)
+        ctx.fill()
+        setc(ctx, "#05070a")
+        ctx.set_line_width(6)
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.stroke()
+        # wire glass grid
+        setc(ctx, "#31414a", 0.35)
+        ctx.set_line_width(1.5)
+        for k in range(1, 8):
+            ctx.move_to(wx, wy + k * wh / 8)
+            ctx.line_to(wx + ww, wy + k * wh / 8)
+        ctx.move_to(wx + ww / 2, wy)
+        ctx.line_to(wx + ww / 2, wy + wh)
+        ctx.stroke()
+
+    def _arm(self, ctx, wrist, hand_xy, size, n, open_k, grow, twitch, grip):
+        wx, wy = wrist
+        hx, hy = hand_xy
+        rim = "#7fe8b4"
+        for colr, alpha, off, wd in ((rim, 0.28, 3, size * 0.44), ("#020203", 1.0, 0, size * 0.40)):
+            setc(ctx, colr, alpha)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_line_width(wd)
+            ctx.move_to(wx + 70 + off, 1700)
+            ctx.curve_to(wx + 40 + off, 1300, wx + off, wy + 120, wx + off, wy - off)
+            ctx.line_to(hx + off, hy + size * 0.2 - off)
+            ctx.stroke()
+        digit_hand(ctx, hx, hy, size, n, "#020203", 1.0, rot=-4, open_k=open_k,
+                   grow_last=grow, twitch=twitch, rim=rim, rim_a=0.32)
+        if grip > 0:
+            # her hand: palm against the inside of the wrist, long fingers wrapping over it
+            px, py = wx - size * 0.30, wy + 95
+            for colr, alpha, off in (("#e0c2b4", 0.30 * grip, 3), ("#000000", grip, 0)):
+                setc(ctx, colr, alpha)
+                ctx.save()
+                ctx.translate(px - off, py - off)
+                ctx.rotate(math.radians(-25))
+                ctx.scale(size * 0.17, size * 0.23)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+                ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+                for k in range(3):
+                    y0 = py - 45 + k * 46
+                    ctx.set_line_width(21 - 2 * k)
+                    ctx.move_to(px - off, y0 - off)
+                    ctx.curve_to(wx - size * 0.05 - off, y0 - 40 - off, wx + size * 0.16 - off, y0 - 34 - off,
+                                 wx + size * 0.25 - off, y0 + 6 - off)
+                    ctx.stroke()
+                ctx.set_line_width(22)
+                ctx.move_to(px - off, py + 30 - off)
+                ctx.curve_to(px + 30 - off, py + 70 - off, wx + 10 - off, py + 72 - off, wx + 40 - off, py + 58 - off)
+                ctx.stroke()
+
+    def dynamic(self, ctx, t):
+        if self.mode == "lift":
+            return self._dyn_lift(ctx, t)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        self._monitor(ctx, t, 70, 72)
+        self._door(ctx, t, 0.0)
+        sway = math.sin(t * 0.6) * 4
+        first = self.p.get("fingers_from_line", 2)
+        t_hand = self.line_start(first) - 0.3
+        rise = ramp(t, t_hand, t_hand + 1.1)
+        hand_x, hand_y = 552, 640 + 900 * (1 - rise)
+        nurse(ctx, 268 + sway, 455, 520, "#030405", tilt=9 + sway * 0.4,
+              reach=(hand_x - 105, 1010 + 200 * (1 - rise)), rim="#9fc3d2", rim_a=0.35)
+        if rise > 0:
+            n = 5
+            for k in range(1, 4):
+                if t >= self.line_start(first + k) - 0.2 and first + k < len(self.tm["lines"]):
+                    n = 5 + k
+            if t >= self.line_start(first + 1) - 0.2:
+                n = max(n, 6)
+            if t >= self.line_start(first + 2) - 0.2:
+                n = max(n, 7)
+            self._arm(ctx, (hand_x + 8, hand_y + 150), (hand_x, hand_y), 235, n,
+                      open_k=1.0, grow=1.0, twitch=0.02 * math.sin(t * 2.2), grip=0.0)
+
+    def _dyn_lift(self, ctx, t):
+        L = self.line_start
+        t_click = self.word_time("click", line=0, default=L(0) + 1.5)
+        open_k = ramp(t, t_click, t_click + 1.4)
+        rate = 74 + 70 * ramp(t, t_click, L(5))
+        if t > L(5):
+            rate = 150 - 40 * ramp(t, L(5), self.dur)
+        self._monitor(ctx, t, rate, rate)
+        self._door(ctx, t, open_k)
+        # nurse: appears in the doorway, then comes to the bed and leans over the rail
+        t_lean = self.word_time("lean", line=1, default=L(1) + 2.5)
+        come = ramp(t, t_lean - 1.6, t_lean + 0.4)
+        appear = ramp(t, t_click + 0.6, t_click + 1.6)
+        if appear > 0:
+            cx = 600 + (250 - 600) * come
+            top = 600 + (330 - 600) * come
+            hh = 330 + (700 - 330) * come
+            t_lift = self.word_time("lift", line=2, default=L(2) + 1.8)
+            lift = ramp(t, t_lift - 0.5, t_lift + 1.0)
+            wrist = (578, 860 + 900 * (1 - lift))
+            reach = (wrist[0] - 60, wrist[1] + 60) if t > L(2) - 0.3 else None
+            nurse(ctx, cx, top, hh, "#020304", a=appear, tilt=14 * come,
+                  reach=reach, clipboard=come < 0.5, rim="#d9b7a8", rim_a=0.30)
+        if t > L(2) - 0.6:
+            t_lift = self.word_time("lift", line=2, default=L(2) + 1.8)
+            lift = ramp(t, t_lift - 0.5, t_lift + 1.0)
+            hand_x, hand_y = 568, 640 + 900 * (1 - lift)
+            t_count = L(3)
+            open_k = 0.15 + 0.85 * ramp(t, t_count + 0.2, t_count + 1.5)
+            t_eight = self.word_time("eight", line=7, default=L(7))
+            grow = ramp(t, t_eight - 0.25, t_eight + 0.55)
+            n = 8 if t >= t_eight - 0.25 else 7
+            tw = 0.0
+            if t > L(6):
+                tw = 0.07 * math.sin(t * 7.0) * ramp(t, L(6), L(6) + 0.5)
+            self._arm(ctx, (hand_x + 10, hand_y + 150), (hand_x, hand_y), 245, n,
+                      open_k=open_k, grow=grow if n == 8 else 1.0, twitch=tw, grip=1.0)
+        # eyes shut: a warm eyelid tint that breathes
+        t_shut = self.word_time("shut", line=1, default=L(1) + 1.0)
+        lid = ramp(t, t_shut - 0.2, t_shut + 0.8)
+        if lid > 0:
+            pulse = 0.0
+            if t > L(5):
+                pulse = 0.22 * math.exp(-(t - L(5)) * 1.6)
+            setc(ctx, "#3a0404", lid * (0.42 + 0.05 * math.sin(t * 1.3) + pulse))
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+            for y0, y1 in ((0, 520), (1920, 1380)):
+                ctx.set_source(vgrad(ctx, 0, y0, 0, y1, [(0, "#000000", 0.85 * lid), (1, "#000000", 0)]))
+                ctx.rectangle(0, min(y0, y1), self.W, abs(y1 - y0))
+                ctx.fill()
+
+
+class ShiftBoard(Scene):
+    """Daylight close-up of a nurse-station whiteboard: DAY and EVE shifts filled in with
+    marker scribbles, the NIGHT column empty except for half-erased ghost marks, and a
+    printed sign: WARD LOCKED 12 AM - 6 AM. The camera drifts to the NIGHT column; the
+    ghost marks darken for a moment on the word 'nobody'."""
+    has_dynamic = True
+    fog = 0.06
+    flicker = 0.02
+    vignette = 0.7
+    BOARD = (90, 360, 900, 760)
+    COLS = (260, 500, 740, 970)
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        t_ck = self.word_time("checked", line=1, default=self.dur * 0.35)
+        pan = ramp(t, t_ck - 0.5, t_ck + 2.6)
+        z = 1.08 + 0.14 * k
+        return z, 0.42 + 0.22 * pan, 0.42 + 0.03 * pan
+
+    def _scribble(self, ctx, x, y, w, rng, col, a, lw=5):
+        setc(ctx, col, a)
+        ctx.set_line_width(lw)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        px = x
+        ctx.move_to(px, y + rng.uniform(-6, 6))
+        while px < x + w:
+            px += rng.uniform(9, 17)
+            ctx.line_to(px, y + rng.uniform(-14, 10))
+        ctx.stroke()
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#1a2124", 1), (0.5, "#283235", 1), (1, "#12171a", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        glow(ctx, W / 2, 200, 900, "#dfeee8", 0.10)
+        x, y, w, h = self.BOARD
+        setc(ctx, "#000000", 0.35)
+        ctx.rectangle(x + 14, y + 18, w, h)
+        ctx.fill()
+        setc(ctx, "#7d8588")
+        ctx.rectangle(x - 16, y - 16, w + 32, h + 32)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, x, y, x + w, y + h, [(0, "#c9cfcb", 1), (0.6, "#b9c0bc", 1), (1, "#a4aba8", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for _ in range(26):
+            setc(ctx, "#8e9692", rng.uniform(0.04, 0.10))
+            cx0, cy0 = rng.uniform(x, x + w), rng.uniform(y, y + h)
+            ctx.save()
+            ctx.translate(cx0, cy0)
+            ctx.scale(rng.uniform(40, 120), rng.uniform(10, 30))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(54)
+        setc(ctx, "#1d2a52", 0.9)
+        ctx.move_to(x + 36, y + 80)
+        ctx.show_text("WARD 4  ·  STAFFING")
+        ctx.set_font_size(38)
+        heads = [("DAY", "7A-3P"), ("EVE", "3P-11P"), ("NIGHT", "11P-7A")]
+        for i, (a1, a2) in enumerate(heads):
+            cx0 = self.COLS[i]
+            setc(ctx, "#1d2a52", 0.9)
+            ctx.set_font_size(40)
+            ctx.move_to(cx0 + 20, y + 150)
+            ctx.show_text(a1)
+            ctx.set_font_size(24)
+            setc(ctx, "#3a4560", 0.8)
+            ctx.move_to(cx0 + 22, y + 182)
+            ctx.show_text(a2)
+        setc(ctx, "#5b6466", 0.7)
+        ctx.set_line_width(2.5)
+        top = y + 200
+        rows = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+        rh = (y + h - 30 - top) / len(rows)
+        for i in range(len(rows) + 1):
+            ctx.move_to(x + 24, top + i * rh)
+            ctx.line_to(x + w - 24, top + i * rh)
+        for cx0 in self.COLS:
+            ctx.move_to(cx0, y + 110)
+            ctx.line_to(cx0, top + len(rows) * rh)
+        ctx.stroke()
+        ctx.set_font_size(28)
+        for i, r in enumerate(rows):
+            setc(ctx, "#2b3346", 0.85)
+            ctx.move_to(x + 40, top + i * rh + rh * 0.62)
+            ctx.show_text(r)
+            for c in range(2):
+                for k in range(2 if rng.random() < 0.6 else 1):
+                    col = "#1f3a8a" if (i + c + k) % 3 else "#151515"
+                    self._scribble(ctx, self.COLS[c] + 22, top + i * rh + rh * (0.38 + 0.32 * k),
+                                   rng.uniform(110, 190), rng, col, 0.85, 4.5)
+        self.rows_top, self.rh, self.nrows = top, rh, len(rows)
+        # ghost marks in the NIGHT column (half erased), kept for dynamic darkening
+        self.ghost_seeds = [int(rng.integers(0, 10 ** 6)) for _ in range(len(rows))]
+        for i, sd in enumerate(self.ghost_seeds):
+            self._scribble(ctx, self.COLS[2] + 22, top + i * rh + rh * 0.5, 150,
+                           np.random.default_rng(sd), "#5d6770", 0.16, 6)
+        # marker tray
+        setc(ctx, "#6d7477")
+        ctx.rectangle(x - 16, y + h + 16, w + 32, 22)
+        ctx.fill()
+        for i, col in enumerate(("#1f3a8a", "#151515", "#b3191f")):
+            setc(ctx, col)
+            ctx.rectangle(x + 120 + i * 130, y + h + 4, 100, 18)
+            ctx.fill()
+        # the printed sign below the board
+        sx, sy, sw, sh = 250, 1260, 580, 175
+        setc(ctx, "#000000", 0.35)
+        ctx.rectangle(sx + 10, sy + 12, sw, sh)
+        ctx.fill()
+        setc(ctx, "#e6e2d6")
+        ctx.rectangle(sx, sy, sw, sh)
+        ctx.fill()
+        setc(ctx, "#b3191f")
+        ctx.rectangle(sx + 14, sy + 14, sw - 28, sh - 28)
+        ctx.fill()
+        ctx.select_font_face("Anton")
+        setc(ctx, "#f3efe4")
+        for txt, size, yy in (("WARD LOCKED", 64, sy + 88), ("12 AM - 6 AM  ·  NO ENTRY", 34, sy + 140)):
+            ctx.set_font_size(size)
+            e = extents(ctx, txt)
+            ctx.move_to(sx + sw / 2 - e.width / 2 - e.x_bearing, yy)
+            ctx.show_text(txt)
+        setc(ctx, "#d8d3bf", 0.75)
+        for tx in (sx - 12, sx + sw - 50):
+            ctx.save()
+            ctx.translate(tx + 30, sy + 4)
+            ctx.rotate(math.radians(-18 if tx < sx else 18))
+            ctx.rectangle(-36, -12, 72, 24)
+            ctx.fill()
+            ctx.restore()
+
+    def dynamic(self, ctx, t):
+        t_nb = self.word_time("nobody", line=2, default=self.dur * 0.8)
+        k = math.exp(-max(t - t_nb, 0) * 0.45) if t >= t_nb - 0.05 else 0.0
+        if k < 0.02:
+            return
+        for i, sd in enumerate(self.ghost_seeds):
+            self._scribble(ctx, self.COLS[2] + 22, self.rows_top + i * self.rh + self.rh * 0.5, 150,
+                           np.random.default_rng(sd), "#26131a", 0.55 * k, 6)
+
+
 SCENES = {
+    "night_ward": NightWard,
+    "shift_board": ShiftBoard,
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
