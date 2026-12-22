@@ -13,5 +13,70 @@
     ],
     "buffer_post_id": "6b242263d03bb74d1f13ca90",
     "posted_for": "2026-12-17T19:00:00-06:00"
+  },
+  {
+    "file_no": 2,
+    "date": "2026-12-19",
+    "title": "Dryer Nine Has Been Running for Eleven Days Straight",
+    "subgenre": "night shift / job rules",
+    "premise": "A laundromat night attendant mops around dryer nine, which has run for eleven days with no quarters; the owner's one rule is to call him if it stops.",
+    "twist": "It buzzes done, something wipes the fogged glass from inside, and the owner admits he hires night staff because it always comes out hungry.",
+    "scenes": [
+      "laundromat",
+      "dryer_door",
+      "laundromat",
+      "dryer_door"
+    ],
+    "buffer_post_id": "6b274044cdca2b4c2a54bae8",
+    "posted_for": "2026-12-19T20:41:12-06:00"
+  },
+  {
+    "file_no": 3,
+    "date": "2026-12-21",
+    "title": "When the Siren in My Town Plays Low, You Climb Onto Your Roof",
+    "subgenre": "small-town rule",
+    "premise": "A new tenant follows the town rule: when the siren plays low, climb onto the roof and leave the porch light on; neighbors sit on every ridge while something wide moves through the fog checking porches.",
+    "twist": "Every porch is dark but his; the neighbors climb up each year to watch it find whoever's new.",
+    "scenes": [
+      "siren_tower",
+      "roof_row",
+      "porch_light"
+    ],
+    "buffer_post_id": "6b2969e17a792a6c599e5df4",
+    "posted_for": "2026-12-21T13:00:00-06:00"
+  },
+  {
+    "file_no": 4,
+    "date": "2026-12-22",
+    "title": "Every Night at 3 AM, a Nurse Asks Me to Count Her Fingers",
+    "subgenre": "hospital",
+    "premise": "A post-surgery patient is visited at 3 AM by an unknown nurse who asks him to count her fingers: five, then six, then seven; the day nurse says the ward is locked at night and nobody works it.",
+    "twist": "She was never holding up her own hand; she was holding up his, and tonight it has eight fingers.",
+    "scenes": [
+      "night_ward",
+      "shift_board",
+      "night_ward"
+    ],
+    "buffer_post_id": "6b2ab8a5ebb2a1830b5bb1f4",
+    "posted_for": "2026-12-22T13:00:00-06:00",
+    "note": "Unposted drafts on other branches (not on the channel): file003-frozen-lake, file-004-mile-marker."
+  },
+  {
+    "file_no": 5,
+    "date": "2026-12-22",
+    "title": "At 3 AM, My Reflection Gets Off the Elevator One Floor Before I Do",
+    "subgenre": "elevator",
+    "premise": "A late-shift worker who lives on nine watches his reflection in the elevator mirror step out on eight every night at 3 AM and make it back, out of breath, by nine.",
+    "twist": "Tonight it doesn't get off; it smiles, steps out on nine into his hallway with his keys, and he hits glass: every number on the panel is backwards. He's the one in the mirror now.",
+    "scenes": [
+      "elevator_mirror",
+      "elevator_mirror",
+      "mirror_hall",
+      "button_panel"
+    ],
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b2b0cb3f2d93bcd6901abaf",
+    "posted_for": null,
+    "note": "NOT POSTED. Made for the 7:00 PM CT slot; Buffer refused create_post: 'Limit reached: You have already scheduled the maximum number of posts YouTube allows in a day (1).' Video is in Buffer media (asset above) and at media/file005.mp4 on this branch."
   }
 ]
