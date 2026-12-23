@@ -617,3 +617,691 @@ SCENES = {
     "binoculars": Binoculars,
     "end_card": EndCard,
 }
+
+
+# ================================================================= File 005: the motel
+class Rain:
+    """Precomputed rain streaks; draw(ctx, t) inside any clip."""
+
+    def __init__(self, W, y0, y1, seed, n=160, slant=0.16, speed=2100, length=(38, 95), a=0.16, col="#a9b8d0"):
+        r = np.random.default_rng(seed)
+        self.x = r.uniform(-200, W + 120, n)
+        self.y = r.uniform(0, 1, n)
+        self.l = r.uniform(*length, n)
+        self.s = r.uniform(0.75, 1.25, n)
+        self.y0, self.y1, self.slant, self.speed, self.a, self.col = y0, y1, slant, speed, a, col
+
+    def draw(self, ctx, t):
+        hgt = self.y1 - self.y0
+        setc(ctx, self.col, self.a)
+        ctx.set_line_width(2.2)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for x, y, l, s in zip(self.x, self.y, self.l, self.s):
+            yy = self.y0 + ((y * hgt + t * self.speed * s) % hgt)
+            xx = x + (yy - self.y0) * self.slant
+            ctx.move_to(xx, yy)
+            ctx.line_to(xx - l * self.slant, yy - l)
+        ctx.stroke()
+
+
+def neon_text(ctx, txt, cx, y, size, col, on=1.0, core="#ffe3f1", font="Anton"):
+    ctx.select_font_face(font)
+    ctx.set_font_size(size)
+    e = extents(ctx, txt)
+    x = cx - e.width / 2 - e.x_bearing
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    if on > 0.01:
+        for lw, a in ((30, 0.06), (16, 0.12), (7, 0.32)):
+            ctx.new_path()
+            ctx.move_to(x, y)
+            ctx.text_path(txt)
+            setc(ctx, col, a * on)
+            ctx.set_line_width(lw)
+            ctx.stroke()
+    ctx.new_path()
+    ctx.move_to(x, y)
+    ctx.text_path(txt)
+    setc(ctx, "#2a1a22", 0.9)
+    ctx.fill_preserve()
+    setc(ctx, core, 0.95 * on)
+    ctx.fill()
+    return e
+
+
+def neon_on(t, seed=0.0):
+    """Buzzing neon: mostly on, with short irregular drop-outs."""
+    k = math.sin(t * 1.7 + seed) * math.sin(t * 0.63 + 2 * seed) * math.sin(t * 5.3)
+    if k > 0.62:
+        return 0.25
+    return 0.9 + 0.1 * math.sin(t * 61.0)
+
+
+def peephole(ctx, x, y, r, lit, col="#ffb98a"):
+    """Brass door viewer seen from inside the room; lit = 0..1 light through the lens."""
+    setc(ctx, "#6d5631")
+    ctx.arc(x, y, r, 0, TAU)
+    ctx.fill()
+    setc(ctx, "#b8955a", 0.9)
+    ctx.set_line_width(max(1.5, r * 0.18))
+    ctx.arc(x - r * 0.08, y - r * 0.08, r * 0.78, math.pi * 0.9, math.pi * 1.7)
+    ctx.stroke()
+    setc(ctx, "#050405")
+    ctx.arc(x, y, r * 0.52, 0, TAU)
+    ctx.fill()
+    if lit > 0.01:
+        glow(ctx, x, y, r * 4.2, col, 0.22 * lit)
+        setc(ctx, "#fff0e0", 0.95 * lit)
+        ctx.arc(x, y, r * 0.34, 0, TAU)
+        ctx.fill()
+
+
+def car(ctx, x, base, w, col):
+    setc(ctx, col)
+    h = w * 0.22
+    ctx.move_to(x, base)
+    ctx.line_to(x, base - h * 0.75)
+    ctx.curve_to(x + w * 0.02, base - h, x + w * 0.2, base - h, x + w * 0.26, base - h)
+    ctx.curve_to(x + w * 0.34, base - h * 1.9, x + w * 0.66, base - h * 1.9, x + w * 0.74, base - h)
+    ctx.line_to(x + w * 0.97, base - h * 0.9)
+    ctx.curve_to(x + w, base - h * 0.6, x + w, base - h * 0.2, x + w, base)
+    ctx.close_path()
+    ctx.fill()
+    setc(ctx, "#000000")
+    for wx in (0.2, 0.8):
+        ctx.arc(x + w * wx, base, h * 0.42, 0, TAU)
+        ctx.fill()
+
+
+class MotelBase(Scene):
+    """Push-in toward self.focus without ever showing past the frame edge
+    (the engine centres the focus point, so it is clamped to what the zoom allows)."""
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        z = 1.0 + self.push * k
+        mx = (1 - 1 / z) / 2
+        fx = 0.5 + max(-mx, min(mx, self.focus[0] - 0.5))
+        fy = 0.5 + max(-mx, min(mx, self.focus[1] - 0.5))
+        return z, fx, fy
+
+
+class MotelWalkway(MotelBase):
+    """Roadside motel at night in the rain: a row of doors under an overhang, pink
+    MOTEL / VACANCY sign. The door of room 14 is taller than the others and has a
+    second peephole up near its top."""
+    has_dynamic = True
+    fog = 0.32
+    flicker = 0.03
+    push = 0.10
+    focus = (0.5, 0.52)
+    DOORS = [(60, 900, 190, 410, "12"), (445, 760, 190, 550, "14"), (830, 900, 190, 410, "16")]
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.rain = Rain(W, 0, H, self.p.get("seed", 14), n=180)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 720, [(0, "#06080e", 1), (0.7, "#141426", 1), (1, "#22192c", 1)]))
+        ctx.rectangle(0, 0, W, 730)
+        ctx.fill()
+        glow(ctx, 850, 440, 520, "#ff4fa3", 0.13)
+        # sign pole and box
+        setc(ctx, "#07070a")
+        ctx.rectangle(845, 540, 18, 120)
+        ctx.fill()
+        setc(ctx, "#0d0a10")
+        ctx.rectangle(690, 318, 330, 232)
+        ctx.fill()
+        setc(ctx, "#ff4fa3", 0.5)
+        ctx.set_line_width(4)
+        ctx.rectangle(704, 332, 302, 204)
+        ctx.stroke()
+        neon_text(ctx, "MOTEL", 855, 440, 104, "#ff7ab8", core="#ffe7f2")
+        # building wall
+        ctx.set_source(vgrad(ctx, 0, 700, 0, 1320, [(0, "#0c0d13", 1), (1, "#1a1c25", 1)]))
+        ctx.rectangle(0, 700, W, 620)
+        ctx.fill()
+        # brick courses
+        setc(ctx, "#000000", 0.18)
+        for yy in range(720, 1310, 22):
+            ctx.rectangle(0, yy, W, 2)
+        ctx.fill()
+        # windows between doors, curtains drawn
+        for wx, lit in ((290, False), (675, True)):
+            if lit:
+                ctx.set_source(rgrad(wx + 65, 1000, 10, 160, [(0, "#d99a52", 1), (1, "#5a3414", 1)]))
+            else:
+                setc(ctx, "#0b0c11")
+            ctx.rectangle(wx, 920, 130, 170)
+            ctx.fill()
+            setc(ctx, "#000000", 0.35)
+            for k in range(6):
+                ctx.rectangle(wx + 8 + k * 21, 920, 6, 170)
+            ctx.fill()
+            setc(ctx, "#06070a")
+            ctx.set_line_width(10)
+            ctx.rectangle(wx, 920, 130, 170)
+            ctx.stroke()
+            if lit:
+                glow(ctx, wx + 65, 1005, 230, "#e0a058", 0.12)
+        # lamp over room 14
+        glow(ctx, 540, 735, 380, "#ffb062", 0.30)
+        for x, y, w, h, num in self.DOORS:
+            setc(ctx, "#07080b")
+            ctx.rectangle(x - 14, y - 14, w + 28, h + 14)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#22333a", 1), (1, "#132026", 1)]))
+            ctx.rectangle(x, y, w, h)
+            ctx.fill()
+            setc(ctx, "#000000", 0.28)
+            ctx.set_line_width(4)
+            ctx.rectangle(x + 24, y + 30, w - 48, h * 0.4)
+            ctx.rectangle(x + 24, y + h * 0.5, w - 48, h * 0.42)
+            ctx.stroke()
+            setc(ctx, "#a88247")
+            ctx.arc(x + w - 30, y + h - 175, 9, 0, TAU)
+            ctx.fill()
+            ctx.select_font_face("Anton")
+            ctx.set_font_size(40)
+            e = extents(ctx, num)
+            setc(ctx, "#b4914f", 0.9)
+            ctx.move_to(x + w / 2 - e.width / 2 - e.x_bearing, 1080)
+            ctx.show_text(num)
+            # normal peephole (5 ft 3)
+            cx = x + w / 2
+            setc(ctx, "#c49a52")
+            ctx.arc(cx, 1000, 6, 0, TAU)
+            ctx.fill()
+            if num == "14":
+                ctx.arc(cx, 820, 6, 0, TAU)
+                ctx.fill()
+                glow(ctx, cx, 820, 22, "#ffd08a", 0.5)
+        # the lamp fixture over 14 (on the overhang)
+        setc(ctx, "#2a2018")
+        ctx.rectangle(520, 712, 40, 16)
+        ctx.fill()
+        glow(ctx, 540, 730, 60, "#ffe2b0", 0.7)
+        # overhang
+        setc(ctx, "#050609")
+        ctx.rectangle(0, 650, W, 62)
+        ctx.fill()
+        setc(ctx, "#2b2433")
+        ctx.rectangle(0, 706, W, 6)
+        ctx.fill()
+        # posts
+        setc(ctx, "#08090c")
+        for px in (20, 352, 738, 1058):
+            ctx.rectangle(px - 9, 712, 18, 600)
+        ctx.fill()
+        # walkway, curb, lot
+        ctx.set_source(vgrad(ctx, 0, 1310, 0, 1390, [(0, "#2b2d36", 1), (1, "#1c1e25", 1)]))
+        ctx.rectangle(0, 1310, W, 80)
+        ctx.fill()
+        setc(ctx, "#0e0f13")
+        ctx.rectangle(0, 1390, W, 16)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 1406, 0, H, [(0, "#0b0c10", 1), (1, "#040405", 1)]))
+        ctx.rectangle(0, 1406, W, H - 1406)
+        ctx.fill()
+        # wet reflections
+        for rx, col, a in ((540, "#ffb062", 0.22), (855, "#ff4fa3", 0.2), (740, "#e0a058", 0.08)):
+            ctx.save()
+            ctx.translate(rx, 1600)
+            ctx.scale(0.28, 1.0)
+            glow(ctx, 0, 0, 300, col, a)
+            ctx.restore()
+        setc(ctx, "#cfd6e0", 0.10)
+        ctx.set_line_width(6)
+        for k in range(-2, 6):
+            x0 = 160 + k * 260
+            ctx.move_to(x0, 1410)
+            ctx.line_to(x0 + (x0 - 540) * 0.9, 1920)
+        ctx.stroke()
+        car(ctx, -40, 1640, 420, "#040406")
+
+    def dynamic(self, ctx, t):
+        on = neon_on(t, 0.4)
+        ctx.save()
+        neon_text(ctx, "VACANCY", 855, 515, 54, "#ff4fa3", on=on, core="#ffd0e6")
+        ctx.restore()
+        f = 0.94 + 0.06 * math.sin(t * 23.0) * math.sin(t * 2.3)
+        setc(ctx, "#000000", (1 - f) * 0.6)
+        ctx.rectangle(400, 712, 280, 600)
+        ctx.fill()
+        self.rain.draw(ctx, t)
+
+
+class PeepholeView(MotelBase):
+    """Fish-eye view through the normal peephole of room 14: the empty walkway, rain,
+    the parking lot and the pink sign. Shakes on the taps; at the word 'sign'
+    long fingers curl over the edge of the overhang at the top of the lens."""
+    has_dynamic = True
+    fog = 0.15
+    vignette = 0.5
+    push = 0.05
+    flicker = 0.02
+    CX, CY, R = 540, 900, 450
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        m = np.zeros((H, W), np.uint8)
+        cv2.circle(m, (self.CX, self.CY), self.R, 255, -1, cv2.LINE_AA)
+        m = cv2.GaussianBlur(m, (0, 0), 10)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        d = np.hypot(xx - self.CX, yy - self.CY) / self.R
+        ring = np.clip(1.2 - d ** 4 * 0.75, 0, 1)
+        self.post_mask = (m.astype(np.float32) * ring).astype(np.uint8)
+        self.rain = Rain(W, self.CY - self.R, self.CY + self.R, self.p.get("seed", 5), n=120,
+                         length=(20, 55), a=0.2, speed=1500)
+        self.taps = [self.word_time("taps", line=0, default=1.5)]
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        z += 0.02
+        for tt in self.taps:
+            for k in range(3):
+                dt = t - (tt + k * 0.32)
+                if 0 <= dt < 0.25:
+                    a = (1 - dt / 0.25)
+                    fy += 0.004 * a * math.sin(dt * 90)
+                    fx += 0.003 * a * math.sin(dt * 70)
+        return z, fx, fy
+
+    def bow(self, y0, c):
+        pts = []
+        for x in range(self.CX - self.R - 20, self.CX + self.R + 21, 20):
+            pts.append((x, y0 + c * ((x - self.CX) / self.R) ** 2))
+        return pts
+
+    def static(self, ctx):
+        W, H, CX, CY, R = self.W, self.H, self.CX, self.CY, self.R
+        fill_bg(ctx, W, H, "#020203")
+        ctx.save()
+        ctx.arc(CX, CY, R, 0, TAU)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, CY - R, 0, CY + 60, [(0, "#0a0b14", 1), (1, "#1c1828", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # far road and a pole light
+        glow(ctx, 330, 800, 150, "#ffb062", 0.25)
+        setc(ctx, "#050507")
+        ctx.rectangle(326, 800, 7, 150)
+        ctx.fill()
+        # lot (bowed horizon, ends drop toward the centre)
+        ctx.move_to(0, H)
+        for x, y in self.bow(940, -40):
+            ctx.line_to(x, y)
+        ctx.line_to(W, H)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 900, 0, CY + R, [(0, "#0d0d12", 1), (1, "#07070a", 1)]))
+        ctx.fill()
+        # sign across the lot
+        glow(ctx, 760, 830, 210, "#ff4fa3", 0.22)
+        setc(ctx, "#08070a")
+        ctx.rectangle(752, 860, 10, 80)
+        ctx.fill()
+        ctx.rectangle(690, 790, 140, 74)
+        ctx.fill()
+        # wet reflections
+        for rx, col, a in ((760, "#ff4fa3", 0.18), (330, "#ffb062", 0.16)):
+            ctx.save()
+            ctx.translate(rx, 1040)
+            ctx.scale(0.25, 1.0)
+            glow(ctx, 0, 0, 140, col, a)
+            ctx.restore()
+        # walkway (bowed up at the ends), lit by the lamp over the door
+        ctx.move_to(0, H)
+        for x, y in self.bow(1150, -150):
+            ctx.line_to(x, y)
+        ctx.line_to(W, H)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 1050, 0, CY + R, [(0, "#3a3532", 1), (1, "#1a1716", 1)]))
+        ctx.fill()
+        glow(ctx, CX, CY + R - 30, 380, "#ffb062", 0.18)
+        # posts bowing outward
+        setc(ctx, "#060608")
+        for side in (-1, 1):
+            ctx.move_to(CX + side * 300, CY - R)
+            ctx.curve_to(CX + side * 370, CY - 100, CX + side * 370, CY + 100, CX + side * 300, CY + R)
+            ctx.line_to(CX + side * 340, CY + R)
+            ctx.curve_to(CX + side * 412, CY + 100, CX + side * 412, CY - 100, CX + side * 340, CY - R)
+            ctx.close_path()
+            ctx.fill()
+        # overhang underside and its lit front edge
+        ctx.move_to(0, 0)
+        for x, y in self.bow(560, 150):
+            ctx.line_to(x, y)
+        ctx.line_to(W, 0)
+        ctx.close_path()
+        setc(ctx, "#060507")
+        ctx.fill()
+        ctx.new_path()
+        for i, (x, y) in enumerate(self.bow(560, 150)):
+            (ctx.move_to if i == 0 else ctx.line_to)(x, y)
+        setc(ctx, "#4a3d44")
+        ctx.set_line_width(16)
+        ctx.stroke()
+        glow(ctx, CX, 560, 200, "#ffb062", 0.14)
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        CX, CY, R = self.CX, self.CY, self.R
+        ctx.save()
+        ctx.arc(CX, CY, R, 0, TAU)
+        ctx.clip()
+        neon_text(ctx, "VACANCY", 760, 846, 30, "#ff4fa3", on=neon_on(t, 0.4), core="#ffd0e6")
+        self.rain.draw(ctx, t)
+        t_f = self.word_time("sign", line=1, default=self.dur - 1.8)
+        k = ramp(t, t_f - 0.1, t_f + 0.9)
+        if k > 0:
+            setc(ctx, "#010101", min(1.0, k * 1.2))
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for i, fx in enumerate((470, 500, 528, 556)):
+                y0 = 560 + 150 * ((fx - CX) / R) ** 2
+                ln = (84, 104, 98, 72)[i] * (0.4 + 0.6 * k)
+                ctx.set_line_width(13 if i else 12)
+                ctx.move_to(fx, y0 - 30)
+                ctx.curve_to(fx + 5, y0 - 4, fx + 8, y0 + ln * 0.55, fx - 3, y0 + ln)
+                ctx.stroke()
+        ctx.restore()
+
+
+class MotelDoor(MotelBase):
+    """Inside room 14, close on the tall door: chain, deadbolt, knob, the normal
+    peephole at eye level and the high one near the top. The high lens is a dot of
+    light until the word 'dark' in params.dark_line; then it goes black and the
+    light leaking round the top of the door is blotted out."""
+    has_dynamic = True
+    fog = 0.2
+    flicker = 0.04
+    vignette = 0.85
+    push = 0.16
+    focus = (540 / 1080, 620 / 1920)
+    DOOR = (300, 300, 480, 1180)
+    HIGH = (540, 432)
+    LOW = (540, 790)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        x, y, w, h = self.DOOR
+        fill_bg(ctx, W, H, "#0b090d")
+        setc(ctx, "#130f15")
+        for xx in range(0, W, 64):
+            ctx.rectangle(xx, 0, 26, H)
+        ctx.fill()
+        glow(ctx, 1000, 1150, 950, "#c98a4a", 0.16)
+        # carpet
+        ctx.set_source(vgrad(ctx, 0, y + h, 0, H, [(0, "#17120f", 1), (1, "#060505", 1)]))
+        ctx.rectangle(0, y + h, W, H - y - h)
+        ctx.fill()
+        setc(ctx, "#050405")
+        ctx.rectangle(0, y + h - 30, W, 30)
+        ctx.fill()
+        # light under the door spilling onto the carpet
+        ctx.save()
+        ctx.translate(x + w / 2, y + h + 8)
+        ctx.scale(1.0, 0.16)
+        glow(ctx, 0, 0, 420, "#ffb36b", 0.5)
+        ctx.restore()
+        # casing
+        setc(ctx, "#1d1a22")
+        ctx.rectangle(x - 34, y - 34, w + 68, h + 34)
+        ctx.fill()
+        setc(ctx, "#000000", 0.5)
+        ctx.set_line_width(3)
+        ctx.rectangle(x - 12, y - 12, w + 24, h + 12)
+        ctx.stroke()
+        # door slab with six panels
+        ctx.set_source(vgrad(ctx, x, 0, x + w, 0, [(0, "#1b1920", 1), (0.7, "#25222b", 1), (1, "#2c2832", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for r in range(3):
+            for c in range(2):
+                px, py = x + 44 + c * 212, y + 70 + r * 370
+                setc(ctx, "#000000", 0.35)
+                ctx.set_line_width(6)
+                ctx.rectangle(px, py, 180, 320)
+                ctx.stroke()
+                setc(ctx, "#ffffff", 0.04)
+                ctx.set_line_width(3)
+                ctx.move_to(px + 186, py)
+                ctx.line_to(px + 186, py + 326)
+                ctx.line_to(px, py + 326)
+                ctx.stroke()
+        # light leaking round the right edge
+        setc(ctx, "#ffb98a", 0.32)
+        ctx.rectangle(x + w - 2, y + 4, 3, h - 4)
+        ctx.fill()
+        glow(ctx, x + w, y + h * 0.55, 160, "#ffb98a", 0.05)
+        # under-door strip
+        setc(ctx, "#ffc98f", 0.9)
+        ctx.rectangle(x + 4, y + h - 4, w - 8, 5)
+        ctx.fill()
+        # hardware
+        kx = x + w - 52
+        setc(ctx, "#6d5631")
+        ctx.arc(kx, 1010, 26, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#b8955a", 0.8)
+        ctx.arc(kx - 6, 1004, 12, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#6d5631")
+        ctx.arc(kx, 905, 20, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#2b2214")
+        ctx.rectangle(kx - 3, 893, 6, 24)
+        ctx.fill()
+        # chain lock
+        setc(ctx, "#6d5631")
+        ctx.rectangle(x + w - 120, 832, 84, 18)
+        ctx.fill()
+        ctx.rectangle(x + w + 6, 826, 18, 40)
+        ctx.fill()
+        setc(ctx, "#9c7d47")
+        ctx.set_line_width(5)
+        for i in range(9):
+            tt = i / 8
+            cx = (x + w - 100) + tt * (x + w + 15 - (x + w - 100))
+            cy = 841 + 46 * math.sin(math.pi * tt)
+            ctx.arc(cx, cy, 6, 0, TAU)
+            ctx.stroke()
+        peephole(ctx, *self.LOW, 15, 1.0)
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.DOOR
+        dl = self.p.get("dark_line", 1)
+        t_dark = self.word_time("dark", line=dl, default=self.line_start(dl))
+        # top-edge light leak, blotted out when something is pressed against the door
+        k = 1.0 - ramp(t, t_dark - 0.15, t_dark + 0.1)
+        if k > 0.01:
+            setc(ctx, "#ffb98a", 0.35 * k)
+            ctx.rectangle(x + 4, y - 3, w - 8, 3)
+            ctx.fill()
+            glow(ctx, x + w / 2, y, 200, "#ffb98a", 0.06 * k)
+        lit = k
+        if t_dark - 0.5 < t < t_dark - 0.15:
+            lit = 0.6 + 0.4 * math.sin(t * 80)
+        peephole(ctx, *self.HIGH, 15, lit)
+        if k < 0.99:
+            # faint breathing sheen on the black lens
+            b = 0.5 + 0.5 * math.sin((t - t_dark) * 1.4)
+            setc(ctx, "#3a2a2a", 0.25 * b * (1 - k))
+            ctx.arc(self.HIGH[0] - 3, self.HIGH[1] - 3, 3, 0, TAU)
+            ctx.fill()
+
+
+class MotelRoom(MotelBase):
+    """Room 14 from behind the narrator, who stands under the ceiling light facing
+    the tall door. His shadow falls up the door. The door jolts on each knock
+    (params.knock_line / again_line); at params.twist_line a second shadow, the same
+    size as his, stands beside it on the wall."""
+    has_dynamic = True
+    fog = 0.22
+    flicker = 0.05
+    vignette = 0.8
+    push = 0.07
+    focus = (0.5, 0.42)
+    DOOR = (400, 420, 280, 780)
+
+    def knock_times(self):
+        out = []
+        for key, word in (("knock_line", "once"), ("again_line", "again")):
+            li = self.p.get(key)
+            if li is not None:
+                out.append(self.word_time(word, line=li, default=self.line_start(li)))
+        return out
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        for tk in self.knock_times():
+            dt = t - tk
+            if 0 <= dt < 0.3:
+                a = 1 - dt / 0.3
+                fy += 0.003 * a * math.sin(dt * 80)
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        x, y, w, h = self.DOOR
+        fill_bg(ctx, W, H, "#0c0a0d")
+        setc(ctx, "#120e13")
+        for xx in range(0, W, 54):
+            ctx.rectangle(xx, 0, 22, y + h)
+        ctx.fill()
+        glow(ctx, 540, 700, 760, "#d8a066", 0.20)
+        # floor
+        ctx.set_source(vgrad(ctx, 0, y + h, 0, H, [(0, "#1d1712", 1), (0.5, "#120e0b", 1), (1, "#050404", 1)]))
+        ctx.rectangle(0, y + h, W, H - y - h)
+        ctx.fill()
+        setc(ctx, "#050405")
+        ctx.rectangle(0, y + h - 14, W, 14)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(560, 1500)
+        ctx.scale(1.0, 0.3)
+        glow(ctx, 0, 0, 460, "#e0aa70", 0.24)
+        ctx.restore()
+        # door
+        setc(ctx, "#1c1920")
+        ctx.rectangle(x - 22, y - 22, w + 44, h + 22)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, x, 0, x + w, 0, [(0, "#24212a", 1), (1, "#2e2a34", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for r in range(3):
+            for c in range(2):
+                setc(ctx, "#000000", 0.3)
+                ctx.set_line_width(4)
+                ctx.rectangle(x + 26 + c * 122, y + 44 + r * 245, 104, 210)
+                ctx.stroke()
+        setc(ctx, "#6d5631")
+        ctx.arc(x + w - 32, y + h - 230, 15, 0, TAU)
+        ctx.fill()
+        peephole(ctx, x + w / 2, y + h - 460, 9, 1.0)
+        peephole(ctx, x + w / 2, y + 86, 9, 0.0)
+        # bed corner, lower left
+        setc(ctx, "#070607")
+        ctx.move_to(0, 1310)
+        ctx.line_to(250, 1330)
+        ctx.curve_to(300, 1340, 300, 1420, 260, 1450)
+        ctx.line_to(0, 1720)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#2a2025", 0.6)
+        ctx.set_line_width(4)
+        ctx.move_to(0, 1310)
+        ctx.line_to(250, 1330)
+        ctx.stroke()
+        # nightstand and dark lamp, right
+        setc(ctx, "#080708")
+        ctx.rectangle(860, 1140, 220, 260)
+        ctx.fill()
+        ctx.move_to(900, 1000)
+        ctx.line_to(1010, 1000)
+        ctx.line_to(1040, 1090)
+        ctx.line_to(870, 1090)
+        ctx.close_path()
+        ctx.fill()
+        ctx.rectangle(948, 1090, 14, 50)
+        ctx.fill()
+
+    def shadow(self, ctx, cx, a, tilt=0.0, thin=1.0):
+        info = figure(ctx, cx, 480, 300, "#000000", a=a, thin=thin, tilt=tilt, shoulders=1.15)
+        setc(ctx, "#000000", a)
+        sw = 0.17 * 300 * 1.15 * thin * 0.72
+        ctx.move_to(cx - sw, 480 + 420)
+        ctx.line_to(cx + sw, 480 + 420)
+        ctx.line_to(cx + sw * 0.8, 1200)
+        ctx.line_to(cx - sw * 0.8, 1200)
+        ctx.close_path()
+        ctx.fill()
+        return info
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.DOOR
+        jolt = 0.0
+        flash = 0.0
+        for tk in self.knock_times():
+            dt = t - tk
+            if 0 <= dt < 0.35:
+                jolt += 4 * (1 - dt / 0.35) * math.sin(dt * 70)
+                flash = max(flash, 1 - dt / 0.35)
+        # light under the door flares as the door jolts
+        setc(ctx, "#ffc98f", 0.75 + 0.25 * flash)
+        ctx.rectangle(x + 3, y + h - 3 + jolt * 0.2, w - 6, 3)
+        ctx.fill()
+        if flash > 0:
+            ctx.save()
+            ctx.translate(x + w / 2, y + h)
+            ctx.scale(1.0, 0.15)
+            glow(ctx, 0, 0, 240, "#ffb36b", 0.25 * flash)
+            ctx.restore()
+        sway = math.sin(t * 0.8) * 2
+        # his shadow up the door and wall
+        self.shadow(ctx, 560 + sway, 0.42)
+        tw = self.p.get("twist_line")
+        if tw is not None:
+            t_tw = self.word_time("alone", line=tw, default=self.line_start(tw))
+            k = ramp(t, t_tw - 0.2, t_tw + 0.5)
+            if k > 0:
+                self.shadow(ctx, 392 + sway * 0.4, 0.42 * k, tilt=-9, thin=0.92)
+        # the narrator, from behind
+        col = "#030303"
+        nx, top, nh = 560 + sway, 700, 380
+        info = figure(ctx, nx, top, nh, col, shoulders=1.12)
+        setc(ctx, col)
+        sw = 0.17 * nh * 1.12
+        ww = sw * 0.72
+        sh_y = info["shoulder_y"]
+        hip = top + nh * 1.4
+        feet = 1600
+        # legs, slightly apart
+        ctx.move_to(nx - ww * 1.02, hip - 6)
+        ctx.line_to(nx + ww * 1.02, hip - 6)
+        ctx.line_to(nx + ww * 0.78, feet)
+        ctx.line_to(nx + 10, feet)
+        ctx.line_to(nx + 2, hip + 70)
+        ctx.line_to(nx - 2, hip + 70)
+        ctx.line_to(nx - 10, feet)
+        ctx.line_to(nx - ww * 0.78, feet)
+        ctx.close_path()
+        ctx.fill()
+        # arms hanging, a little bent, hands at the hips
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        for side in (-1, 1):
+            x0, y0 = nx + side * sw * 0.9, sh_y + 0.06 * nh
+            ctx.set_line_width(0.10 * nh)
+            ctx.move_to(x0, y0)
+            ctx.line_to(x0 + side * 0.035 * nh, y0 + 0.5 * nh)
+            ctx.set_line_width(0.085 * nh)
+            ctx.line_to(x0 - side * 0.005 * nh, hip + 0.06 * nh)
+            ctx.stroke()
+
+SCENES.update({
+    "motel_walkway": MotelWalkway,
+    "peephole_view": PeepholeView,
+    "motel_door": MotelDoor,
+    "motel_room": MotelRoom,
+})

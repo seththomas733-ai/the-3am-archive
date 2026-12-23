@@ -1,0 +1,66 @@
+{
+  "file_no": 5,
+  "slug": "two-peepholes",
+  "title": "My Motel Door Has Two Peepholes. One Is Eight Feet Off the Ground",
+  "description": "Archive File 005. My motel door has two peepholes, and one of them is eight feet off the ground. The night clerk gave me one rule: don't cover the high one.\n\nAn original short horror story from The 3AM Archive. A new file every day.\n\n#shorts #scarystories #horrorstories #creepy #motel",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "motel horror",
+    "3am",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "ROOM 14",
+  "scenes": [
+    {
+      "kind": "motel_walkway",
+      "params": {"seed": 14},
+      "lines": [
+        {"text": "My motel door has two peepholes, and one of them is eight feet off the ground.", "pause": 0.6},
+        {"text": "The night clerk slides me the key and gives me one rule. Don't cover the high one.", "pause": 0.6},
+        {"text": "I figure the door came from some taller building. I'm too tired to ask.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "peephole_view",
+      "params": {"seed": 5},
+      "lines": [
+        {"text": "At 3 AM, something taps on my door. Not down by the handle. Way up near the top.", "pause": 0.6, "sfx": ["knock@taps"]},
+        {"text": "I check the normal peephole. Empty walkway. Rain. The vacancy sign, buzzing pink.", "pause": 0.8}
+      ]
+    },
+    {
+      "kind": "motel_door",
+      "params": {"seed": 9},
+      "lines": [
+        {"text": "Then I look up. The high peephole should be a little dot of light.", "pause": 0.5},
+        {"text": "It's dark. Something is out there, right up against the top of my door.", "pause": 0.8, "sfx": ["boom@dark"]},
+        {"text": "I call the front desk, whispering. The clerk doesn't sound surprised.", "pause": 0.5, "sfx": ["heartbeat_start"]},
+        {"text": "Stay where it can see you, she says. It's only counting.", "pause": 0.6},
+        {"text": "Counting what, I ask. Guests, she says. One knock for every guest it finds.", "pause": 0.6},
+        {"text": "If it can't see you, it comes inside to count.", "pause": 0.8}
+      ]
+    },
+    {
+      "kind": "motel_room",
+      "params": {"seed": 21, "knock_line": 2, "again_line": 3, "twist_line": 4},
+      "lines": [
+        {"text": "So I stand in the middle of the room, under the light, and I let it look.", "pause": 0.6},
+        {"text": "Above the door, something breathes against the wood. Slow. Patient.", "pause": 0.8},
+        {"text": "Then it knocks. Once.", "pause": 0.9, "sfx": ["knock@once"]},
+        {"text": "And then, slowly, again.", "pause": 1.0, "sfx": ["knock@again", "heartbeat_stop", "riser_to_next"]},
+        {"text": "I checked in alone.", "pause": 1.6, "sfx": ["hit"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 005",
+    "line2": "CLOSED",
+    "line3": "A new file every day"
+  }
+}
