@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, buzz, locks3.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -170,6 +170,42 @@ def sfx_static(rng, dur=0.8):
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
 
 
+def sfx_buzz(rng, pulses=2, on=0.32, gap=0.16):
+    """Phone vibration: two short rattling pulses."""
+    out = np.zeros(int((pulses * (on + gap) + 0.3) * SR))
+    for i in range(pulses):
+        n = int(on * SR)
+        t = np.arange(n) / SR
+        env = np.minimum(1, t / 0.01) * np.minimum(1, (on - t) / 0.03)
+        motor = np.sign(np.sin(2 * np.pi * 172 * t)) * 0.5 + np.sin(2 * np.pi * 344 * t) * 0.3
+        rattle = bp(rng.standard_normal(n), 400, 2400) * 0.35 * (0.6 + 0.4 * np.sin(2 * np.pi * 43 * t))
+        o = int(i * (on + gap) * SR)
+        out[o:o + n] += lp(motor + rattle, 3000) * env * 0.42
+    return out
+
+
+def sfx_click(rng):
+    """One deadbolt: a sharp metal tick and a short knock."""
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    tick = bp(rng.standard_normal(n), 2500, 8000) * env_exp(n, 0.006, 0.0003) * 0.9
+    tick2 = np.zeros(n)
+    o = int(0.045 * SR)
+    tick2[o:] = (bp(rng.standard_normal(n), 1800, 6000) * env_exp(n, 0.008, 0.0003))[:n - o] * 0.7
+    knock = (np.sin(2 * np.pi * 140 * t) * env_exp(n, 0.04, 0.001)
+             + lp(rng.standard_normal(n), 1200) * env_exp(n, 0.02, 0.001) * 0.5) * 0.6
+    return tick + tick2 + knock
+
+
+def sfx_locks3(rng):
+    out = np.zeros(int(2.0 * SR))
+    for k, o in enumerate((0.55, 1.05, 1.45)):
+        c = sfx_click(rng) * (1.0 - 0.18 * k)
+        a = int(o * SR)
+        out[a:a + len(c)] += c
+    return out
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -248,6 +284,10 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_knock(rng), at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
+            elif name == "buzz":
+                add(fx, sfx_buzz(rng), at)
+            elif name == "locks3":
+                add(fx, sfx_locks3(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:

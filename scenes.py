@@ -611,9 +611,668 @@ class EndCard(Scene):
         ctx.restore()
 
 
+# ----------------------------------------------------------------- File 006: group chat / hallway
+def rrect(ctx, x, y, w, h, r):
+    r = max(0.0, min(r, w / 2, h / 2))
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    ctx.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    ctx.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    ctx.close_path()
+
+
+def ellipse(ctx, cx, cy, rx, ry):
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(rx, ry)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+
+
+def ui_font(ctx, size, bold=False):
+    ctx.select_font_face("Fira Sans", cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+
+
+def night_photo(pic, w, h, seed):
+    """A grainy 3 AM phone photo, drawn as silhouettes. Returns an ImageSurface."""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    ctx = cairo.Context(surf)
+    rng = np.random.default_rng(seed)
+    ctx.set_source(vgrad(ctx, 0, 0, 0, h, [(0, "#24303c", 1), (1, "#10161d", 1)]))
+    ctx.rectangle(0, 0, w, h)
+    ctx.fill()
+    if pic in ("mom", "dad", "brother"):
+        setc(ctx, "#151c24")
+        ctx.rectangle(0, 0, w, h * 0.3)
+        ctx.fill()
+        if pic == "brother":
+            # bed pushed against the right wall; a poster; he faces the wall
+            setc(ctx, "#1a222c")
+            ctx.move_to(w * 0.72, 0)
+            ctx.line_to(w, 0)
+            ctx.line_to(w, h)
+            ctx.line_to(w * 0.86, h)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#222c37")
+            ctx.rectangle(w * 0.18, h * 0.06, w * 0.16, h * 0.2)
+            ctx.fill()
+        setc(ctx, "#33414f")
+        rrect(ctx, w * 0.06, h * 0.36, w * 0.86, h * 0.72, 16)
+        ctx.fill()
+        setc(ctx, "#56677a")
+        px = w * (0.22 if pic != "dad" else 0.74)
+        ellipse(ctx, px, h * 0.5, w * 0.13, h * 0.09)
+        ctx.fill()
+        if pic == "mom":
+            setc(ctx, "#0b0f14")
+            ellipse(ctx, w * 0.235, h * 0.5, w * 0.055, h * 0.075)
+            ctx.fill()
+            setc(ctx, "#26313d")
+            ctx.move_to(w * 0.3, h * 0.44)
+            ctx.curve_to(w * 0.45, h * 0.36, w * 0.65, h * 0.42, w * 0.9, h * 0.42)
+            ctx.line_to(w * 0.9, h * 0.95)
+            ctx.line_to(w * 0.3, h * 0.95)
+            ctx.close_path()
+            ctx.fill()
+        elif pic == "dad":
+            setc(ctx, "#0b0f14")
+            ellipse(ctx, w * 0.72, h * 0.49, w * 0.06, h * 0.08)
+            ctx.fill()
+            setc(ctx, "#26313d")
+            ctx.move_to(w * 0.66, h * 0.43)
+            ctx.curve_to(w * 0.5, h * 0.34, w * 0.3, h * 0.46, w * 0.1, h * 0.44)
+            ctx.line_to(w * 0.1, h * 0.95)
+            ctx.line_to(w * 0.66, h * 0.95)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#0e1319")
+            ctx.rectangle(w * 0.9, h * 0.32, w * 0.1, h * 0.4)
+            ctx.fill()
+            ctx.move_to(w * 0.9, h * 0.2)
+            ctx.line_to(w * 0.98, h * 0.2)
+            ctx.line_to(w * 0.96, h * 0.1)
+            ctx.line_to(w * 0.92, h * 0.1)
+            ctx.close_path()
+            ctx.fill()
+        else:
+            setc(ctx, "#0b0f14")
+            ellipse(ctx, w * 0.27, h * 0.48, w * 0.05, h * 0.075)
+            ctx.fill()
+            setc(ctx, "#202a35")
+            ctx.move_to(w * 0.3, h * 0.42)
+            ctx.curve_to(w * 0.42, h * 0.3, w * 0.62, h * 0.33, w * 0.7, h * 0.5)
+            ctx.curve_to(w * 0.76, h * 0.62, w * 0.82, h * 0.7, w * 0.86, h * 0.95)
+            ctx.line_to(w * 0.3, h * 0.95)
+            ctx.close_path()
+            ctx.fill()
+    elif pic == "hall":
+        vx, vy = w * 0.5, h * 0.46
+        setc(ctx, "#0e141a")
+        ctx.move_to(0, 0)
+        ctx.line_to(w, 0)
+        ctx.line_to(vx + w * 0.15, vy - h * 0.2)
+        ctx.line_to(vx - w * 0.15, vy - h * 0.2)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#1d2731")
+        ctx.rectangle(vx - w * 0.15, vy - h * 0.2, w * 0.3, h * 0.42)
+        ctx.fill()
+        setc(ctx, "#0c1116")
+        ctx.rectangle(vx - w * 0.08, vy - h * 0.12, w * 0.16, h * 0.34)
+        ctx.fill()
+        setc(ctx, "#e8b968", 0.9)
+        ctx.rectangle(vx - w * 0.08, vy + h * 0.215, w * 0.16, 3)
+        ctx.fill()
+        setc(ctx, "#141b22")
+        ctx.move_to(0, h)
+        ctx.line_to(w, h)
+        ctx.line_to(vx + w * 0.15, vy + h * 0.22)
+        ctx.line_to(vx - w * 0.15, vy + h * 0.22)
+        ctx.close_path()
+        ctx.fill()
+        glow(ctx, w * 0.43, h * 0.62, w * 0.14, "#8fd6ff", 0.35)
+        figure(ctx, w * 0.5, h * 0.3, h * 0.5, "#05070a", thin=1.05)
+        setc(ctx, "#05070a")
+        ctx.rectangle(w * 0.36, h * 0.98, w * 0.28, h * 0.1)
+        ctx.fill()
+    # flash falloff and grain
+    ctx.set_source(rgrad(w * 0.5, h * 0.45, 0, w * 0.75, [(0, "#d8e6f2", 0.1), (0.6, "#000000", 0.1), (1, "#000000", 0.55)]))
+    ctx.rectangle(0, 0, w, h)
+    ctx.fill()
+    for _ in range(int(w * h / 500)):
+        setc(ctx, "#ffffff" if rng.random() < 0.6 else "#000000", float(rng.uniform(0.03, 0.1)))
+        ctx.rectangle(float(rng.uniform(0, w)), float(rng.uniform(0, h)), 2, 2)
+        ctx.fill()
+    surf.flush()
+    return surf
+
+
+class PhoneChat(Scene):
+    """A family group chat on a phone held close. The fifth member has no name and no
+    picture and only ever posts photos. params: mode intro|reveal, messages:
+    [{type photo|system|text, pic, text, line, word, typing_line, typing_word}]."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.05
+    focus = (0.5, 0.45)
+    vignette = 0.8
+    PX, PY, PW, PH = 90, 255, 900, 1360
+    ANCHOR = 995
+    PHOTO_W, PHOTO_H = 540, 350
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.items = []
+        if self.p.get("mode", "intro") == "intro":
+            self.items.append({"type": "members", "t": -1.0, "h": 300})
+        for m in self.p.get("messages", []):
+            ln = m.get("line", 0)
+            t = -1.0 if ln < 0 else (self.word_time(m["word"], ln) if m.get("word") else self.line_start(ln))
+            it = dict(m)
+            it["t"] = t
+            it["h"] = {"photo": self.PHOTO_H + 86, "system": 96, "text": 150}[m["type"]]
+            if m["type"] == "text" and m.get("typing_line") is not None:
+                it["typing_t"] = self.word_time(m.get("typing_word", ""), m["typing_line"]) if m.get("typing_word") else self.line_start(m["typing_line"])
+            self.items.append(it)
+        self.photos = {}
+        for i, it in enumerate(self.items):
+            if it["type"] == "photo":
+                self.photos[i] = night_photo(it["pic"], self.PHOTO_W, self.PHOTO_H, self.p.get("seed", 1) * 31 + i)
+        self.ring_t = None
+        if self.p.get("ring_word"):
+            self.ring_t = self.word_time(self.p["ring_word"], self.p.get("ring_line", 0))
+        self.buzz_ts = [it["t"] for it in self.items if it["type"] in ("photo", "text") and it["t"] >= 0]
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        for bt in self.buzz_ts:
+            d = t - bt
+            if 0 <= d < 0.55:
+                k = (1 - d / 0.55)
+                fx += 0.004 * k * math.sin(d * 140)
+                fy += 0.002 * k * math.sin(d * 97 + 1)
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#050608", 1), (0.5, "#0a0c10", 1), (1, "#040405", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        glow(ctx, W / 2, H * 0.48, 900, "#4a6a8c", 0.22)
+        x, y, w, h = self.PX, self.PY, self.PW, self.PH
+        setc(ctx, "#1d2026")
+        rrect(ctx, x - 6, y - 6, w + 12, h + 12, 100)
+        ctx.fill()
+        setc(ctx, "#050506")
+        rrect(ctx, x, y, w, h, 94)
+        ctx.fill()
+        sx, sy, sw, sh = x + 16, y + 16, w - 32, h - 32
+        self.S = (sx, sy, sw, sh)
+        setc(ctx, "#0d1015")
+        rrect(ctx, sx, sy, sw, sh, 80)
+        ctx.fill()
+        # status bar and island
+        setc(ctx, "#000000")
+        rrect(ctx, W / 2 - 110, sy + 22, 220, 60, 30)
+        ctx.fill()
+        ui_font(ctx, 40, True)
+        setc(ctx, "#eef1f5")
+        ctx.move_to(sx + 70, sy + 66)
+        ctx.show_text("3:00")
+        setc(ctx, "#eef1f5", 0.9)
+        rrect(ctx, sx + sw - 130, sy + 40, 62, 30, 8)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        rrect(ctx, sx + sw - 125, sy + 45, 22, 20, 4)
+        ctx.fill()
+        for k in range(4):
+            ctx.rectangle(sx + sw - 220 + k * 14, sy + 66 - (k + 1) * 7, 9, (k + 1) * 7)
+        ctx.fill()
+        # header
+        hy = sy + 110
+        setc(ctx, "#4ea1ff")
+        ctx.set_line_width(7)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(sx + 62, hy + 32)
+        ctx.line_to(sx + 40, hy + 56)
+        ctx.line_to(sx + 62, hy + 80)
+        ctx.stroke()
+        for k, (dx, col) in enumerate(((0, "#6b7a8c"), (26, "#8a6f5c"), (52, "#5c7f6a"))):
+            setc(ctx, col)
+            ctx.arc(sx + 120 + dx, hy + 56, 32, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#0d1015")
+            ctx.set_line_width(4)
+            ctx.arc(sx + 120 + dx, hy + 56, 32, 0, TAU)
+            ctx.stroke()
+        ui_font(ctx, 46, True)
+        setc(ctx, "#f2f4f7")
+        ctx.move_to(sx + 230, hy + 52)
+        ctx.show_text("Family")
+        ui_font(ctx, 30)
+        setc(ctx, "#8b94a1")
+        ctx.move_to(sx + 230, hy + 92)
+        ctx.show_text("5 members")
+        setc(ctx, "#1f242c")
+        ctx.rectangle(sx, hy + 130, sw, 3)
+        ctx.fill()
+        self.chat_top = hy + 133
+        # input bar
+        iy = 1318
+        setc(ctx, "#1f242c")
+        ctx.rectangle(sx, iy - 26, sw, 3)
+        ctx.fill()
+        setc(ctx, "#1a1e25")
+        rrect(ctx, sx + 110, iy, sw - 230, 84, 42)
+        ctx.fill()
+        ui_font(ctx, 34)
+        setc(ctx, "#6a7380")
+        ctx.move_to(sx + 150, iy + 54)
+        ctx.show_text("Message")
+        setc(ctx, "#6a7380")
+        ctx.set_line_width(5)
+        ctx.new_path()
+        ctx.arc(sx + 58, iy + 42, 26, 0, TAU)
+        ctx.stroke()
+        ctx.move_to(sx + 58, iy + 28)
+        ctx.line_to(sx + 58, iy + 56)
+        ctx.move_to(sx + 44, iy + 42)
+        ctx.line_to(sx + 72, iy + 42)
+        ctx.stroke()
+        setc(ctx, "#eef1f5", 0.6)
+        rrect(ctx, W / 2 - 120, sy + sh - 34, 240, 10, 5)
+        ctx.fill()
+        self.chat_bottom = iy - 28
+
+    # -- drawing of each kind of item, top-left at (x, y)
+    def draw_unknown_avatar(self, ctx, cx, cy, r=34):
+        ctx.new_path()
+        setc(ctx, "#2b3038")
+        ctx.arc(cx, cy, r, 0, TAU)
+        ctx.fill()
+
+    def draw_members(self, ctx, y, t):
+        sx, sy, sw, sh = self.S
+        setc(ctx, "#151a21")
+        rrect(ctx, sx + 40, y, sw - 80, 270, 34)
+        ctx.fill()
+        ui_font(ctx, 30)
+        setc(ctx, "#8b94a1")
+        txt = "Group members"
+        e = extents(ctx, txt)
+        ctx.move_to(self.W / 2 - e.width / 2, y + 52)
+        ctx.show_text(txt)
+        names = [("M", "Mom", "#6b7a8c"), ("D", "Dad", "#8a6f5c"), ("E", "Eli", "#5c7f6a"),
+                 ("Y", "You", "#7a6b8c"), ("", "", "#2b3038")]
+        gap = (sw - 160) / 5
+        for i, (ini, nm, col) in enumerate(names):
+            cx = sx + 80 + gap * (i + 0.5)
+            cy = y + 140
+            ctx.new_path()
+            setc(ctx, col)
+            ctx.arc(cx, cy, 52, 0, TAU)
+            ctx.fill()
+            if ini:
+                ui_font(ctx, 46, True)
+                setc(ctx, "#f2f4f7")
+                e = extents(ctx, ini)
+                ctx.move_to(cx - e.width / 2 - e.x_bearing, cy + e.height / 2)
+                ctx.show_text(ini)
+                ui_font(ctx, 30)
+                setc(ctx, "#c9ced6")
+                e = extents(ctx, nm)
+                ctx.move_to(cx - e.width / 2 - e.x_bearing, cy + 100)
+                ctx.show_text(nm)
+            elif self.ring_t is not None and t >= self.ring_t:
+                k = 0.55 + 0.45 * math.sin((t - self.ring_t) * 5.0)
+                setc(ctx, "#ff3b30", 0.35 + 0.55 * k)
+                ctx.set_line_width(7)
+                ctx.arc(cx, cy, 64, 0, TAU)
+                ctx.stroke()
+
+    def draw_photo(self, ctx, i, y):
+        sx, sy, sw, sh = self.S
+        self.draw_unknown_avatar(ctx, sx + 80, y + self.PHOTO_H - 10)
+        bx = sx + 136
+        ctx.save()
+        rrect(ctx, bx, y, self.PHOTO_W, self.PHOTO_H, 30)
+        ctx.clip()
+        ctx.set_source_surface(self.photos[i], bx, y)
+        ctx.paint()
+        ctx.restore()
+        ui_font(ctx, 28)
+        setc(ctx, "#7c8592")
+        ctx.move_to(bx + 10, y + self.PHOTO_H + 44)
+        ctx.show_text("3:00 AM")
+
+    def draw_system(self, ctx, it, y):
+        ui_font(ctx, 32)
+        e = extents(ctx, it["text"])
+        w = e.width + 64
+        setc(ctx, "#1c2129")
+        rrect(ctx, self.W / 2 - w / 2, y + 10, w, 66, 33)
+        ctx.fill()
+        setc(ctx, "#a3abb6")
+        ctx.move_to(self.W / 2 - e.width / 2 - e.x_bearing, y + 55)
+        ctx.show_text(it["text"])
+
+    def draw_text(self, ctx, it, y, typing=False, t=0.0):
+        sx, sy, sw, sh = self.S
+        self.draw_unknown_avatar(ctx, sx + 80, y + 80)
+        bx = sx + 136
+        if typing:
+            setc(ctx, "#262b33")
+            rrect(ctx, bx, y + 30, 170, 96, 48)
+            ctx.fill()
+            for k in range(3):
+                a = 0.35 + 0.65 * max(0.0, math.sin(t * 6.0 - k * 0.9))
+                setc(ctx, "#c9ced6", a)
+                ctx.arc(bx + 50 + k * 36, y + 78, 12, 0, TAU)
+                ctx.fill()
+            return
+        ui_font(ctx, 48, True)
+        e = extents(ctx, it["text"])
+        setc(ctx, "#2a2f37")
+        rrect(ctx, bx, y + 20, e.x_advance + 70, 116, 40)
+        ctx.fill()
+        setc(ctx, "#ff3b30", 0.9)
+        ctx.set_line_width(4)
+        rrect(ctx, bx, y + 20, e.x_advance + 70, 116, 40)
+        ctx.stroke()
+        setc(ctx, "#f4f6f8")
+        ctx.move_to(bx + 35, y + 96)
+        ctx.show_text(it["text"])
+
+    def dynamic(self, ctx, t):
+        vis = []
+        for i, it in enumerate(self.items):
+            if t >= it["t"]:
+                vis.append((i, it, False))
+            elif it.get("typing_t") is not None and t >= it["typing_t"]:
+                vis.append((i, it, True))
+        if not vis:
+            return
+        last_i, last_it, last_typ = vis[-1]
+        t_new = last_it.get("typing_t") if last_typ else last_it["t"]
+        if not last_typ and last_it.get("typing_t") is not None:
+            t_new = -10.0  # the message replaces its typing bubble in place
+        k = ramp(t, t_new, t_new + 0.38) if t_new >= 0 else 1.0
+        h_last = 150 if last_typ else last_it["h"]
+        y = self.ANCHOR + (1 - k) * h_last * 0.9
+        ctx.save()
+        ctx.rectangle(0, self.chat_top, self.W, self.chat_bottom - self.chat_top)
+        ctx.clip()
+        for n, (i, it, typ) in enumerate(reversed(vis)):
+            hh = 150 if typ else it["h"]
+            y -= hh
+            if y + hh < self.chat_top:
+                break
+            alpha = k if n == 0 else 1.0
+            ctx.push_group()
+            if it["type"] == "members":
+                self.draw_members(ctx, y, t)
+            elif it["type"] == "photo":
+                self.draw_photo(ctx, i, y)
+            elif it["type"] == "system":
+                self.draw_system(ctx, it, y)
+            elif it["type"] == "text":
+                self.draw_text(ctx, it, y, typ, t)
+            ctx.pop_group_to_source()
+            ctx.paint_with_alpha(alpha)
+        ctx.restore()
+
+
+class DarkHallway(Scene):
+    """First person at night, standing in a dark upstairs hallway: the brother's door
+    at the end, two more doors on the side walls, light under each. The narrator's phone
+    in hand at the bottom right. params: mode wait|locks; wait flips 2:59 -> 3:00 at
+    flip_word and buzzes at buzz_word; locks: the three door lights die one by one
+    after lock_word (in step with the locks3 cue)."""
+    has_dynamic = True
+    fog = 0.22
+    push = 0.12
+    focus = (0.5, 0.5)
+    vignette = 0.85
+    VX0, VX1, VY0, VY1 = 380, 700, 600, 1190
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        mode = self.p.get("mode", "wait")
+        self.flip_t = self.buzz_t = None
+        self.lock_ts = []
+        if mode == "wait":
+            if self.p.get("flip_word"):
+                self.flip_t = self.word_time(self.p["flip_word"], self.p.get("flip_line", 0))
+            if self.p.get("buzz_word"):
+                self.buzz_t = self.word_time(self.p["buzz_word"], self.p.get("buzz_line", 0))
+        else:
+            self.push = 0.07
+            lt = self.word_time(self.p.get("lock_word", "click"), 0)
+            self.lock_ts = [lt + 0.55, lt + 1.05, lt + 1.45]
+
+    def side_door(self, side, x1, x2, frac_top=0.24):
+        W, H = self.W, self.H
+        X0, Y0, Y1 = self.VX0, self.VY0, self.VY1
+
+        def pt(x, f):
+            u = x / X0 if side < 0 else (W - x) / (W - self.VX1)
+            yt, yb = Y0 * u, H - (H - Y1) * u
+            return x, yt + f * (yb - yt)
+        return [pt(x1, frac_top), pt(x2, frac_top), pt(x2, 1.0), pt(x1, 1.0)]
+
+    def doors(self):
+        W = self.W
+        left = self.side_door(-1, 150, 300)
+        right = self.side_door(1, W - 300, W - 150)
+        end = [(462, 772), (618, 772), (618, 1190), (462, 1190)]
+        return [left, right, end]
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        X0, X1, Y0, Y1 = self.VX0, self.VX1, self.VY0, self.VY1
+        fill_bg(ctx, W, H, "#030406")
+        ctx.set_source(vgrad(ctx, 0, 0, 0, Y0, [(0, "#050608", 1), (1, "#0b0e13", 1)]))
+        ctx.move_to(0, 0)
+        ctx.line_to(W, 0)
+        ctx.line_to(X1, Y0)
+        ctx.line_to(X0, Y0)
+        ctx.close_path()
+        ctx.fill()
+        for side in (-1, 1):
+            xa, xb = (0, X0) if side < 0 else (W, X1)
+            g = vgrad(ctx, xa, 0, xb, 0, [(0, "#06080b", 1), (1, "#121720", 1)])
+            ctx.set_source(cairo.LinearGradient(xa, 0, xb, 0))
+            lg = cairo.LinearGradient(xa, 0, xb, 0)
+            lg.add_color_stop_rgba(0, *hexc("#05070a"))
+            lg.add_color_stop_rgba(1, *hexc("#131923"))
+            ctx.set_source(lg)
+            ctx.move_to(xa, 0)
+            ctx.line_to(xb, Y0)
+            ctx.line_to(xb, Y1)
+            ctx.line_to(xa, H)
+            ctx.close_path()
+            ctx.fill()
+        setc(ctx, "#151b25")
+        ctx.rectangle(X0, Y0, X1 - X0, Y1 - Y0)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, Y1, 0, H, [(0, "#10141b", 1), (1, "#050608", 1)]))
+        ctx.move_to(0, H)
+        ctx.line_to(W, H)
+        ctx.line_to(X1, Y1)
+        ctx.line_to(X0, Y1)
+        ctx.close_path()
+        ctx.fill()
+        # runner rug
+        setc(ctx, "#0b0d12")
+        ctx.move_to(250, H)
+        ctx.line_to(W - 250, H)
+        ctx.line_to(X1 - 70, Y1 + 6)
+        ctx.line_to(X0 + 70, Y1 + 6)
+        ctx.close_path()
+        ctx.fill()
+        # baseboards
+        setc(ctx, "#1a202a")
+        ctx.set_line_width(4)
+        ctx.move_to(0, H - 30)
+        ctx.line_to(X0, Y1 - 4)
+        ctx.line_to(X1, Y1 - 4)
+        ctx.line_to(W, H - 30)
+        ctx.stroke()
+        # an empty picture frame on the right wall
+        fr = self.side_door(1, W - 120, W - 40, 0.3)
+        setc(ctx, "#1b222c")
+        ctx.move_to(*fr[0])
+        ctx.line_to(fr[1][0], fr[1][1])
+        ctx.line_to(fr[1][0], fr[1][1] + 150)
+        ctx.line_to(fr[0][0], fr[0][1] + 230)
+        ctx.close_path()
+        ctx.fill()
+        # the three doors
+        for k, d in enumerate(self.doors()):
+            setc(ctx, "#080a0e")
+            ctx.move_to(*d[0])
+            for q in d[1:]:
+                ctx.line_to(*q)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#1e2531")
+            ctx.set_line_width(5 if k < 2 else 4)
+            ctx.move_to(*d[3])
+            ctx.line_to(*d[0])
+            ctx.line_to(*d[1])
+            ctx.line_to(*d[2])
+            ctx.stroke()
+            kx = d[1][0] - (d[1][0] - d[0][0]) * 0.14 if k != 0 else d[0][0] + (d[1][0] - d[0][0]) * 0.86
+            ky = (d[1][1] + d[2][1]) / 2 + 10
+            setc(ctx, "#39414d")
+            ctx.arc(kx, ky, 7 if k == 2 else 10, 0, TAU)
+            ctx.fill()
+
+    def door_light(self, ctx, d, a, col):
+        if a <= 0.01:
+            return
+        (x1, _), (x2, _), (x2b, y2), (x1b, y1) = d
+        cx, cy = (x1b + x2b) / 2, (y1 + y2) / 2
+        ang = math.atan2(y2 - y1, x2b - x1b)
+        ln = math.hypot(x2b - x1b, y2 - y1)
+        side = abs(ang) > 0.05
+        ctx.new_path()
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.rotate(ang)
+        ctx.scale(1.0, 0.16)
+        glow(ctx, 0, 0, ln * 0.7 + 30, col, (0.25 if side else 0.45) * a)
+        ctx.restore()
+        setc(ctx, col, (0.5 if side else 0.95) * a)
+        ctx.set_line_width(3 if side else 5)
+        ctx.move_to(x1b + 4, y1 - 3)
+        ctx.line_to(x2b - 4, y2 - 3)
+        ctx.stroke()
+
+    def phone(self, ctx, t):
+        lit = 0.75
+        buzz = 0.0
+        if self.buzz_t is not None and t >= self.buzz_t:
+            d = t - self.buzz_t
+            lit = 1.0
+            buzz = max(0.0, 1 - d / 0.9)
+        jx = 6 * buzz * math.sin(t * 150)
+        ctx.save()
+        ctx.translate(800 + jx, 1500)
+        ctx.rotate(math.radians(-9))
+        glow(ctx, 0, -40, 380, "#7fc8ff", 0.16 * lit)
+        setc(ctx, "#040507")
+        rrect(ctx, -115, -215, 230, 430, 34)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, -200, 0, 200, [(0, "#2f4b66", lit), (1, "#141f2b", lit)]))
+        rrect(ctx, -104, -204, 208, 408, 28)
+        ctx.fill()
+        late = self.flip_t is not None and t >= self.flip_t or self.p.get("mode") == "locks"
+        ui_font(ctx, 78, True)
+        setc(ctx, "#eef4fa", 0.95 * lit)
+        txt = "3:00" if late else "2:59"
+        e = extents(ctx, txt)
+        ctx.move_to(-e.width / 2 - e.x_bearing, -100)
+        ctx.show_text(txt)
+        if (self.buzz_t is not None and t >= self.buzz_t) or self.p.get("mode") == "locks":
+            setc(ctx, "#dfe7ef", 0.85 * lit)
+            rrect(ctx, -92, -50, 184, 74, 18)
+            ctx.fill()
+            setc(ctx, "#2b3038")
+            ctx.arc(-60, -13, 20, 0, TAU)
+            ctx.fill()
+            ui_font(ctx, 24, True)
+            setc(ctx, "#111418")
+            ctx.move_to(-30, -18)
+            ctx.show_text("Family")
+            ui_font(ctx, 21)
+            ctx.move_to(-30, 10)
+            ctx.show_text("Photo")
+        ctx.restore()
+        # the hand: thumb over the left edge, fingers wrapped round the right
+        ctx.save()
+        ctx.translate(800 + jx, 1500)
+        ctx.rotate(math.radians(-9))
+        setc(ctx, "#020203")
+        ctx.move_to(-150, 420)
+        ctx.curve_to(-160, 250, -150, 120, -110, 60)
+        ctx.curve_to(-90, 30, -60, 40, -70, 80)
+        ctx.curve_to(-80, 140, -70, 180, -40, 230)
+        ctx.line_to(120, 230)
+        ctx.curve_to(160, 200, 150, 120, 120, 90)
+        ctx.line_to(116, 40)
+        ctx.curve_to(150, 30, 150, -10, 116, -16)
+        ctx.line_to(116, -60)
+        ctx.curve_to(152, -70, 150, -110, 116, -114)
+        ctx.line_to(116, 420)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        if self.buzz_t is not None and 0 <= t - self.buzz_t < 0.6:
+            k = 1 - (t - self.buzz_t) / 0.6
+            fx += 0.003 * k * math.sin(t * 120)
+        for lt in self.lock_ts:
+            if 0 <= t - lt < 0.25:
+                fy += 0.0025 * (1 - (t - lt) / 0.25)
+        return z, fx, fy
+
+    def dynamic(self, ctx, t):
+        warm = ["#e8b066", "#d9a35e", "#f0c47a"]
+        blue = "#9fd4ff"
+        for k, d in enumerate(self.doors()):
+            a = 0.8 + 0.06 * math.sin(t * 2.1 + k)
+            col = warm[k]
+            if self.buzz_t is not None and t >= self.buzz_t:
+                b = ramp(t, self.buzz_t + 0.08 * k, self.buzz_t + 0.08 * k + 0.15)
+                col = blue if b > 0.5 else col
+                a = 0.8 + 0.4 * b
+            if self.lock_ts:
+                col = blue
+                a = 1.0 - ramp(t, self.lock_ts[k], self.lock_ts[k] + 0.12)
+                a = max(a, 0.0)
+            self.door_light(ctx, d, a, col)
+            if self.lock_ts and 0 <= t - self.lock_ts[k] < 0.2:
+                setc(ctx, "#000000", 0.4 * (1 - (t - self.lock_ts[k]) / 0.2))
+                ctx.move_to(*d[0])
+                for q in d[1:]:
+                    ctx.line_to(*q)
+                ctx.close_path()
+                ctx.fill()
+        self.phone(ctx, t)
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
     "end_card": EndCard,
+    "phone_chat": PhoneChat,
+    "dark_hallway": DarkHallway,
 }

@@ -1,0 +1,87 @@
+{
+  "file_no": 6,
+  "slug": "five-members",
+  "title": "Our Family Group Chat Has Five Members. There Are Only Four of Us",
+  "description": "Archive File 006. Our family group chat has five members. There are only four of us. Every night at three a.m., the fifth one sends a photo of one of us asleep.\n\nAn original short horror story from The 3AM Archive. New files every day.\n\n#shorts #scarystories #horrorstories #creepy #groupchat",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "3am",
+    "scary shorts",
+    "group chat horror",
+    "text message horror"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:00 AM",
+  "scenes": [
+    {
+      "kind": "phone_chat",
+      "params": {
+        "mode": "intro",
+        "seed": 6,
+        "messages": [
+          {"type": "photo", "pic": "mom", "line": 3, "word": "photo"},
+          {"type": "photo", "pic": "mom", "line": 5, "word": "mom"},
+          {"type": "photo", "pic": "dad", "line": 5, "word": "dad"},
+          {"type": "photo", "pic": "brother", "line": 5, "word": "brother"},
+          {"type": "system", "text": "You can't remove this member", "line": 6, "word": "button"}
+        ],
+        "ring_line": 1,
+        "ring_word": "fifth"
+      },
+      "lines": [
+        {"text": "Our family group chat has five members. There are only four of us.", "pause": 0.6, "sfx": ["boom@four"]},
+        {"text": "Mom, Dad, my little brother, and me. The fifth one has no name and no picture.", "pause": 0.5},
+        {"text": "Nobody remembers adding it. It never types.", "pause": 0.5},
+        {"text": "It just sends one photo, every night, at three a.m.", "pause": 0.4, "sfx": ["buzz@photo"]},
+        {"text": "A photo of one of us, asleep.", "pause": 0.7},
+        {"text": "Mom, with her mouth open. Dad, in the guest room. My brother, curled toward the wall.", "pause": 0.5},
+        {"text": "Dad changed the locks. Mom tried to remove it, but the button was gray.", "pause": 0.6}
+      ]
+    },
+    {
+      "kind": "dark_hallway",
+      "params": {"mode": "wait", "seed": 4, "flip_line": 4, "flip_word": "three", "buzz_line": 4, "buzz_word": "buzzes"},
+      "lines": [
+        {"text": "After a week, I noticed something.", "pause": 0.4},
+        {"text": "It had never sent a photo of me.", "pause": 0.5},
+        {"text": "Then again, I don't really sleep.", "pause": 0.8},
+        {"text": "It takes my brother the most. So tonight, I'm waiting outside his door.", "pause": 0.5, "sfx": ["heartbeat_start"]},
+        {"text": "At three, every phone in the house buzzes at once.", "pause": 0.6, "sfx": ["heartbeat_stop", "buzz@buzzes"]}
+      ]
+    },
+    {
+      "kind": "phone_chat",
+      "params": {
+        "mode": "reveal",
+        "seed": 9,
+        "messages": [
+          {"type": "photo", "pic": "brother", "line": -1},
+          {"type": "photo", "pic": "hall", "line": 0, "word": "photo"},
+          {"type": "text", "text": "It's awake. Lock your doors.", "line": 2, "typing_line": 1, "typing_word": "types"}
+        ]
+      },
+      "lines": [
+        {"text": "A new photo. Me, from behind, standing at his door.", "pause": 0.7, "sfx": ["boom@me"]},
+        {"text": "Then, for the first time, it types.", "pause": 0.5, "sfx": ["riser_to_next"]},
+        {"text": "It's awake. Lock your doors.", "pause": 1.0, "sfx": ["hit"]}
+      ]
+    },
+    {
+      "kind": "dark_hallway",
+      "params": {"mode": "locks", "seed": 4, "lock_word": "click"},
+      "lines": [
+        {"text": "Down the hall, three locks click.", "pause": 1.8, "sfx": ["locks3@click"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 006",
+    "line2": "CLOSED",
+    "line3": "New files every day"
+  }
+}
