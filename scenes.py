@@ -611,9 +611,651 @@ class EndCard(Scene):
         ctx.restore()
 
 
+# ----------------------------------------------------------------- File 006: Christmas lights
+BULB_COLS = {"r": ("#ff3b2f", "#ffd9cf"), "g": ("#38f26a", "#dcffe3")}
+
+
+def pine(ctx, x, base, h, w, col):
+    """Layered pine silhouette."""
+    setc(ctx, col)
+    tiers = 5
+    for i in range(tiers):
+        ty = base - h + h * i / tiers
+        tw = w * (0.35 + 0.65 * (i + 1) / tiers)
+        ctx.move_to(x, ty - h * 0.06)
+        ctx.line_to(x - tw / 2, ty + h / tiers * 1.25)
+        ctx.line_to(x + tw / 2, ty + h / tiers * 1.25)
+        ctx.close_path()
+        ctx.fill()
+    ctx.rectangle(x - w * 0.04, base - h * 0.05, w * 0.08, h * 0.08)
+    ctx.fill()
+
+
+def strand(spans, ya, sag, spacing, size, group, start_col=0):
+    """Bulbs hung on a wire across consecutive (xa, xb) spans. Returns bulbs and the wire."""
+    bulbs, wire = [], []
+    k = start_col
+    for xa, xb in spans:
+        n = max(1, int(round((xb - xa) / spacing)))
+        pts = []
+        for j in range(0, 21):
+            u = j / 20
+            pts.append((xa + (xb - xa) * u, ya + sag * 4 * u * (1 - u)))
+        wire.append(pts)
+        for i in range(n):
+            u = (i + 0.5) / n
+            bulbs.append({"x": xa + (xb - xa) * u, "y": ya + sag * 4 * u * (1 - u) + size * 1.1,
+                          "c": "rg"[k % 2], "s": size, "g": group})
+            k += 1
+    return bulbs, wire
+
+
+# yard layout, in full-frame coordinates (the view through the cabin window)
+FENCE_POSTS = [130, 225, 320, 415, 480, 600, 665, 760, 855, 950]
+PORCH_POSTS = [110, 290, 470, 610, 790, 970]
+
+
+def yard_bulbs():
+    out = []
+    spans = list(zip(FENCE_POSTS[:-1], FENCE_POSTS[1:]))
+    b, _ = strand(spans, 918, 12, 21, 4.6, "fence")
+    out += b
+    spans = [(110, 290), (290, 470), (610, 790), (790, 970)]
+    b, _ = strand(spans, 1287, 10, 30, 7.4, "porch", 1)
+    out += b
+    for k, nx in enumerate((470, 610)):
+        for i, yy in enumerate((1322, 1356, 1390)):
+            out.append({"x": nx + (6 if (i + k) % 2 else -6), "y": yy, "c": "rg"[(i + k) % 2], "s": 6.8,
+                        "g": "newel"})
+    spans = [(x, x + 110) for x in range(100, 970, 110)]
+    b, _ = strand(spans, 404, 15, 26, 6.0, "eave")
+    out += b
+    return out
+
+
+def draw_yard(ctx, W, H, seed=6):
+    """Night yard seen from inside the cabin: sky, pines, snow, split-rail fence with a gate,
+    porch railing and the porch eave. Everything except the bulbs themselves."""
+    rng = np.random.default_rng(seed)
+    ctx.set_source(vgrad(ctx, 0, 300, 0, 860, [(0, "#04060b", 1), (0.6, "#0b111b", 1), (1, "#162032", 1)]))
+    ctx.rectangle(0, 0, W, 900)
+    ctx.fill()
+    for _ in range(70):
+        setc(ctx, "#cfd8e6", float(rng.uniform(0.15, 0.5)))
+        ctx.arc(float(rng.uniform(0, W)), float(rng.uniform(420, 700)), float(rng.uniform(0.8, 1.8)), 0, TAU)
+        ctx.fill()
+    # far and near pines
+    x = -30.0
+    while x < W + 40:
+        pine(ctx, x, 845, float(rng.uniform(150, 230)), float(rng.uniform(70, 110)), "#0a0f17")
+        x += float(rng.uniform(34, 60))
+    x = -10.0
+    while x < W + 40:
+        pine(ctx, x, 860, float(rng.uniform(200, 320)), float(rng.uniform(90, 140)), "#05070b")
+        x += float(rng.uniform(60, 110))
+    # snow field
+    ctx.set_source(vgrad(ctx, 0, 840, 0, 1520, [(0, "#1a2333", 1), (0.45, "#273246", 1), (1, "#33405a", 1)]))
+    ctx.rectangle(0, 845, W, H - 845)
+    ctx.fill()
+    for _ in range(14):
+        cx, cy = float(rng.uniform(0, W)), float(rng.uniform(880, 1260))
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.scale(1.0, 0.12)
+        ctx.set_source(rgrad(0, 0, 0, float(rng.uniform(120, 260)),
+                             [(0, "#4a5874", 0.35), (1, "#4a5874", 0)]))
+        ctx.arc(0, 0, 300, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+    # the buried path from the gate to the porch steps: smooth, untouched
+    ctx.set_source(vgrad(ctx, 0, 1010, 0, 1440, [(0, "#3a4763", 0.0), (1, "#3d4a66", 0.55)]))
+    ctx.move_to(505, 1012)
+    ctx.line_to(575, 1012)
+    ctx.line_to(640, 1440)
+    ctx.line_to(440, 1440)
+    ctx.close_path()
+    ctx.fill()
+    # colour pools on the snow under the fence and on the porch
+    for b in yard_bulbs():
+        col = BULB_COLS[b["c"]][0]
+        if b["g"] == "fence":
+            ctx.save()
+            ctx.translate(b["x"], 1022)
+            ctx.scale(1.0, 0.3)
+            glow(ctx, 0, 0, 46, col, 0.2)
+            ctx.restore()
+    # fence
+    wood = "#0a0c11"
+    setc(ctx, wood)
+    for px in FENCE_POSTS:
+        top = 880 if px in (480, 600) else 905
+        ctx.rectangle(px - 7, top, 14, 1016 - top)
+    ctx.fill()
+    for ry in (926, 972):
+        ctx.rectangle(120, ry, 360, 9)
+        ctx.rectangle(600, ry, 360, 9)
+    ctx.fill()
+    # gate: frame and brace
+    ctx.set_line_width(8)
+    ctx.rectangle(488, 924, 104, 62)
+    ctx.stroke()
+    ctx.move_to(490, 986)
+    ctx.line_to(590, 926)
+    ctx.stroke()
+    setc(ctx, "#c9d3e2", 0.35)
+    for ry in (926, 972):
+        ctx.rectangle(120, ry - 2, 360, 2.5)
+        ctx.rectangle(600, ry - 2, 360, 2.5)
+    for px in FENCE_POSTS:
+        top = 880 if px in (480, 600) else 905
+        ctx.rectangle(px - 8, top - 3, 16, 4)
+    ctx.fill()
+    # fence strand wire
+    _, wire = strand(list(zip(FENCE_POSTS[:-1], FENCE_POSTS[1:])), 918, 12, 21, 4.6, "fence")
+    setc(ctx, "#030304", 0.9)
+    ctx.set_line_width(1.6)
+    for pts in wire:
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+    # porch: deck, railing, balusters, newel posts
+    ctx.set_source(vgrad(ctx, 0, 1430, 0, 1530, [(0, "#0d0e12", 1), (1, "#050608", 1)]))
+    ctx.rectangle(0, 1432, W, 120)
+    ctx.fill()
+    setc(ctx, "#2a3346", 0.5)
+    ctx.rectangle(0, 1430, 470, 4)
+    ctx.rectangle(610, 1430, W - 610, 4)
+    ctx.fill()
+    setc(ctx, "#08090c")
+    for a, b2 in ((0, 470), (610, W)):
+        ctx.rectangle(a, 1290, b2 - a, 16)
+        ctx.rectangle(a, 1408, b2 - a, 12)
+        xx = a + 18
+        while xx < b2 - 10:
+            ctx.rectangle(xx, 1306, 9, 104)
+            xx += 34
+    for px in PORCH_POSTS:
+        top = 1262 if px in (470, 610) else 1276
+        ctx.rectangle(px - 12, top, 24, 1432 - top)
+    ctx.fill()
+    setc(ctx, "#d5dde9", 0.4)
+    ctx.rectangle(0, 1287, 470, 3)
+    ctx.rectangle(610, 1287, W - 610, 3)
+    for px in (470, 610):
+        ctx.rectangle(px - 13, 1259, 26, 4)
+    ctx.fill()
+    _, wire = strand([(110, 290), (290, 470), (610, 790), (790, 970)], 1287, 10, 30, 7.4, "porch")
+    setc(ctx, "#020203", 0.95)
+    ctx.set_line_width(2.2)
+    for pts in wire:
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+    # eave of the porch roof, top of the view
+    setc(ctx, "#030406")
+    ctx.rectangle(0, 300, W, 98)
+    ctx.fill()
+    setc(ctx, "#1c2332", 0.8)
+    ctx.rectangle(0, 396, W, 3)
+    ctx.fill()
+    _, wire = strand([(x, x + 110) for x in range(100, 970, 110)], 404, 15, 26, 6.0, "eave")
+    setc(ctx, "#020203", 0.95)
+    ctx.set_line_width(1.8)
+    for pts in wire:
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+
+
+def draw_bulb(ctx, b, scale=1.0, a=1.0, cx=0.0, cy=0.0):
+    x, y = cx + b["x"] * scale, cy + b["y"] * scale
+    s = b["s"] * scale
+    col, core = BULB_COLS[b["c"]]
+    glow(ctx, x, y, s * 5.2, col, 0.5 * a)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s * 1.35)
+    setc(ctx, col, 0.95 * a)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.fill()
+    ctx.restore()
+    setc(ctx, core, 0.9 * a)
+    ctx.arc(x, y - s * 0.15, s * 0.45, 0, TAU)
+    ctx.fill()
+
+
+class FenceLights(Scene):
+    """Through the cabin's front window: snowy yard, fence along the tree line, porch railing
+    and eave, all strung with red and green bulbs. A soft dark gap (something between the
+    narrator and the glass) slides along the fence and hides the bulbs behind it.
+    params.phase 1: lamp on, gap drifts from the left end of the fence toward the gate.
+    params.phase 2: lamp off at the word 'off'; gap reaches the gate, the porch railing
+    ('porch'), the steps ('steps'), widens on 'Three' / 'Five' / 'Eight', keeps growing, and
+    vanishes on 'once' (every bulb back on); then the camera pushes into the untouched snow."""
+    has_dynamic = True
+    fog = 0.22
+    vignette = 0.7
+    grain = 0.9
+    PANES = [(110, 360, 420, 328), (550, 360, 420, 328), (110, 712, 420, 808), (550, 712, 420, 808)]
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.phase = int(self.p.get("phase", 1))
+        self.bulbs = yard_bulbs()
+        r = np.random.default_rng(66)
+        self.flakes = [(float(r.uniform(100, 980)), float(r.uniform(0, 1500)), float(r.uniform(28, 70)),
+                        float(r.uniform(1.0, 3.2)), float(r.uniform(0, TAU))) for _ in range(110)]
+        if self.phase == 2:
+            self.t_off = self.word_time("off", line=0, default=1.5)
+            self.t_gate = self.word_time("gate", line=1, default=self.line_start(1) + 1)
+            self.t_porch = self.word_time("porch", line=1, default=self.t_gate + 1)
+            self.t_steps = self.word_time("steps", line=1, default=self.t_porch + 1)
+            self.t_3 = self.word_time("three", line=2, default=self.line_start(2) + 1)
+            self.t_5 = self.word_time("five", line=2, default=self.t_3 + 0.8)
+            self.t_8 = self.word_time("eight", line=2, default=self.t_5 + 0.8)
+            self.t_close = self.line_start(3)
+            self.t_once = self.word_time("once", line=4, default=self.line_start(4) + 0.6)
+            self.t_snow = self.line_start(5)
+
+    # gap position (centre x, centre y, half width, half height) in frame coordinates
+    def gap(self, t):
+        if self.phase == 1:
+            k = smooth(t / max(self.dur, 0.1)) * 0.6 + 0.4 * t / max(self.dur, 0.1)
+            return 160 + (430 - 160) * k, 948, 25, 70
+        if t >= self.t_once:
+            return None
+        cx, cy, rx, ry = 430, 948, 25, 70
+        k = ramp(t, 0, self.t_gate)
+        cx = 430 + 110 * k
+        k = ramp(t, self.t_porch - 0.1, self.t_porch + 0.5)
+        cx, cy, rx, ry = cx + (380 - cx) * k, cy + (1330 - cy) * k, rx + (36 - rx) * k, ry + (120 - ry) * k
+        k = ramp(t, self.t_steps - 0.1, self.t_steps + 0.5)
+        cx, cy = cx + (540 - cx) * k, cy + (1338 - cy) * k
+        for tw, target in ((self.t_3, 52), (self.t_5, 80), (self.t_8, 124)):
+            k = ramp(t, tw - 0.05, tw + 0.25)
+            rx = rx + (target - rx) * k
+            ry = ry + (target * 2.3 + 20 - ry) * k
+        k = ramp(t, self.t_close, self.t_once)
+        rx, ry, cy = rx + 44 * k, ry + 90 * k, cy - 40 * k
+        return cx, cy, rx, ry
+
+    def camera(self, t):
+        if self.phase == 1:
+            k = smooth(t / max(self.dur, 0.01))
+            return 1.0 + 0.07 * k, 0.5, 0.52 - 0.02 * k
+        z = 1.05 + 0.05 * ramp(t, 0, self.t_once)
+        fx, fy = 0.5, 0.5 + 0.035 * ramp(t, self.t_porch, self.t_close)
+        k = ramp(t, self.t_snow, self.t_snow + 3.2)
+        return z + (1.38 - z) * k, fx + (0.37 - fx) * k, fy + (1110 / 1920 - fy) * k
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        draw_yard(ctx, W, H, self.p.get("seed", 6))
+        # the dark cabin room around the window
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#050608", 1), (0.5, "#0a0b0f", 1), (1, "#040405", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.rectangle(110, 360, 860, 1160)
+        ctx.fill()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        # log wall seams
+        setc(ctx, "#020203", 0.9)
+        for yy in range(30, H, 62):
+            if 330 < yy < 1550:
+                ctx.rectangle(0, yy, 82, 3)
+                ctx.rectangle(998, yy, 82, 3)
+            else:
+                ctx.rectangle(0, yy, W, 3)
+        ctx.fill()
+        self._bars(ctx)
+        ctx.set_source(vgrad(ctx, 0, 1520, 0, 1590, [(0, "#2b2232", 1), (1, "#060608", 1)]))
+        ctx.rectangle(80, 1520, 920, 66)
+        ctx.fill()
+
+    def _bars(self, ctx):
+        setc(ctx, "#0b0c10")
+        ctx.rectangle(96, 346, 888, 18)
+        ctx.rectangle(96, 1516, 888, 18)
+        ctx.rectangle(96, 346, 18, 1188)
+        ctx.rectangle(966, 346, 18, 1188)
+        ctx.rectangle(530, 346, 20, 1188)
+        ctx.rectangle(96, 688, 888, 24)
+        ctx.fill()
+        setc(ctx, "#3a2c3c", 0.35)
+        ctx.rectangle(114, 712, 416, 2)
+        ctx.rectangle(550, 712, 416, 2)
+        ctx.fill()
+
+    def _clip_panes(self, ctx):
+        for x, y, w, h in self.PANES:
+            ctx.rectangle(x, y, w, h)
+        ctx.clip()
+
+    def dynamic(self, ctx, t):
+        g = self.gap(t)
+        ctx.save()
+        self._clip_panes(ctx)
+        for b in self.bulbs:
+            if g is not None:
+                d = ((b["x"] - g[0]) / g[2]) ** 2 + ((b["y"] - g[1]) / g[3]) ** 2
+                if d < 1.0:
+                    continue
+            flick = 0.93 + 0.07 * math.sin(t * 9.0 + b["x"] * 0.37)
+            draw_bulb(ctx, b, a=flick)
+        # falling snow
+        for fx0, fy0, sp, r, ph in self.flakes:
+            y = (fy0 + sp * t) % 1250 + 330
+            x = fx0 + 14 * math.sin(t * 0.8 + ph)
+            setc(ctx, "#dfe7f2", 0.42)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+        # lamp reflection on the glass
+        lamp = 1.0
+        if self.phase == 2:
+            lamp = 1.0 - ramp(t, self.t_off, self.t_off + 0.06)
+        if lamp > 0.001:
+            glow(ctx, 820, 1330, 260, "#ffb766", 0.16 * lamp)
+            setc(ctx, "#ffcf8a", 0.09 * lamp)
+            ctx.move_to(785, 1250)
+            ctx.line_to(855, 1250)
+            ctx.line_to(880, 1310)
+            ctx.line_to(760, 1310)
+            ctx.close_path()
+            ctx.fill()
+        # the gap: whatever is between the narrator and the glass
+        if g is not None:
+            cx, cy, rx, ry = g
+            ctx.save()
+            ctx.translate(cx, cy)
+            ctx.scale(rx * 1.4, ry * 1.4)
+            ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#020203", 0.9), (0.5, "#020203", 0.8),
+                                              (0.72, "#020203", 0.5), (1, "#020203", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        ctx.restore()
+        if lamp > 0.001:
+            ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+            ctx.set_source(rgrad(900, 1500, 50, 900, [(0, "#ffae5c", 0.2 * lamp), (1, "#ffae5c", 0)]))
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.rectangle(114, 364, 852, 1152)
+            ctx.fill()
+            ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+
+
+class RoomWindow(Scene):
+    """Inside the dark log cabin, from behind the narrator's armchair: the front window with
+    the yard's red and green bulbs, the switched-off floor lamp. Something tall walks along
+    the window inside the room (from line 1, flaring on 'inside'), then comes toward the
+    chair (line 2 on), hiding more and more bulbs until, at 'single', none are left."""
+    has_dynamic = True
+    fog = 0.1
+    vignette = 0.85
+    grain = 1.0
+    WX, WY, WS = 300, 460, 480 / 860
+    SY0 = 430          # top of the yard view inside the window (below the porch eave)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        s = self.WS
+        self.bulbs = []
+        for b in yard_bulbs():
+            if b["g"] == "eave":
+                continue
+            self.bulbs.append({**b, "x": self.WX + (b["x"] - 110) * s, "y": self.WY + (b["y"] - self.SY0) * s,
+                               "s": b["s"] * s * 1.15})
+        self.t1 = self.line_start(1)
+        self.t_in = self.word_time("inside", line=1, default=self.t1 + 1.5)
+        self.t2 = self.line_start(2)
+        self.t4 = self.line_start(4)
+        self.t_single = self.word_time("single", line=4, default=self.t4 + 1.2)
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        z = 1.0 + 0.1 * k + 0.03 * ramp(t, self.t4, self.t_single)
+        return z, 0.5, 0.5 - 0.03 * k
+
+    def win_rect(self):
+        return self.WX, self.WY, 480, (1520 - self.SY0) * self.WS
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        wx, wy, ww, wh = self.win_rect()
+        s = self.WS
+        # outside, scaled into the window
+        ctx.save()
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.clip()
+        ctx.translate(wx, wy)
+        ctx.scale(s, s)
+        ctx.translate(-110, -self.SY0)
+        draw_yard(ctx, W, H, self.p.get("seed", 6))
+        ctx.restore()
+        # log wall
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        setc(ctx, "#07080b")
+        ctx.rectangle(0, 0, W, 1250)
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.fill()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        ctx.save()
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.rectangle(0, 0, W, 1250)
+        ctx.rectangle(wx - 26, wy - 26, ww + 52, wh + 52)
+        ctx.clip()
+        for yy in range(0, 1250, 58):
+            ctx.set_source(vgrad(ctx, 0, yy, 0, yy + 58, [(0, "#0d0e12", 1), (0.5, "#0a0b0e", 1), (1, "#040405", 1)]))
+            ctx.rectangle(0, yy, W, 58)
+            ctx.fill()
+            setc(ctx, "#010101", 0.9)
+            ctx.rectangle(0, yy + 55, W, 3)
+            ctx.fill()
+        ctx.restore()
+        # window light falling across the floor
+        ctx.set_source(vgrad(ctx, 0, 1250, 0, H, [(0, "#08080a", 1), (1, "#030304", 1)]))
+        ctx.rectangle(0, 1250, W, H - 1250)
+        ctx.fill()
+        setc(ctx, "#000000", 0.6)
+        for i in range(-6, 8):
+            ctx.move_to(540 + i * 40, 1250)
+            ctx.line_to(540 + i * 170, H)
+            ctx.set_line_width(2)
+            ctx.stroke()
+        for col, dx in (("#ff3b2f", -90), ("#38f26a", 90)):
+            ctx.save()
+            ctx.move_to(wx + 10, 1252)
+            ctx.line_to(wx + ww - 10, 1252)
+            ctx.line_to(wx + ww + 200 + dx, 1760)
+            ctx.line_to(wx - 200 + dx, 1760)
+            ctx.close_path()
+            ctx.clip()
+            ctx.set_source(vgrad(ctx, 0, 1250, 0, 1760, [(0, col, 0.1), (1, col, 0.0)]))
+            ctx.paint()
+            ctx.restore()
+        setc(ctx, "#020203")
+        ctx.rectangle(0, 1246, W, 8)
+        ctx.fill()
+        # window casing and sill
+        setc(ctx, "#0e0f13")
+        ctx.rectangle(wx - 26, wy - 26, ww + 52, 26)
+        ctx.rectangle(wx - 26, wy, 26, wh)
+        ctx.rectangle(wx + ww, wy, 26, wh)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, wy + wh, 0, wy + wh + 36, [(0, "#2c2430", 1), (1, "#09090b", 1)]))
+        ctx.rectangle(wx - 40, wy + wh, ww + 80, 34)
+        ctx.fill()
+        # the switched-off floor lamp
+        setc(ctx, "#030304")
+        ctx.rectangle(888, 760, 9, 486)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(892, 1248)
+        ctx.scale(1, 0.25)
+        ctx.arc(0, 0, 54, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.move_to(838, 680)
+        ctx.line_to(946, 680)
+        ctx.line_to(978, 770)
+        ctx.line_to(806, 770)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#3b2a3a", 0.4)
+        ctx.set_line_width(2)
+        ctx.move_to(838, 680)
+        ctx.line_to(806, 770)
+        ctx.stroke()
+        # a small unlit tree in the corner
+        pine(ctx, 150, 1250, 470, 230, "#030304")
+
+    def thing(self, t):
+        """(cx, top, height, width factor) of the tall shape."""
+        feet, ht, wk = 1250.0, 790.0, 1.0
+        cx = 150.0 + (430 - 150) * ramp(t, self.t1, self.t2 + 0.3)
+        k = ramp(t, self.t2, self.t4 + 0.4)
+        cx += (540 - cx) * k
+        feet += (1640 - feet) * k
+        ht += (1320 - ht) * k
+        wk += (1.55 - wk) * k
+        k = ramp(t, self.t4, self.t_single)
+        feet += 200 * k
+        ht += 200 * k
+        wk += 0.4 * k
+        cx += 3 * math.sin(t * 0.9)
+        return cx, feet - ht, ht, wk
+
+    def thing_parts(self, cx, top, ht, wk):
+        sw = 0.075 * ht * wk
+        parts = []
+
+        def head(c):
+            c.save()
+            c.translate(cx + 0.006 * ht, top + 0.062 * ht)
+            c.rotate(math.radians(-6))
+            c.scale(0.043 * ht * min(wk, 1.3), 0.064 * ht)
+            c.arc(0, 0, 1, 0, TAU)
+            c.restore()
+
+        def body(c):
+            c.move_to(cx - 0.02 * ht, top + 0.11 * ht)
+            c.line_to(cx - 0.025 * ht, top + 0.145 * ht)
+            c.curve_to(cx - sw * 0.6, top + 0.15 * ht, cx - sw, top + 0.16 * ht, cx - sw, top + 0.2 * ht)
+            c.line_to(cx - sw * 1.08, top + 0.55 * ht)
+            c.line_to(cx - sw * 1.18, top + ht)
+            c.curve_to(cx - sw * 0.6, top + ht * 1.012, cx + sw * 0.6, top + ht * 1.012, cx + sw * 1.18, top + ht)
+            c.line_to(cx + sw * 1.08, top + 0.55 * ht)
+            c.line_to(cx + sw, top + 0.2 * ht)
+            c.curve_to(cx + sw, top + 0.16 * ht, cx + sw * 0.6, top + 0.15 * ht, cx + 0.025 * ht, top + 0.145 * ht)
+            c.line_to(cx + 0.02 * ht, top + 0.11 * ht)
+            c.close_path()
+
+        def arm(side):
+            def f(c):
+                x0 = cx + side * sw * 0.98
+                c.move_to(x0, top + 0.17 * ht)
+                c.line_to(x0 + side * 0.03 * ht, top + 0.2 * ht)
+                c.line_to(cx + side * (sw * 1.12 + 0.026 * ht), top + 0.82 * ht)
+                c.line_to(cx + side * (sw * 1.12 + 0.01 * ht), top + 0.9 * ht)
+                c.line_to(cx + side * (sw * 1.1 - 0.004 * ht), top + 0.82 * ht)
+                c.line_to(cx + side * sw * 1.0, top + 0.3 * ht)
+                c.close_path()
+            return f
+
+        parts = [head, body, arm(-1), arm(1)]
+        return parts
+
+    def dynamic(self, ctx, t):
+        wx, wy, ww, wh = self.win_rect()
+        cx, top, ht, wk = self.thing(t)
+        parts = self.thing_parts(cx, top, ht, wk)
+        hidden = set()
+        for i, b in enumerate(self.bulbs):
+            for p in parts:
+                p(ctx)
+                inside = ctx.in_fill(b["x"], b["y"])
+                ctx.new_path()
+                if inside:
+                    hidden.add(i)
+                    break
+        if t >= self.t_single:
+            hidden = set(range(len(self.bulbs)))
+        ctx.save()
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.clip()
+        for i, b in enumerate(self.bulbs):
+            if i in hidden:
+                continue
+            draw_bulb(ctx, b, a=0.93 + 0.07 * math.sin(t * 9.0 + b["x"]))
+        ctx.restore()
+        # mullions
+        s = self.WS
+        setc(ctx, "#0e0f13")
+        ctx.rectangle(wx + (530 - 110) * s, wy, 20 * s + 1, wh)
+        ctx.rectangle(wx, wy + (688 - self.SY0) * s, ww, 24 * s + 1)
+        ctx.fill()
+        # rim light where the shape stands against the window
+        rim = 0.28 + 0.3 * ramp(t, self.t_in - 0.05, self.t_in + 0.15) * (1 - 0.6 * ramp(t, self.t_in + 0.3, self.t_in + 2.0))
+        rim *= 1 - 0.35 * ramp(t, self.t_single, self.t_single + 1.0)
+        ctx.save()
+        ctx.rectangle(wx - 30, wy - 30, ww + 60, wh + 60)
+        ctx.clip()
+        for p, col in ((parts[0], "#7a3a4a"), (parts[1], "#6a3b52"), (parts[2], "#8a2e2a"), (parts[3], "#2f7a45")):
+            p(ctx)
+            setc(ctx, col, rim)
+            ctx.set_line_width(7)
+            ctx.stroke()
+        ctx.restore()
+        for p in parts:
+            p(ctx)
+            setc(ctx, "#010102")
+            ctx.fill()
+        # the armchair and the narrator, from behind
+        ncol = "#020203"
+        setc(ctx, ncol)
+        ctx.save()
+        ctx.translate(540, 1318)
+        ctx.scale(64, 76)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.move_to(470, 1380)
+        ctx.curve_to(480, 1395, 600, 1395, 610, 1380)
+        ctx.line_to(700, 1440)
+        ctx.line_to(380, 1440)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#030304")
+        ctx.move_to(250, 1920)
+        ctx.line_to(250, 1470)
+        ctx.curve_to(250, 1400, 330, 1392, 540, 1392)
+        ctx.curve_to(750, 1392, 830, 1400, 830, 1470)
+        ctx.line_to(830, 1920)
+        ctx.close_path()
+        ctx.fill()
+        for side in (-1, 1):
+            x0 = 540 + side * 290
+            ctx.move_to(x0, 1920)
+            ctx.line_to(x0, 1560)
+            ctx.curve_to(x0, 1520, x0 + side * 70, 1520, x0 + side * 70, 1560)
+            ctx.line_to(x0 + side * 70, 1920)
+            ctx.close_path()
+            ctx.fill()
+        setc(ctx, "#4a3346", 0.35 * (1 - 0.8 * ramp(t, self.t_single, self.t_single + 1)))
+        ctx.set_line_width(2.5)
+        ctx.move_to(262, 1450)
+        ctx.curve_to(270, 1405, 340, 1398, 540, 1398)
+        ctx.curve_to(740, 1398, 810, 1405, 818, 1450)
+        ctx.stroke()
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
     "end_card": EndCard,
+    "fence_lights": FenceLights,
+    "room_window": RoomWindow,
 }

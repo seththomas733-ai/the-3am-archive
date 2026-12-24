@@ -1,0 +1,49 @@
+{
+  "file_no": 6,
+  "slug": "christmas-lights-one-bulb",
+  "title": "The Christmas Lights on My Fence Are Going Dark, One Bulb at a Time",
+  "description": "Archive File 006. At 3 AM on Christmas Eve, the lights on my fence are going dark one bulb at a time, like something is walking in front of them. There are no footprints in the snow.\n\nAn original short horror story from The 3AM Archive. A new file every day.\n\n#shorts #scarystories #horrorstories #creepy #christmas",
+  "tags": ["scary stories", "horror stories", "creepy", "short horror", "christmas horror", "cabin in the woods", "scary shorts"],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "12/24 · 3:00 AM",
+  "scenes": [
+    {
+      "kind": "fence_lights",
+      "params": {"phase": 1, "seed": 6},
+      "lines": [
+        {"text": "The Christmas lights on my fence are going dark, one bulb at a time.", "pause": 0.7},
+        {"text": "It's 3 AM on Christmas Eve. I'm alone in a cabin, miles into the woods.", "pause": 0.5},
+        {"text": "I strung those lights along the tree line myself. Two hundred bulbs, red and green.", "pause": 0.5},
+        {"text": "Now a dark gap is sliding down the fence. Each bulb blinks out, then comes back once it passes.", "pause": 0.5},
+        {"text": "Like something walking in front of them. Heading for the gate.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "fence_lights",
+      "params": {"phase": 2, "seed": 6},
+      "lines": [
+        {"text": "I switch off the lamp so it can't see me in the window.", "pause": 0.6, "sfx": ["click@off"]},
+        {"text": "The gap reaches the gate. Then the porch railing. Then the steps.", "pause": 0.5},
+        {"text": "And it's getting wider. Three bulbs. Five. Eight.", "pause": 0.5, "sfx": ["heartbeat_start"]},
+        {"text": "Whatever it is, it's getting closer.", "pause": 0.8},
+        {"text": "Then, all at once, every bulb comes back on.", "pause": 0.7, "sfx": ["heartbeat_stop@once", "boom@once"]},
+        {"text": "In their glow, the snow along the fence is smooth and perfect. Not one footprint.", "pause": 0.6},
+        {"text": "Nothing walked out there.", "pause": 0.9}
+      ]
+    },
+    {
+      "kind": "room_window",
+      "params": {"seed": 4},
+      "lines": [
+        {"text": "That's when I understand. The bulbs never went out.", "pause": 0.6},
+        {"text": "Something was walking along the window. Inside. Between me and the glass.", "pause": 0.6, "sfx": ["boom@inside"]},
+        {"text": "It got wider because it was coming toward my chair.", "pause": 0.7},
+        {"text": "I don't move. I don't breathe. I just count the bulbs.", "pause": 0.5, "sfx": ["riser_to_next"]},
+        {"text": "Right now, I can't see a single one.", "pause": 1.6, "sfx": ["hit@single"]}
+      ]
+    }
+  ],
+  "end_card": {"line1": "ARCHIVE FILE 006", "line2": "CLOSED", "line3": "A new file every day"}
+}

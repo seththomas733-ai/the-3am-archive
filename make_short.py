@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, click.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -170,6 +170,15 @@ def sfx_static(rng, dur=0.8):
     return hp(rng.standard_normal(n), 1500) * env_exp(n, dur / 3, 0.003) * 0.12
 
 
+def sfx_click(rng):
+    """A wall or lamp switch: a short bright snap over a small low knock."""
+    n = int(0.25 * SR)
+    t = np.arange(n) / SR
+    snap = bp(rng.standard_normal(n), 2000, 7000) * env_exp(n, 0.006, 0.0003) * 0.9
+    body = np.sin(2 * np.pi * 180 * t) * env_exp(n, 0.02, 0.001) * 0.35
+    return (snap + body) * 0.8
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -248,6 +257,8 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_knock(rng), at)
             elif name == "static":
                 add(fx, sfx_static(rng), at)
+            elif name == "click":
+                add(fx, sfx_click(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:
