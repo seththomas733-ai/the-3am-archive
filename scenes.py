@@ -561,6 +561,513 @@ class Binoculars(Scene):
             ctx.fill()
 
 
+def np_surface(arr):
+    """Wrap a premultiplied BGRA uint8 array (h, w, 4) as a cairo surface (keep arr alive)."""
+    h, w = arr.shape[:2]
+    return cairo.ImageSurface.create_for_data(memoryview(arr.reshape(-1)), cairo.FORMAT_ARGB32, w, h, w * 4)
+
+
+def mask_to_bgra(mask, col, max_a=1.0):
+    """float mask 0..1 (h, w) -> premultiplied BGRA uint8 in one colour."""
+    r, g, b, _ = hexc(col)
+    a = np.clip(mask * max_a, 0, 1)
+    out = np.zeros(mask.shape + (4,), np.uint8)
+    out[..., 0] = (b * a * 255).astype(np.uint8)
+    out[..., 1] = (g * a * 255).astype(np.uint8)
+    out[..., 2] = (r * a * 255).astype(np.uint8)
+    out[..., 3] = (a * 255).astype(np.uint8)
+    return out
+
+
+class AnchoredCamera:
+    """Camera that zooms in place around self.focus instead of recentring on it,
+    so the layout drawn in static() stays where it was drawn."""
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        z = 1.0 + self.push * k
+        px, py = self.focus[0] * self.W, self.focus[1] * self.H
+        cx = (self.W / 2 - px * (1 - z)) / z
+        cy = (self.H / 2 - py * (1 - z)) / z
+        return z, cx / self.W, cy / self.H
+
+
+XMAS_LIGHTS = ["#e0453a", "#3fae5a", "#e8a73c", "#4a7fd6", "#d65ad0"]
+
+
+class PorchGift(AnchoredCamera, Scene):
+    """Outside Mom's house in the snow: porch light, frosted front door, a wrapped
+    present on the bottom step. From the word 'gone' (line params.gone_line) the box is
+    gone, a folded square of paper is left behind and the sky turns to grey dawn."""
+    has_dynamic = True
+    fog = 0.35
+    push = 0.12
+    focus = (0.5, 1340 / 1920)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        r = np.random.default_rng(self.p.get("seed", 5) + 100)
+        self.flakes = [(r.uniform(0, W), r.uniform(0, H), r.uniform(1.5, 4.5), r.uniform(40, 110),
+                        r.uniform(0, TAU)) for _ in range(150)]
+        gl = self.p.get("gone_line", 2)
+        self.t_gone = self.word_time("gone", line=min(gl, max(len(timing["lines"]) - 1, 0)),
+                                     default=self.dur * 0.45)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1300, [(0, "#070a10", 1), (0.6, "#121a27", 1), (1, "#1c2433", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        treeline(ctx, 520, 90, "#0b0f16", rng, W, step=22)
+        # snowy yard
+        ctx.set_source(vgrad(ctx, 0, 1440, 0, H, [(0, "#3a4458", 1), (0.4, "#222a38", 1), (1, "#0c0f15", 1)]))
+        ctx.rectangle(0, 1440, W, H - 1440)
+        ctx.fill()
+        # house facade
+        setc(ctx, "#0c0e13")
+        ctx.rectangle(0, 470, W, 980)
+        ctx.fill()
+        ctx.move_to(-40, 500)
+        ctx.line_to(540, 300)
+        ctx.line_to(1120, 500)
+        ctx.close_path()
+        ctx.fill()
+        # siding lines
+        setc(ctx, "#12151c")
+        for yy in range(520, 1260, 34):
+            ctx.rectangle(0, yy, W, 3)
+        ctx.fill()
+        # dark side windows
+        for x0 in (90, 830):
+            setc(ctx, "#07080b")
+            ctx.rectangle(x0, 760, 160, 230)
+            ctx.fill()
+            setc(ctx, "#151a24")
+            ctx.rectangle(x0 + 8, 768, 144, 214)
+            ctx.fill()
+            setc(ctx, "#07080b")
+            ctx.rectangle(x0 + 77, 768, 6, 214)
+            ctx.rectangle(x0 + 8, 870, 144, 6)
+            ctx.fill()
+        # porch roof and posts
+        setc(ctx, "#08090d")
+        ctx.rectangle(250, 700, 580, 34)
+        ctx.fill()
+        ctx.rectangle(272, 734, 22, 530)
+        ctx.rectangle(786, 734, 22, 530)
+        ctx.fill()
+        # porch light glow on wall
+        glow(ctx, 690, 930, 330, "#f2b866", 0.30)
+        # door
+        setc(ctx, "#050608")
+        ctx.rectangle(440, 860, 200, 404)
+        ctx.fill()
+        setc(ctx, "#1a120c")
+        ctx.rectangle(452, 872, 176, 392)
+        ctx.fill()
+        ctx.set_source(rgrad(540, 960, 10, 110, [(0, "#6b5236", 1), (1, "#2b2016", 1)]))
+        ctx.rectangle(478, 900, 124, 150)
+        ctx.fill()
+        setc(ctx, "#120c08")
+        for yy in (1090, 1170):
+            ctx.rectangle(478, yy, 124, 60)
+        ctx.fill()
+        # wreath
+        setc(ctx, "#0e1a12")
+        ctx.set_line_width(16)
+        ctx.arc(540, 975, 40, 0, TAU)
+        ctx.stroke()
+        setc(ctx, "#6e1414")
+        ctx.arc(540, 1017, 8, 0, TAU)
+        ctx.fill()
+        # porch lantern
+        setc(ctx, "#050505")
+        ctx.rectangle(678, 902, 26, 50)
+        ctx.fill()
+        ctx.set_source(rgrad(691, 925, 0, 16, [(0, "#fff0cf", 1), (1, "#e8a24a", 1)]))
+        ctx.rectangle(682, 908, 18, 38)
+        ctx.fill()
+        glow(ctx, 691, 925, 70, "#ffd79a", 0.55)
+        # porch floor + steps
+        ctx.set_source(vgrad(ctx, 0, 1250, 0, 1270, [(0, "#3d3a38", 1), (1, "#1b1a19", 1)]))
+        ctx.rectangle(230, 1250, 620, 20)
+        ctx.fill()
+        setc(ctx, "#0a0a0c")
+        ctx.rectangle(230, 1270, 620, 180)
+        ctx.fill()
+        for i, (top, half) in enumerate(((1320, 230), (1380, 260))):
+            ctx.set_source(vgrad(ctx, 0, top, 0, top + 14, [(0, "#4a4f5c", 1), (1, "#2a2d35", 1)]))
+            ctx.rectangle(540 - half, top, half * 2, 14)
+            ctx.fill()
+            setc(ctx, "#101116")
+            ctx.rectangle(540 - half, top + 14, half * 2, 46)
+            ctx.fill()
+        # snow on step edges and railings
+        setc(ctx, "#8d97aa", 0.55)
+        for top, half in ((1250, 310), (1320, 230), (1380, 260)):
+            ctx.rectangle(540 - half, top - 4, half * 2, 5)
+        ctx.fill()
+        # warm light pooling on the steps
+        ctx.save()
+        ctx.translate(560, 1360)
+        ctx.scale(1.0, 0.32)
+        glow(ctx, 0, 0, 380, "#e9a85a", 0.22)
+        ctx.restore()
+        # unlit / dim string lights along the porch roof
+        x = 262
+        i = 0
+        while x < 820:
+            sag = 14 * math.sin((x - 262) / 558 * math.pi)
+            col = XMAS_LIGHTS[i % len(XMAS_LIGHTS)]
+            lit = rng.random() > 0.35
+            if lit:
+                glow(ctx, x, 744 + sag, 22, col, 0.5)
+            setc(ctx, col, 0.85 if lit else 0.25)
+            ctx.arc(x, 744 + sag, 5, 0, TAU)
+            ctx.fill()
+            x += 31
+            i += 1
+
+    def _box(self, ctx, a):
+        if a <= 0.001:
+            return
+        x, y, w, h = 492, 1306, 96, 76
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#9c2a24", a), (1, "#4d1210", a)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        setc(ctx, "#d8b25e", a)
+        ctx.rectangle(x + w / 2 - 6, y, 12, h)
+        ctx.rectangle(x, y + 30, w, 10)
+        ctx.fill()
+        ctx.set_line_width(7)
+        for s in (-1, 1):
+            ctx.move_to(x + w / 2, y)
+            ctx.curve_to(x + w / 2 + s * 34, y - 34, x + w / 2 + s * 42, y + 4, x + w / 2, y)
+        ctx.stroke()
+        setc(ctx, "#e9e2d0", a * 0.9)
+        ctx.rectangle(x + w - 30, y + 46, 22, 15)
+        ctx.fill()
+
+    def _folded(self, ctx, a):
+        if a <= 0.001:
+            return
+        ctx.save()
+        ctx.translate(540, 1374)
+        ctx.scale(1.0, 0.34)
+        ctx.rotate(math.radians(12))
+        setc(ctx, "#8e2420", a)
+        ctx.rectangle(-30, -30, 60, 60)
+        ctx.fill()
+        setc(ctx, "#5a1614", a)
+        ctx.move_to(-30, -30)
+        ctx.line_to(30, 30)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        k = ramp(t, self.t_gone - 0.1, self.t_gone + 0.25)
+        dawn = ramp(t, self.t_gone, self.t_gone + 2.5)
+        if dawn > 0:
+            setc(ctx, "#56627a", 0.18 * dawn)
+            ctx.rectangle(0, 0, W, 700)
+            ctx.fill()
+        self._box(ctx, 1 - k)
+        self._folded(ctx, k)
+        for (x0, y0, r, v, ph) in self.flakes:
+            y = (y0 + v * t) % (H + 40) - 20
+            x = x0 + 18 * math.sin(t * 0.6 + ph)
+            setc(ctx, "#dfe6f0", 0.35 + 0.1 * r / 4.5)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+
+
+class FrostedDoor(AnchoredCamera, Scene):
+    """Inside the dark front hall, facing the front door's frosted glass panel, with the
+    Christmas tree on the left. The porch light comes on at params.bell_word in line
+    params.bell_line; a blurred figure appears behind the glass from params.figure_line.
+    params.close: the figure is right up against the door; it sharpens from
+    params.sharpen_line as if leaning to the glass."""
+    has_dynamic = True
+    fog = 0.15
+    flicker = 0.04
+    push = 0.10
+    focus = (0.5, 700 / 1920)
+    GX, GY, GW, GH = 400, 470, 280, 440
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        p, gw, gh = self.p, self.GW, self.GH
+        r = np.random.default_rng(p.get("seed", 2) + 7)
+        tex = cv2.GaussianBlur(r.random((gh, gw)).astype(np.float32), (0, 0), 1.6)
+        tex = (tex - tex.min()) / (tex.max() - tex.min() + 1e-6)
+        yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32)
+        # unlit: faint cold glass; lit: warm porch light, brightest near the lantern (right)
+        base_d = 0.13 + 0.05 * tex
+        self.glass_dark = mask_to_bgra(np.ones((gh, gw), np.float32), "#2a3446", 1.0)
+        self.glass_dark[..., :3] = (self.glass_dark[..., :3] * base_d[..., None] * 3.0).clip(0, 255).astype(np.uint8)
+        lit = np.clip(0.55 + 0.45 * np.exp(-(((xx - gw * 0.8) / (gw * 0.7)) ** 2 + ((yy - gh * 0.45) / (gh * 0.7)) ** 2)), 0, 1)
+        lit = lit * (0.86 + 0.14 * tex)
+        g = np.zeros((gh, gw, 4), np.uint8)
+        g[..., 0] = (lit * 120).astype(np.uint8)
+        g[..., 1] = (lit * 178).astype(np.uint8)
+        g[..., 2] = (lit * 226).astype(np.uint8)
+        g[..., 3] = 255
+        self.glass_lit = g
+        # the figure behind the glass, as a mask, blurred by the frosting
+        self.fig = {}
+        close = p.get("close", False)
+        for name, sigma in (("soft", 10 if not close else 12), ("sharp", 6)):
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, gw, gh)
+            c = cairo.Context(surf)
+            if close:
+                figure(c, gw * 0.44, 30, 330, "#ffffff", thin=0.86, shoulders=1.45, neck=0.09,
+                       head_dx=-14, tilt=-16)
+            else:
+                figure(c, gw * 0.66, 150, 190, "#ffffff", thin=0.82, shoulders=1.2, neck=0.08,
+                       head_dx=-4, tilt=-8)
+            surf.flush()
+            m = np.ndarray((gh, gw, 4), np.uint8, surf.get_data())[..., 3].astype(np.float32) / 255.0
+            m = cv2.GaussianBlur(m, (0, 0), sigma)
+            self.fig[name] = mask_to_bgra(m, "#1a0f07", 0.93)
+        self.surfs = {k: np_surface(v) for k, v in
+                      (("dark", self.glass_dark), ("lit", self.glass_lit),
+                       ("soft", self.fig["soft"]), ("sharp", self.fig["sharp"]))}
+        bl = p.get("bell_line", 0)
+        self.t_bell = self.word_time(p.get("bell_word", "rings"), line=min(bl, len(timing["lines"]) - 1),
+                                     default=self.line_start(bl))
+        self.t_fig = self.line_start(p.get("figure_line", 0)) if not p.get("figure_from_start") else -1.0
+        sl = p.get("sharpen_line")
+        self.t_sharp = self.line_start(sl) if sl is not None else 1e9
+        rr = np.random.default_rng(p.get("seed", 2))
+        self.bulbs = []
+        for _ in range(46):
+            yy0 = rr.uniform(640, 1440)
+            spread = (yy0 - 600) / 840 * 230
+            self.bulbs.append((150 + rr.uniform(-spread, spread) * 0.95, yy0,
+                               XMAS_LIGHTS[int(rr.integers(0, len(XMAS_LIGHTS)))], rr.uniform(0, TAU),
+                               rr.uniform(0.6, 1.4)))
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        gx, gy, gw, gh = self.GX, self.GY, self.GW, self.GH
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#06070a", 1), (0.6, "#0c0d11", 1), (1, "#050506", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        setc(ctx, "#0f1116")
+        for xx in range(0, W, 54):
+            ctx.rectangle(xx, 0, 4, 1520)
+        ctx.fill()
+        # floorboards
+        ctx.set_source(vgrad(ctx, 0, 1500, 0, H, [(0, "#17110c", 1), (1, "#060403", 1)]))
+        ctx.rectangle(0, 1500, W, H - 1500)
+        ctx.fill()
+        setc(ctx, "#0a0705")
+        for i in range(-6, 14):
+            ctx.move_to(540 + i * 40, 1500)
+            ctx.line_to(540 + i * 150, H)
+        ctx.set_line_width(4)
+        ctx.stroke()
+        # door frame and door
+        setc(ctx, "#040405")
+        ctx.rectangle(312, 368, 456, 1140)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 330, 0, 750, 0, [(0, "#120d09", 1), (0.5, "#1b140e", 1), (1, "#100b08", 1)]))
+        ctx.rectangle(330, 384, 420, 1120)
+        ctx.fill()
+        setc(ctx, "#0b0806")
+        ctx.rectangle(gx - 18, gy - 18, gw + 36, gh + 36)
+        ctx.fill()
+        for yy in (980, 1210):
+            setc(ctx, "#0d0a07")
+            ctx.rectangle(376, yy, 328, 200)
+            ctx.fill()
+            setc(ctx, "#1f1710")
+            ctx.rectangle(388, yy + 12, 304, 176)
+            ctx.fill()
+        setc(ctx, "#5c4a2c")
+        ctx.arc(708, 1080, 13, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#a8905c", 0.6)
+        ctx.arc(704, 1076, 4, 0, TAU)
+        ctx.fill()
+        # the tree, left
+        setc(ctx, "#05080a")
+        for i in range(6):
+            top = 560 + i * 140
+            half = 70 + i * 48
+            ctx.move_to(150, top)
+            ctx.line_to(150 + half, top + 240)
+            ctx.line_to(150 - half, top + 240)
+            ctx.close_path()
+            ctx.fill()
+        ctx.rectangle(130, 1440, 40, 70)
+        ctx.fill()
+        # a coat on a hook, right
+        setc(ctx, "#08090c")
+        ctx.move_to(905, 620)
+        ctx.curve_to(840, 700, 830, 900, 850, 1230)
+        ctx.line_to(985, 1230)
+        ctx.curve_to(1000, 900, 975, 700, 925, 620)
+        ctx.close_path()
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        gx, gy, gw, gh = self.GX, self.GY, self.GW, self.GH
+        p = self.p
+        if p.get("lit_from_start"):
+            lit = 1.0
+            # the porch bulb buzzes when the bell goes
+            if self.t_bell <= t < self.t_bell + 0.7:
+                lit = 0.75 + 0.25 * abs(math.sin((t - self.t_bell) * 31))
+        else:
+            lit = 0.0
+            if t >= self.t_bell:
+                lit = 1.0 if (t - self.t_bell) > 0.35 or int((t - self.t_bell) * 20) % 2 else 0.25
+        ctx.set_source_surface(self.surfs["dark"], gx, gy)
+        ctx.paint()
+        if lit > 0:
+            ctx.set_source_surface(self.surfs["lit"], gx, gy)
+            ctx.paint_with_alpha(lit)
+            fa = ramp(t, self.t_fig, self.t_fig + 1.6) if self.t_fig >= 0 else 1.0
+            if fa > 0:
+                sh = ramp(t, self.t_sharp, self.t_sharp + 1.4)
+                sway = 2.0 * math.sin(t * 0.5)
+                if sh < 1:
+                    ctx.set_source_surface(self.surfs["soft"], gx + sway, gy)
+                    ctx.paint_with_alpha(fa * lit * (1 - sh))
+                if sh > 0:
+                    ctx.set_source_surface(self.surfs["sharp"], gx + sway, gy)
+                    ctx.paint_with_alpha(fa * lit * sh)
+            # light from the glass spills onto the hall floor
+            ctx.move_to(gx - 20, 1500)
+            ctx.line_to(gx + gw + 20, 1500)
+            ctx.line_to(gx + gw + 260, 1920)
+            ctx.line_to(gx - 260, 1920)
+            ctx.close_path()
+            ctx.set_source(vgrad(ctx, 0, 1500, 0, 1920, [(0, "#e2a75e", 0.16 * lit), (1, "#e2a75e", 0)]))
+            ctx.fill()
+            glow(ctx, gx + gw / 2, gy + gh / 2, 420, "#e8ac62", 0.10 * lit)
+        # mullion
+        setc(ctx, "#0b0806")
+        ctx.rectangle(gx + gw / 2 - 4, gy, 8, gh)
+        ctx.fill()
+        # tree lights
+        for (bx, by, col, ph, sp) in self.bulbs:
+            a = 0.55 + 0.45 * math.sin(t * sp * 1.7 + ph)
+            glow(ctx, bx, by, 26, col, 0.45 * a)
+            setc(ctx, col, 0.5 + 0.5 * a)
+            ctx.arc(bx, by, 4.5, 0, TAU)
+            ctx.fill()
+
+
+class Notebook(AnchoredCamera, Scene):
+    """Mom's notebook under the bedside lamp. Entries write themselves in as they are
+    spoken: 'my voice' (on the word 'voice'), then 'the ring', 'a photograph',
+    'a good year', then a column of older entries on line 4."""
+    has_dynamic = True
+    fog = 0.12
+    flicker = 0.03
+    push = 0.08
+    focus = (0.5, 0.42)
+    ANG = -3.5
+    ROW0, ROWH = 560, 92
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(timing["lines"])
+        t_voice = self.word_time("voice", line=min(1, n - 1), default=self.line_start(1))
+        self.entries = [("my voice", t_voice, 0),
+                        ("the ring", self.word_time("ring", line=min(2, n - 1), default=self.line_start(2)), 1),
+                        ("a photograph", self.word_time("photograph", line=min(2, n - 1), default=self.line_start(2)), 2),
+                        ("a good year", self.word_time("good", line=min(2, n - 1), default=self.line_start(2)), 3)]
+        t4 = self.line_start(3)
+        # rows 6-7 sit under the caption band, so the older entries skip them
+        more = [("Sundays", 4), ("the piano", 5), ("his laugh", 8), ("the dog", 9)]
+        for i, (txt, row) in enumerate(more):
+            self.entries.append((txt, t4 + 0.45 * i, row))
+
+    def _page_xy(self, ctx):
+        ctx.translate(540, 920)
+        ctx.rotate(math.radians(self.ANG))
+        ctx.translate(-540, -920)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, W, H, [(0, "#0d0906", 1), (0.5, "#140e09", 1), (1, "#070504", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        setc(ctx, "#1a120b", 0.6)
+        for yy in range(0, H, 23):
+            ctx.rectangle(0, yy, W, 2)
+        ctx.fill()
+        glow(ctx, 620, 760, 980, "#f0b766", 0.22)
+        ctx.save()
+        self._page_xy(ctx)
+        setc(ctx, "#000000", 0.55)
+        ctx.rectangle(176, 352, 760, 1150)
+        ctx.fill()
+        ctx.set_source(rgrad(600, 760, 40, 900, [(0, "#d8c8a2", 1), (0.6, "#a8966f", 1), (1, "#4d412d", 1)]))
+        ctx.rectangle(160, 330, 760, 1150)
+        ctx.fill()
+        setc(ctx, "#2c3c5c", 0.32)
+        y = self.ROW0
+        while y < 1470:
+            ctx.rectangle(160, y + 6, 760, 2)
+            y += self.ROWH
+        ctx.fill()
+        setc(ctx, "#8a2a24", 0.4)
+        ctx.rectangle(262, 330, 3, 1150)
+        ctx.fill()
+        setc(ctx, "#2a2015")
+        for yy in range(360, 1460, 58):
+            ctx.arc(160, yy, 9, 0, TAU)
+            ctx.fill()
+        ctx.select_font_face("Crimson Text", cairo.FONT_SLANT_ITALIC, cairo.FONT_WEIGHT_NORMAL)
+        ctx.set_font_size(58)
+        setc(ctx, "#1c2233", 0.85)
+        ctx.move_to(300, self.ROW0 - self.ROWH)
+        ctx.show_text("for the visitor")
+        ctx.restore()
+        # pen lying across the page corner
+        ctx.save()
+        ctx.translate(860, 1470)
+        ctx.rotate(math.radians(-32))
+        setc(ctx, "#050506")
+        ctx.rectangle(-210, -11, 360, 22)
+        ctx.fill()
+        setc(ctx, "#6d5a33")
+        ctx.rectangle(110, -12, 18, 24)
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        ctx.save()
+        self._page_xy(ctx)
+        ctx.select_font_face("Crimson Text", cairo.FONT_SLANT_ITALIC, cairo.FONT_WEIGHT_NORMAL)
+        ctx.set_font_size(66)
+        for txt, t0, row in self.entries:
+            if t < t0 - 0.05:
+                continue
+            k = ramp(t, t0 - 0.05, t0 + 0.75)
+            y = self.ROW0 + row * self.ROWH
+            ext = extents(ctx, txt)
+            ctx.save()
+            ctx.rectangle(270, y - 80, 30 + (ext.x_advance + 60) * k, 110)
+            ctx.clip()
+            setc(ctx, "#1c2233", 0.9 if row < 4 else 0.62)
+            ctx.move_to(300, y)
+            ctx.show_text(txt)
+            setc(ctx, "#1c2233", 0.75)
+            ctx.set_line_width(4)
+            ctx.move_to(284, y - 20)
+            ctx.line_to(296, y - 20)
+            ctx.stroke()
+            ctx.restore()
+        ctx.restore()
+
+
 class EndCard(Scene):
     has_dynamic = True
     fog = 0.25
@@ -615,5 +1122,8 @@ SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "porch_gift": PorchGift,
+    "frosted_door": FrostedDoor,
+    "notebook": Notebook,
     "end_card": EndCard,
 }
