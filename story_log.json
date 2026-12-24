@@ -13,5 +13,105 @@
     ],
     "buffer_post_id": "6b242263d03bb74d1f13ca90",
     "posted_for": "2026-12-17T19:00:00-06:00"
+  },
+  {
+    "file_no": 2,
+    "date": "2026-12-19",
+    "title": "Dryer Nine Has Been Running for Eleven Days Straight",
+    "subgenre": "night shift / job rules",
+    "premise": "A laundromat night attendant mops around dryer nine, which has run for eleven days with no quarters; the owner's one rule is to call him if it stops.",
+    "twist": "It buzzes done, something wipes the fogged glass from inside, and the owner admits he hires night staff because it always comes out hungry.",
+    "scenes": [
+      "laundromat",
+      "dryer_door",
+      "laundromat",
+      "dryer_door"
+    ],
+    "buffer_post_id": "6b274044cdca2b4c2a54bae8",
+    "posted_for": "2026-12-19T20:41:12-06:00"
+  },
+  {
+    "file_no": 3,
+    "date": "2026-12-21",
+    "title": "When the Siren in My Town Plays Low, You Climb Onto Your Roof",
+    "subgenre": "small-town rule",
+    "premise": "A new tenant follows the town rule: when the siren plays low, climb onto the roof and leave the porch light on; neighbors sit on every ridge while something wide moves through the fog checking porches.",
+    "twist": "Every porch is dark but his; the neighbors climb up each year to watch it find whoever's new.",
+    "scenes": [
+      "siren_tower",
+      "roof_row",
+      "porch_light"
+    ],
+    "buffer_post_id": "6b2969e17a792a6c599e5df4",
+    "posted_for": "2026-12-21T13:00:00-06:00"
+  },
+  {
+    "file_no": 4,
+    "date": "2026-12-22",
+    "title": "Every Night at 3 AM, a Nurse Asks Me to Count Her Fingers",
+    "subgenre": "hospital",
+    "premise": "A post-surgery patient is visited at 3 AM by an unknown nurse who asks him to count her fingers: five, then six, then seven; the day nurse says the ward is locked at night and nobody works it.",
+    "twist": "She was never holding up her own hand; she was holding up his, and tonight it has eight fingers.",
+    "scenes": [
+      "night_ward",
+      "shift_board",
+      "night_ward"
+    ],
+    "buffer_post_id": "6b2ab8a5ebb2a1830b5bb1f4",
+    "posted_for": "2026-12-22T13:00:00-06:00",
+    "note": "Unposted drafts on other branches (not on the channel): file003-frozen-lake, file-004-mile-marker."
+  },
+  {
+    "file_no": 5,
+    "date": "2026-12-23",
+    "title": "My Motel Door Has Two Peepholes. One Is Eight Feet Off the Ground",
+    "subgenre": "hotel / motel",
+    "premise": "A guest's motel door has a second peephole eight feet up; the clerk's one rule is don't cover it. At 3 AM something taps high on the door, the high peephole goes dark, and the clerk explains it is counting guests: one knock for each one it sees, and if it can't see you it comes inside to count.",
+    "twist": "It knocks twice. He checked in alone (a second shadow appears beside his on the wall).",
+    "scenes": [
+      "motel_walkway",
+      "peephole_view",
+      "motel_door",
+      "motel_room"
+    ],
+    "buffer_post_id": "6b2c09ff28a704705db867aa",
+    "buffer_asset_id": "6b2c09ece189aeb98a77131f",
+    "posted_for": "2026-12-23T13:00:00-06:00",
+    "note": "Number from Buffer (highest posted file 004 + 1). The unposted elevator-mirror draft on branch file-005-elevator-mirror also carries the 005 label; it needs a new number if it is ever posted. Uploaded to Buffer by URL from media/file005.mp4 on this branch (uploads.buffer.com is blocked from the workspace)."
+  },
+  {
+    "file_no": 6,
+    "date": "2026-12-23",
+    "title": "Our Family Group Chat Has Five Members. There Are Only Four of Us",
+    "subgenre": "text messages / phone",
+    "premise": "A family group chat has a nameless fifth member that only posts 3 AM photos of family members asleep; it has never sent one of the narrator, who doesn't really sleep. He waits outside his brother's door to catch it.",
+    "twist": "At three it posts a photo of him from behind at his brother's door and types for the first time: 'It's awake. Lock your doors.' Three locks click; it was guarding them from him.",
+    "scenes": [
+      "phone_chat",
+      "dark_hallway",
+      "phone_chat",
+      "dark_hallway"
+    ],
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b2c5e3ea058d7495b45e274",
+    "posted_for": null,
+    "note": "NOT POSTED. Made for the 7:00 PM CT slot on 2026-12-23; Buffer refused create_post: 'Limit reached: You have already scheduled the maximum number of posts YouTube allows in a day (1).' Video is in Buffer media (asset above) and at media/file006.mp4 on this branch. Number 006 = highest posted (005) + 1."
+  },
+  {
+    "file_no": 6,
+    "date": "2026-12-24",
+    "title": "The Christmas Lights on My Fence Are Going Dark, One Bulb at a Time",
+    "subgenre": "cabin / woods",
+    "premise": "Alone in a cabin in the woods at 3 AM on Christmas Eve, the narrator watches a dark gap slide along the red and green bulbs on his fence, as if something were walking in front of them; it reaches the gate, the porch railing, the steps, and keeps getting wider.",
+    "twist": "Every bulb comes back on and the snow has no footprints: the bulbs never went out. Something inside the room was walking along the window between him and the glass, and it got wider because it was coming toward his chair. Now he can't see a single bulb.",
+    "scenes": [
+      "fence_lights",
+      "fence_lights",
+      "room_window"
+    ],
+    "buffer_post_id": "6b2db06989279a2ab678926b",
+    "buffer_asset_id": "6b2db059c7a9572452017fe9",
+    "posted_for": "2026-12-24T19:00:00-06:00",
+    "note": "Number from Buffer (highest posted file 005 + 1). The unposted drafts on branches file-006-five-members and file006-christmas-scenes (the 1 PM Christmas Eve visitor story, not uploaded) also carried the 006 label; they need new numbers if ever posted. upload_client_file is refused by this app (-32021), so the video was uploaded to Buffer by URL from media/file006.mp4 on this branch."
   }
 ]
