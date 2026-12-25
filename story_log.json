@@ -113,5 +113,23 @@
     "buffer_asset_id": "6b2db059c7a9572452017fe9",
     "posted_for": "2026-12-24T19:00:00-06:00",
     "note": "Number from Buffer (highest posted file 005 + 1). The unposted drafts on branches file-006-five-members and file006-christmas-scenes (the 1 PM Christmas Eve visitor story, not uploaded) also carried the 006 label; they need new numbers if ever posted. upload_client_file is refused by this app (-32021), so the video was uploaded to Buffer by URL from media/file006.mp4 on this branch."
+  },
+  {
+    "file_no": 7,
+    "date": "2026-12-25",
+    "title": "Every Night, Someone in Our Empty Apartment Pool Calls Out 'Marco'",
+    "subgenre": "apartment building",
+    "premise": "Something in the drained pool behind the narrator's apartment calls 'Marco' every night at 3 AM; half asleep, he answers 'Polo', and each night it calls from closer: the parking lot, the stairwell (wet footprints climbing with nothing making them), right outside his door.",
+    "twist": "He stays silent because it plays with its eyes shut and only finds you if you answer, but a small wet hand touches his shoulder from behind: 'You're it.' Now he stands at the bottom of the deep end, eyes sealed, calling 'Marco', and someone four floors up just answered.",
+    "scenes": [
+      "drained_pool",
+      "wet_stairs",
+      "apt_door",
+      "drained_pool"
+    ],
+    "buffer_post_id": "6b2ead791190b2fe84aedb45",
+    "buffer_asset_id": "6b2ead6937cd741979666ff9",
+    "posted_for": "2026-12-25T13:00:00-06:00",
+    "note": "Number from Buffer (highest posted file 006 + 1). 1 PM CT slot. upload_client_file is refused by this app (-32021), so the video was uploaded to Buffer by URL from media/file007.mp4 on this branch. New sfx cues: steps, drip."
   }
 ]
