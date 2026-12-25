@@ -144,8 +144,9 @@
       "sleep_app",
       "wrist_pov"
     ],
-    "buffer_post_id": null,
+    "buffer_post_id": "6b2f02002b0a871074060cf2",
     "posted_for": "2026-12-25T19:00:00-06:00",
-    "note": "Number from Buffer: highest Archive File number across all posts is 007 (its 1 PM post is in error state: Buffer's Free plan allows 1 YouTube Short per rolling 24 hours, and File 006 went out 18 hours earlier) + 1. New scenes: nightstand_watch, sleep_app, wrist_pov; new sfx cue heartbeat_slow_stop. upload_client_file refused (-32021), so uploaded to Buffer by URL from media/file008.mp4 on this branch."
+    "note": "Number from Buffer: highest Archive File number across all posts is 007 (its 1 PM post is in error state: Buffer's Free plan allows 1 YouTube Short per rolling 24 hours, and File 006 went out 18 hours earlier) + 1. New scenes: nightstand_watch, sleep_app, wrist_pov; new sfx cue heartbeat_slow_stop. upload_client_file refused (-32021), so uploaded to Buffer by URL from media/file008.mp4 on this branch.",
+    "buffer_asset_id": "6b2f01d97a06cb8c3980ab37"
   }
 ]
