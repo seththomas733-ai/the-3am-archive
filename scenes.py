@@ -1259,3 +1259,630 @@ SCENES = {
     "fence_lights": FenceLights,
     "room_window": RoomWindow,
 }
+
+
+# ----------------------------------------------------------------- File 007: the drained pool
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+
+def lerp2(p, q, k):
+    return (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+
+
+def path_poly(ctx, pts):
+    ctx.move_to(*pts[0])
+    for p in pts[1:]:
+        ctx.line_to(*p)
+    ctx.close_path()
+
+
+def footprint(ctx, x, y, s, ang_deg, left, col="#0d1620", a=0.8, squash=0.55):
+    """One bare wet footprint seen from above, heel at the bottom when ang_deg = 0.
+    squash < 1 flattens it vertically for a view at an angle."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(1.0, squash)
+    ctx.rotate(math.radians(ang_deg))
+    sx = -1 if left else 1
+    setc(ctx, col, a)
+    ctx.save()
+    ctx.scale(s * 0.30, s * 0.42)
+    ctx.arc(0, 0.25, 1, 0, TAU)
+    ctx.restore()
+    ctx.fill()
+    ctx.save()
+    ctx.translate(sx * s * 0.04, -s * 0.22)
+    ctx.scale(s * 0.33, s * 0.36)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+    ctx.fill()
+    for i, (tx, ty, tr) in enumerate([(0.20, -0.66, 0.11), (0.03, -0.72, 0.085), (-0.12, -0.70, 0.075),
+                                      (-0.25, -0.64, 0.065), (-0.36, -0.55, 0.055)]):
+        ctx.arc(sx * tx * s * 1.05, ty * s, tr * s, 0, TAU)
+        ctx.fill()
+    ctx.restore()
+
+
+class DrainedPool(Scene):
+    """Looking down from a 4th-floor balcony at a drained apartment pool at night:
+    cracked pale-blue concrete, dead leaves, a ladder into the deep end (far side),
+    one floodlight. params: prints_word/prints_line -> wet footprints walk out of the deep
+    end toward the building; figure -> a small silhouette standing at the bottom of the
+    deep end, face tipped up; window_word -> a balcony light comes on above (glow at the top
+    of frame) when that word is spoken."""
+    has_dynamic = True
+    fog = 0.22
+    flicker = 0.025
+    vignette = 0.8
+    push = 0.08
+    focus = (0.5, 0.45)
+    RIM = [(300, 470), (780, 470), (990, 1420), (90, 1420)]
+    FLOOR = [(340, 660), (740, 660), (970, 1400), (110, 1400)]
+    LAMP = (205, 395)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        if self.p.get("figure"):
+            self.push = 0.22
+            self.focus = (0.5, 760 / 1920)
+        rng = np.random.default_rng(self.p.get("seed", 7) + 100)
+        # footprint path: from the drain at the deep end toward the camera
+        self.prints = []
+        n = 15
+        for i in range(n):
+            v = 0.06 + 0.86 * (i / (n - 1))
+            u = 0.5 + 0.05 * math.sin(i * 0.7) + (0.032 if i % 2 else -0.032) * (0.6 + v)
+            self.prints.append((u, v, i % 2 == 0, rng.uniform(-8, 8)))
+
+    def fpt(self, u, v):
+        fl, fr, nr, nl = self.FLOOR
+        left = lerp2(fl, nl, v)
+        right = lerp2(fr, nr, v)
+        return lerp2(left, right, u)
+
+    def fscale(self, v):
+        return lerp(400, 860, v) / 860.0
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        # deck and grounds
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#07090d", 1), (0.35, "#0d1117", 1), (1, "#10141a", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        for _ in range(2600):
+            x, y = rng.uniform(0, W), rng.uniform(250, 1560)
+            setc(ctx, "#2a313b" if rng.random() < 0.5 else "#05070a", rng.uniform(0.05, 0.18))
+            ctx.rectangle(x, y, rng.uniform(1, 3), rng.uniform(1, 3))
+            ctx.fill()
+        # deck seams
+        setc(ctx, "#05070a", 0.55)
+        ctx.set_line_width(2)
+        for k in range(-6, 8):
+            ctx.move_to(540 + k * 95, 250)
+            ctx.line_to(540 + k * 210, 1600)
+        ctx.stroke()
+        # far fence with a sign
+        setc(ctx, "#1a2029")
+        for x in range(60, W, 170):
+            ctx.rectangle(x, 255, 7, 170)
+        ctx.rectangle(0, 255, W, 6)
+        ctx.rectangle(0, 418, W, 5)
+        ctx.fill()
+        ctx.set_line_width(1.2)
+        setc(ctx, "#36404c", 0.35)
+        for x in range(-200, W + 200, 22):
+            ctx.move_to(x, 260)
+            ctx.line_to(x + 160, 420)
+            ctx.move_to(x + 160, 260)
+            ctx.line_to(x, 420)
+        ctx.stroke()
+        setc(ctx, "#c9c7bf", 0.85)
+        ctx.rectangle(612, 300, 170, 70)
+        ctx.fill()
+        setc(ctx, "#2a2a2a")
+        ctx.set_line_width(2)
+        ctx.rectangle(612, 300, 170, 70)
+        ctx.stroke()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(30)
+        setc(ctx, "#9c1b1b")
+        e = extents(ctx, "POOL CLOSED")
+        ctx.move_to(697 - e.width / 2 - e.x_bearing, 347)
+        ctx.show_text("POOL CLOSED")
+        # coping (the stone rim)
+        rim, fl = self.RIM, self.FLOOR
+        outer = [(rim[0][0] - 30, rim[0][1] - 26), (rim[1][0] + 30, rim[1][1] - 26),
+                 (rim[2][0] + 46, rim[2][1] + 34), (rim[3][0] - 46, rim[3][1] + 34)]
+        setc(ctx, "#3b4048")
+        path_poly(ctx, outer)
+        ctx.fill()
+        setc(ctx, "#272b31")
+        path_poly(ctx, rim)
+        ctx.fill()
+        # walls
+        walls = [
+            ([rim[0], rim[1], fl[1], fl[0]], "#5d7f95", "#3d5a6e"),     # far wall (deep end)
+            ([rim[0], fl[0], fl[3], rim[3]], "#46667b", "#567a90"),     # left wall
+            ([rim[1], rim[2], fl[2], fl[1]], "#4d6e83", "#5c8197"),     # right wall
+        ]
+        for pts, c0, c1 in walls:
+            ctx.set_source(vgrad(ctx, 0, pts[0][1], 0, pts[2][1], [(0, c0, 1), (1, c1, 1)]))
+            path_poly(ctx, pts)
+            ctx.fill()
+        # waterline tile band
+        for a0, a1, b0, b1 in [(rim[0], rim[1], fl[0], fl[1]), (rim[0], rim[3], fl[0], fl[3]),
+                               (rim[1], rim[2], fl[1], fl[2])]:
+            k = 0.16
+            band = [a0, a1, lerp2(a1, b1, k), lerp2(a0, b0, k)]
+            setc(ctx, "#1d3a57")
+            path_poly(ctx, band)
+            ctx.fill()
+            setc(ctx, "#0f2133", 0.8)
+            ctx.set_line_width(1.2)
+            for j in range(1, 40):
+                p = lerp2(a0, a1, j / 40)
+                q = lerp2(lerp2(a0, b0, k), lerp2(a1, b1, k), j / 40)
+                ctx.move_to(*p)
+                ctx.line_to(*q)
+            ctx.stroke()
+        # floor
+        ctx.set_source(vgrad(ctx, 0, fl[0][1], 0, fl[2][1],
+                             [(0, "#6f93a8", 1), (0.5, "#86a8ba", 1), (1, "#8fb0c1", 1)]))
+        path_poly(ctx, fl)
+        ctx.fill()
+        ctx.save()
+        path_poly(ctx, fl)
+        ctx.clip()
+        for _ in range(1800):
+            u, v = rng.random(), rng.random()
+            x, y = self.fpt(u, v)
+            setc(ctx, "#ffffff" if rng.random() < 0.4 else "#233846", rng.uniform(0.03, 0.12))
+            ctx.rectangle(x, y, 2, 2)
+            ctx.fill()
+        # dried water stains around the drain
+        for _ in range(9):
+            u, v = 0.5 + rng.normal(0, 0.16), abs(rng.normal(0.12, 0.12))
+            x, y = self.fpt(u, v)
+            s = self.fscale(v)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1, 0.45)
+            setc(ctx, "#4d6b7d", 0.22)
+            ctx.arc(0, 0, rng.uniform(40, 120) * s, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        # cracks
+        setc(ctx, "#20323e", 0.75)
+        for _ in range(7):
+            u, v = rng.uniform(0.1, 0.9), rng.uniform(0.05, 0.9)
+            ang = rng.uniform(0, TAU)
+            x, y = self.fpt(u, v)
+            ctx.set_line_width(rng.uniform(1.5, 2.8))
+            ctx.move_to(x, y)
+            for _ in range(int(rng.integers(6, 13))):
+                ang += rng.uniform(-0.7, 0.7)
+                st = rng.uniform(12, 30) * self.fscale(v)
+                x, y = x + math.cos(ang) * st, y + math.sin(ang) * st * 0.55
+                ctx.line_to(x, y)
+            ctx.stroke()
+        ctx.restore()
+        # drain at the deep end
+        dx, dy = self.fpt(0.5, 0.05)
+        setc(ctx, "#1a2a35")
+        ctx.save()
+        ctx.translate(dx, dy)
+        ctx.scale(1, 0.5)
+        ctx.rectangle(-34, -34, 68, 68)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#0a1117")
+        ctx.set_line_width(3)
+        for k in range(-3, 4):
+            ctx.move_to(dx + k * 9, dy - 15)
+            ctx.line_to(dx + k * 9, dy + 15)
+        ctx.stroke()
+        # depth marks on the coping
+        ctx.select_font_face("Anton")
+        for txt, x, y, sz in [("9 FT", 405, 462, 24), ("9 FT", 640, 462, 24), ("3 FT", 210, 1452, 40), ("3 FT", 820, 1452, 40)]:
+            ctx.set_font_size(sz)
+            setc(ctx, "#121418", 0.85)
+            ctx.move_to(x, y)
+            ctx.show_text(txt)
+        # ladder into the deep end (far wall, right)
+        lx = 690
+        setc(ctx, "#b9c3cb")
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_width(7)
+        for off in (0, 46):
+            ctx.move_to(lx + off, 420)
+            ctx.curve_to(lx + off, 440, lx + off + 4, 470, lx + off + 4, 500)
+            ctx.line_to(lx + off + 4, 640)
+        ctx.stroke()
+        ctx.set_line_width(5)
+        for yy in (530, 575, 620):
+            ctx.move_to(lx + 4, yy)
+            ctx.line_to(lx + 50, yy)
+        ctx.stroke()
+        # dead leaves
+        for _ in range(95):
+            v = min(1.0, abs(rng.normal(0.25, 0.3)))
+            u = rng.uniform(0.04, 0.96)
+            x, y = self.fpt(u, v)
+            s = self.fscale(v) * rng.uniform(7, 15)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(rng.uniform(0, TAU))
+            ctx.scale(s, s * 0.45)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            setc(ctx, ["#4a2f1a", "#5d3b1c", "#2e2418", "#6b4a22"][int(rng.integers(0, 4))], 0.9)
+            ctx.fill()
+        # floodlight: post and its spill (light falls on the deep end, near end stays darker)
+        lx, ly = self.LAMP
+        setc(ctx, "#05070a")
+        ctx.rectangle(lx - 5, ly - 140, 10, 150)
+        ctx.fill()
+        ctx.rectangle(lx - 22, ly - 152, 44, 18)
+        ctx.fill()
+        glow(ctx, lx, ly - 140, 120, "#e8f2f6", 0.5)
+        ctx.set_source(rgrad(lx + 260, ly + 230, 40, 1350,
+                             [(0, "#000000", 0.0), (0.45, "#000000", 0.25), (0.8, "#000000", 0.62), (1, "#000000", 0.75)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        ctx.set_source(rgrad(lx + 250, ly + 260, 0, 620, [(0, "#d9eef6", 0.16), (1, "#d9eef6", 0)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # balcony railing in the foreground
+        setc(ctx, "#020304")
+        ctx.rectangle(0, 1585, W, 24)
+        ctx.fill()
+        for x in range(-10, W + 20, 72):
+            ctx.rectangle(x, 1600, 11, 400)
+        ctx.fill()
+        setc(ctx, "#3a4350", 0.5)
+        ctx.rectangle(0, 1585, W, 3)
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        if self.p.get("prints_word"):
+            t0 = self.word_time(self.p["prints_word"], self.p.get("prints_line"), default=self.dur * 0.8)
+            gap = 0.30
+            for i, (u, v, left, ang) in enumerate(self.prints):
+                ti = t0 + i * gap
+                if t < ti:
+                    break
+                k = ramp(t, ti, ti + 0.08)
+                x, y = self.fpt(u, v)
+                s = 68 * self.fscale(v)
+                footprint(ctx, x, y, s, 180 + ang, left, "#2a4352", 0.62 * k, squash=0.85)
+                footprint(ctx, x, y, s * 0.72, 180 + ang, left, "#1c303c", 0.35 * k, squash=0.85)
+        if self.p.get("figure"):
+            x, y = self.fpt(0.62, 0.24)
+            sway = math.sin(t * 0.9) * 1.5
+            # its soft shadow on the concrete, thrown away from the floodlight
+            ctx.save()
+            ctx.translate(x + 30, y + 10)
+            ctx.rotate(math.radians(28))
+            ctx.scale(1, 0.32)
+            ctx.arc(0, 0, 80, 0, TAU)
+            ctx.restore()
+            ctx.set_source(rgrad(x + 30, y + 10, 0, 80, [(0, "#0b141b", 0.42), (1, "#0b141b", 0)]))
+            ctx.fill()
+            col = "#05080b"
+            setc(ctx, col)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for side in (-1, 1):
+                ctx.set_line_width(15)
+                ctx.move_to(x + side * 9 + sway * 0.6, y - 104)
+                ctx.line_to(x + side * 8 + sway * 0.2, y - 6)
+                ctx.stroke()
+            arms = [{"side": -1, "a1": 7, "a2": 2, "l1": 0.38, "l2": 0.34, "w": 0.07, "hand": False},
+                    {"side": 1, "a1": 7, "a2": 2, "l1": 0.38, "l2": 0.34, "w": 0.07, "hand": False}]
+            figure(ctx, x + sway, y - 214, 80, col, thin=0.95, tilt=sway * 2, neck=0.03, arms=arms)
+        if self.p.get("window_word"):
+            tw = self.word_time(self.p["window_word"], default=self.dur * 0.9)
+            k = ramp(t, tw, tw + 0.25)
+            if k > 0:
+                # a light comes on in an apartment right above: it spills over the deck and the pool
+                ctx.set_source(rgrad(540, 1700, 0, 1300, [(0, "#f0c27a", 0.45 * k), (0.6, "#f0c27a", 0.12 * k), (1, "#f0c27a", 0)]))
+                ctx.rectangle(0, 0, self.W, self.H)
+                ctx.fill()
+
+
+class WetStairs(Scene):
+    """Through the narrator's pulled-open blinds: the open concrete stairwell of the
+    apartment building, three flights up to the 4th-floor walkway, caged lights on each
+    landing. From params.prints_line, wet footprints climb the treads one at a time."""
+    has_dynamic = True
+    fog = 0.25
+    flicker = 0.03
+    vignette = 0.8
+    push = 0.07
+    focus = (0.5, 0.5)
+    FLIGHTS = [((150, 1330), (700, 1090)), ((760, 1050), (230, 810)), ((170, 770), (720, 530))]
+    STEPS = 11
+
+    def treads(self):
+        out = []
+        for (x0, y0), (x1, y1) in self.FLIGHTS:
+            for i in range(self.STEPS):
+                k0, k1 = i / self.STEPS, (i + 1) / self.STEPS
+                out.append((lerp(x0, x1, k0), lerp(x0, x1, k1), lerp(y0, y1, k1)))
+        return out
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        # night sky and the building's stucco wall behind the stairs
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#0a0f19", 1), (0.3, "#121a27", 1), (1, "#0b0e14", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        setc(ctx, "#171c25")
+        ctx.rectangle(80, 380, 920, 1080)
+        ctx.fill()
+        for _ in range(2200):
+            setc(ctx, "#2b323e" if rng.random() < 0.5 else "#0b0e13", rng.uniform(0.08, 0.22))
+            ctx.rectangle(rng.uniform(80, 1000), rng.uniform(380, 1460), 2, 2)
+            ctx.fill()
+        # floor slabs / walkways at each landing level
+        for y in (1330, 1090, 810, 530):
+            setc(ctx, "#2e343d")
+            ctx.rectangle(60, y, 960, 22)
+            ctx.fill()
+            setc(ctx, "#0c0f14")
+            ctx.rectangle(60, y + 22, 960, 26)
+            ctx.fill()
+        # apartment doors along the walkway levels
+        for (x, y, num) in [(845, 1330, "2C"), (60 + 30, 1090, "3A"), (845, 810, "3C"), (880, 530, "4C")]:
+            setc(ctx, "#232a35")
+            ctx.rectangle(x, y - 210, 110, 210)
+            ctx.fill()
+            setc(ctx, "#0e1218")
+            ctx.set_line_width(4)
+            ctx.rectangle(x, y - 210, 110, 210)
+            ctx.stroke()
+            ctx.select_font_face("Anton")
+            ctx.set_font_size(26)
+            setc(ctx, "#7d8796", 0.7)
+            ctx.move_to(x + 38, y - 170)
+            ctx.show_text(num)
+        # caged wall lights at each landing
+        self.lights = [(560, 1210), (420, 960), (560, 680), (420, 420)]
+        for (x, y) in self.lights:
+            glow(ctx, x, y, 330, "#f6d59a", 0.22)
+            glow(ctx, x, y, 60, "#fff1cf", 0.7)
+            setc(ctx, "#0b0d10")
+            ctx.set_line_width(3)
+            ctx.rectangle(x - 16, y - 20, 32, 40)
+            ctx.stroke()
+            ctx.move_to(x, y - 20)
+            ctx.line_to(x, y + 20)
+            ctx.stroke()
+        # the flights of stairs
+        for (x0, y0), (x1, y1) in self.FLIGHTS:
+            n = self.STEPS
+            dxs, dys = (x1 - x0) / n, (y1 - y0) / n
+            # stringer (side of the flight)
+            setc(ctx, "#20262f")
+            path_poly(ctx, [(x0, y0 + 40), (x1, y1 + 40), (x1, y1 + 95), (x0, y0 + 95)])
+            ctx.fill()
+            for i in range(n):
+                xa, xb = x0 + dxs * i, x0 + dxs * (i + 1)
+                yb = y0 + dys * (i + 1)
+                # riser
+                setc(ctx, "#3b424c")
+                ctx.rectangle(min(xa, xb), yb, abs(dxs), -dys)
+                ctx.fill()
+                # tread top
+                ctx.set_source(vgrad(ctx, 0, yb - 12, 0, yb, [(0, "#79808a", 1), (1, "#5a616b", 1)]))
+                path_poly(ctx, [(xa, yb), (xb, yb), (xb + (14 if dxs > 0 else -14), yb - 12), (xa + (14 if dxs > 0 else -14), yb - 12)])
+                ctx.fill()
+                # nosing shadow
+                setc(ctx, "#15191e", 0.8)
+                ctx.rectangle(min(xa, xb), yb, abs(dxs), 4)
+                ctx.fill()
+            # railing
+            setc(ctx, "#0a0c10")
+            ctx.set_line_width(7)
+            ctx.move_to(x0, y0 - 95)
+            ctx.line_to(x1, y1 - 95)
+            ctx.stroke()
+            ctx.set_line_width(4)
+            for i in range(0, n + 1, 2):
+                xx, yy = lerp(x0, x1, i / n), lerp(y0, y1, i / n)
+                ctx.move_to(xx, yy - 95)
+                ctx.line_to(xx, yy - 6)
+            ctx.stroke()
+
+    def dynamic(self, ctx, t):
+        t0 = self.line_start(self.p.get("prints_line", 2))
+        tr = self.treads()
+        gap = max(0.12, (self.dur - t0 - 0.6) / len(tr))
+        for i, (xa, xb, y) in enumerate(tr):
+            ti = t0 + i * gap
+            if t < ti:
+                break
+            k = ramp(t, ti, ti + 0.06)
+            left = i % 2 == 0
+            x = lerp(xa, xb, 0.45 if left else 0.62)
+            up_right = xb > xa
+            footprint(ctx, x, y - 6, 25, 90 if up_right else -90, left, "#0a0d11", 0.9 * k, squash=0.45)
+            footprint(ctx, x - 2, y - 8, 12, 90 if up_right else -90, left, "#fff1cf", 0.18 * k, squash=0.45)
+        # the blinds, pushed open in the middle by two fingers
+        W = self.W
+        for y in list(range(-28, 400, 64)) + list(range(1440, 1960, 64)):
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + 44, [(0, "#2c313a", 1), (0.2, "#1b1f26", 1), (1, "#0d0f13", 1)]))
+            ctx.rectangle(0, y, W, 44)
+            ctx.fill()
+            setc(ctx, "#f6d59a", 0.06)
+            ctx.rectangle(0, y, W, 3)
+            ctx.fill()
+        for (y, dip) in [(400, 46), (1396, -46)]:
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + 44, [(0, "#30363f", 1), (1, "#101318", 1)]))
+            ctx.move_to(0, y)
+            ctx.curve_to(W * 0.3, y, W * 0.4, y + dip, W / 2, y + dip)
+            ctx.curve_to(W * 0.6, y + dip, W * 0.7, y, W, y)
+            ctx.line_to(W, y + 44)
+            ctx.curve_to(W * 0.7, y + 44, W * 0.6, y + 44 + dip, W / 2, y + 44 + dip)
+            ctx.curve_to(W * 0.4, y + 44 + dip, W * 0.3, y + 44, 0, y + 44)
+            ctx.close_path()
+            ctx.fill()
+        # cord
+        setc(ctx, "#0a0b0d")
+        ctx.set_line_width(4)
+        ctx.move_to(990, 0)
+        ctx.line_to(990, 1700)
+        ctx.stroke()
+
+
+class AptDoor(Scene):
+    """The narrator's front door from inside the dark apartment: deadbolt, chain, a lit
+    peephole and a bar of hallway light under the door. At params.feet_word two feet
+    shadows break the light and water starts spreading under the door. At params.hand_word
+    the feet are gone and a small, pale, wet hand reaches in on the narrator's shoulder."""
+    has_dynamic = True
+    fog = 0.15
+    flicker = 0.02
+    vignette = 0.85
+    push = 0.09
+    focus = (0.5, 0.52)
+    DOOR = (300, 290, 480, 1090)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        x, y, w, h = self.DOOR
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#07080b", 1), (0.6, "#0c0e12", 1), (1, "#050608", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # floor: dark planks converging
+        fy = y + h
+        setc(ctx, "#0d0b0a")
+        ctx.rectangle(0, fy, W, H - fy)
+        ctx.fill()
+        setc(ctx, "#030303", 0.8)
+        ctx.set_line_width(2)
+        for k in range(-12, 13):
+            ctx.move_to(540 + k * 40, fy)
+            ctx.line_to(540 + k * 260, H)
+        ctx.stroke()
+        # casing and door
+        setc(ctx, "#1a1d23")
+        ctx.rectangle(x - 34, y - 34, w + 68, h + 34)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, x, 0, x + w, 0, [(0, "#121419", 1), (0.5, "#171a20", 1), (1, "#111317", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for (px, py, pw, ph) in [(x + 50, y + 60, 160, 280), (x + 270, y + 60, 160, 280),
+                                 (x + 50, y + 400, 160, 280), (x + 270, y + 400, 160, 280),
+                                 (x + 50, y + 740, 160, 290), (x + 270, y + 740, 160, 290)]:
+            setc(ctx, "#0b0c10")
+            ctx.set_line_width(6)
+            ctx.rectangle(px, py, pw, ph)
+            ctx.stroke()
+            setc(ctx, "#22262d", 0.6)
+            ctx.set_line_width(2)
+            ctx.rectangle(px + 5, py + 5, pw - 10, ph - 10)
+            ctx.stroke()
+        # peephole, lit from the hallway
+        glow(ctx, x + w / 2, y + 330, 40, "#f6d59a", 0.5)
+        setc(ctx, "#f9e3b5")
+        ctx.arc(x + w / 2, y + 330, 7, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#2c3038")
+        ctx.set_line_width(4)
+        ctx.arc(x + w / 2, y + 330, 12, 0, TAU)
+        ctx.stroke()
+        # hardware
+        kx = x + w - 60
+        for (yy, r) in [(y + 520, 20), (y + 600, 24)]:
+            ctx.set_source(rgrad(kx - 6, yy - 6, 0, r * 1.4, [(0, "#a4a7ab", 1), (1, "#3b3e43", 1)]))
+            ctx.arc(kx, yy, r, 0, TAU)
+            ctx.fill()
+        setc(ctx, "#6e7277")
+        ctx.rectangle(kx - 70, y + 440, 60, 10)
+        ctx.fill()
+        ctx.set_line_width(3)
+        setc(ctx, "#8a8e93", 0.9)
+        for i in range(9):
+            ctx.arc(kx - 40 + 4 * math.sin(i), y + 450 + i * 9, 4, 0, TAU)
+            ctx.stroke()
+        # light under the door, and its spill
+        glow_rect = vgrad(ctx, 0, fy, 0, fy + 160, [(0, "#f2cf8f", 0.35), (1, "#f2cf8f", 0)])
+        ctx.set_source(glow_rect)
+        path_poly(ctx, [(x, fy), (x + w, fy), (x + w + 160, fy + 160), (x - 160, fy + 160)])
+        ctx.fill()
+        setc(ctx, "#ffe6b3")
+        ctx.rectangle(x, fy - 6, w, 7)
+        ctx.fill()
+        # coat on a hook at the left, a dark lamp at the right
+        setc(ctx, "#050506")
+        ctx.move_to(130, 520)
+        ctx.curve_to(70, 600, 60, 900, 90, 1060)
+        ctx.line_to(200, 1060)
+        ctx.curve_to(220, 900, 200, 600, 150, 520)
+        ctx.close_path()
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.DOOR
+        fy = y + h
+        t_feet = self.word_time(self.p.get("feet_word", "door"), 0, default=0.8)
+        t_hand = self.word_time(self.p.get("hand_word", "hand"), default=self.dur * 0.8)
+        feet = ramp(t, t_feet, t_feet + 0.3) * (1 - ramp(t, t_hand - 0.1, t_hand + 0.05))
+        if feet > 0:
+            setc(ctx, "#050403", feet)
+            for fx in (x + w / 2 - 80, x + w / 2 + 18):
+                ctx.rectangle(fx, fy - 7, 62, 8)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, fy, 0, fy + 140, [(0, "#000000", 0.7 * feet), (1, "#000000", 0)]))
+            for fx in (x + w / 2 - 80, x + w / 2 + 18):
+                path_poly(ctx, [(fx, fy), (fx + 62, fy), (fx + 62 + 40, fy + 140), (fx - 40, fy + 140)])
+            ctx.fill()
+        # water spreading in under the door
+        k = ramp(t, t_feet + 0.4, self.dur * 0.95)
+        if k > 0:
+            rx, ry = 70 + 470 * k, 16 + 190 * k
+            ctx.save()
+            ctx.rectangle(0, fy, self.W, self.H)
+            ctx.clip()
+            ctx.save()
+            ctx.translate(x + w / 2, fy)
+            ctx.scale(rx, ry)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.set_source(rgrad(x + w / 2, fy, 0, rx, [(0, "#0b1218", 0.9), (0.85, "#0b1218", 0.8), (1, "#0b1218", 0.0)]))
+            ctx.fill()
+            # reflection of the light bar in the water
+            setc(ctx, "#ffe6b3", 0.22)
+            ctx.rectangle(x + 20, fy + 14, w - 40, 3 + 6 * k)
+            ctx.fill()
+            setc(ctx, "#ffe6b3", 0.08)
+            ctx.rectangle(x + 60, fy + 34, w - 120, 4 + 10 * k)
+            ctx.fill()
+            ctx.restore()
+        # the hand on the shoulder
+        if t > t_hand - 0.05:
+            kh = ramp(t, t_hand - 0.05, t_hand + 0.45)
+            hx = lerp(-160, 140, kh)
+            hy = lerp(1600, 1440, kh)
+            col = "#161b20"
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for (dx, dy, c, a, lw) in [(-3, -4, "#8fa3ae", 0.55, 50), (0, 0, col, 1.0, 46)]:
+                setc(ctx, c, a)
+                ctx.set_line_width(lw)
+                ctx.move_to(-160 + dx, 1600 + dy)
+                ctx.line_to(hx - 50 + dx, hy + 40 + dy)
+                ctx.stroke()
+                hand(ctx, hx + dx, hy + dy, 150, 104, c, a, spread=0.45)
+            for i in range(3):
+                dt = (t - t_hand) * 1.4 + i * 0.37
+                dyy = (dt % 1.0) * 180
+                setc(ctx, "#9fb0bb", 0.5 * (1 - (dt % 1.0)))
+                ctx.arc(hx + 60 + i * 22, hy + 60 + dyy, 4, 0, TAU)
+                ctx.fill()
+
+SCENES.update({
+    "drained_pool": DrainedPool,
+    "wet_stairs": WetStairs,
+    "apt_door": AptDoor,
+})

@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static, click.  "name@word" fires on that word.
+          heartbeat_stop, riser_to_next, static, click, steps, drip.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -179,6 +179,36 @@ def sfx_click(rng):
     return (snap + body) * 0.8
 
 
+def sfx_steps(rng, n_steps=6, gap=0.36):
+    """Bare wet feet on concrete: a soft slap and a small splash per step, fading away."""
+    out = np.zeros(int((n_steps * gap + 0.6) * SR))
+    for i in range(n_steps):
+        n = int(0.22 * SR)
+        t = np.arange(n) / SR
+        slap = bp(rng.standard_normal(n), 400, 3200) * env_exp(n, 0.018, 0.0008)
+        body = np.sin(2 * np.pi * 95 * t) * env_exp(n, 0.035, 0.002) * 0.5
+        wet = hp(rng.standard_normal(n), 3500) * env_exp(n, 0.05, 0.004) * 0.25
+        o = int((i * gap + rng.uniform(-0.03, 0.03)) * SR)
+        amp = (1.0 - 0.1 * i) * (0.85 if i % 2 else 1.0)
+        out[max(o, 0):max(o, 0) + n] += (slap + body + wet) * amp
+    return out * 0.55
+
+
+def sfx_drip(rng, n_drips=3):
+    """Water drips: small pitch-rising plinks."""
+    out = np.zeros(int(1.6 * SR))
+    at = 0.0
+    for i in range(n_drips):
+        n = int(0.09 * SR)
+        t = np.arange(n) / SR
+        f = 900 + 1500 * (t / t[-1]) ** 0.6
+        plink = np.sin(2 * np.pi * np.cumsum(f) / SR) * env_exp(n, 0.02, 0.001)
+        o = int(at * SR)
+        out[o:o + n] += plink * (0.5 - 0.1 * i)
+        at += rng.uniform(0.35, 0.55)
+    return out * 0.5
+
+
 def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
@@ -259,6 +289,10 @@ def make_fx(tl, total, ep, seed):
                 add(fx, sfx_static(rng), at)
             elif name == "click":
                 add(fx, sfx_click(rng), at)
+            elif name == "steps":
+                add(fx, sfx_steps(rng), at)
+            elif name == "drip":
+                add(fx, sfx_drip(rng), at)
             elif name == "heartbeat_start":
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:
