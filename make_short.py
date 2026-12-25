@@ -7,7 +7,7 @@ EPISODE_DIR/story.json  (see file001_story.json in the repo for the format)
 Outputs in EPISODE_DIR: narration.wav, timeline.json, fx.wav, audio.m4a,
                         stills/*.jpg (with --stills), final.mp4, meta.json
 Line sfx: boom, hit, silence, palm_thud, glass_tap, knock, heartbeat_start,
-          heartbeat_stop, riser_to_next, static, click, steps, drip.  "name@word" fires on that word.
+          heartbeat_stop, heartbeat_slow_stop, riser_to_next, static, click, steps, drip.  "name@word" fires on that word.
 """
 import argparse
 import hashlib
@@ -209,12 +209,12 @@ def sfx_drip(rng, n_drips=3):
     return out * 0.5
 
 
-def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
+def heartbeat(rng, t0, t1, bpm0=62, bpm1=92, bpm_fn=None):
     n = int((t1 - t0) * SR)
     out = np.zeros(n + SR)
     t = 0.0
     while t < t1 - t0:
-        bpm = bpm0 + (bpm1 - bpm0) * (t / max(t1 - t0, 0.1))
+        bpm = bpm_fn(t) if bpm_fn else bpm0 + (bpm1 - bpm0) * (t / max(t1 - t0, 0.1))
         for off, amp in ((0.0, 1.0), (0.22, 0.65)):
             m = int(0.25 * SR)
             tt = np.arange(m) / SR
@@ -224,6 +224,11 @@ def heartbeat(rng, t0, t1, bpm0=62, bpm1=92):
                 out[o:o + m] += beat
         t += 60.0 / bpm
     return out * 0.75
+
+
+def smooth_k(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
 
 
 def riser(rng, dur):
@@ -297,6 +302,17 @@ def make_fx(tl, total, ep, seed):
                 hb_start = at
             elif name == "heartbeat_stop" and hb_start is not None:
                 add(fx, heartbeat(rng, hb_start, at), hb_start)
+                hb_start = None
+            elif name == "heartbeat_slow_stop" and hb_start is not None:
+                # races, then slows down to a crawl after the cue word (File 008)
+                race = at - hb_start
+                tail = max(nxt - at, 1.0) + 1.6
+
+                def bpm_fn(tt, race=race, tail=tail):
+                    if tt < race:
+                        return 96 + 26 * min(tt / max(race * 0.4, 0.1), 1.0)
+                    return 122 - (122 - 22) * smooth_k((tt - race) / tail)
+                add(fx, heartbeat(rng, hb_start, at + tail, bpm_fn=bpm_fn), hb_start)
                 hb_start = None
             elif name == "riser_to_next":
                 add(fx, riser(rng, nxt - at), at)

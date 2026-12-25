@@ -131,5 +131,21 @@
     "buffer_asset_id": "6b2ead6937cd741979666ff9",
     "posted_for": "2026-12-25T13:00:00-06:00",
     "note": "Number from Buffer (highest posted file 006 + 1). 1 PM CT slot. upload_client_file is refused by this app (-32021), so the video was uploaded to Buffer by URL from media/file007.mp4 on this branch. New sfx cues: steps, drip."
+  },
+  {
+    "file_no": 8,
+    "date": "2026-12-25",
+    "title": "Every Night, My Smartwatch Records a Heartbeat. I'm Not Wearing It",
+    "subgenre": "sleep paralysis",
+    "premise": "The narrator's smartwatch logs a 19 bpm pulse every night while it sits face down on the nightstand; a replacement watch, the car and the freezer all record nineteen, plus twelve steps at 3:12 AM.",
+    "twist": "She wears it to bed, wakes paralyzed at 3:12, and the watch detects two heartbeats: long fingers from under the blanket are wrapped around her wrist and slid under the strap, and her own heartbeat is slowing down to match its nineteen.",
+    "scenes": [
+      "nightstand_watch",
+      "sleep_app",
+      "wrist_pov"
+    ],
+    "buffer_post_id": null,
+    "posted_for": "2026-12-25T19:00:00-06:00",
+    "note": "Number from Buffer: highest Archive File number across all posts is 007 (its 1 PM post is in error state: Buffer's Free plan allows 1 YouTube Short per rolling 24 hours, and File 006 went out 18 hours earlier) + 1. New scenes: nightstand_watch, sleep_app, wrist_pov; new sfx cue heartbeat_slow_stop. upload_client_file refused (-32021), so uploaded to Buffer by URL from media/file008.mp4 on this branch."
   }
 ]

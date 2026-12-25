@@ -1886,3 +1886,613 @@ SCENES.update({
     "wet_stairs": WetStairs,
     "apt_door": AptDoor,
 })
+
+
+# ----------------------------------------------------------------- File 008: the smartwatch
+UI_FONT = "DM Sans"
+
+
+def rrect(ctx, x, y, w, h, r):
+    r = min(r, w / 2, h / 2)
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -TAU / 4, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, TAU / 4)
+    ctx.arc(x + r, y + h - r, r, TAU / 4, TAU / 2)
+    ctx.arc(x + r, y + r, r, TAU / 2, 3 * TAU / 4)
+    ctx.close_path()
+
+
+def text_at(ctx, s, x, y, size, col, a=1.0, bold=True, align="left", font=None):
+    ctx.select_font_face(font or UI_FONT, cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+    e = extents(ctx, s)
+    if align == "center":
+        x -= e.x_advance / 2
+    elif align == "right":
+        x -= e.x_advance
+    setc(ctx, col, a)
+    ctx.move_to(x, y)
+    ctx.show_text(s)
+    return e.x_advance
+
+
+def heart_icon(ctx, cx, cy, s, col, a=1.0):
+    setc(ctx, col, a)
+    ctx.move_to(cx, cy + s * 0.9)
+    ctx.curve_to(cx - s * 1.3, cy + s * 0.1, cx - s * 1.0, cy - s * 1.0, cx, cy - s * 0.35)
+    ctx.curve_to(cx + s * 1.0, cy - s * 1.0, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9)
+    ctx.close_path()
+    ctx.fill()
+
+
+def pulse19(t, phase=0.0, bpm=19.0):
+    """0..1 flash for a slow heartbeat: a double beat every 60/bpm seconds."""
+    per = 60.0 / bpm
+    x = (t + phase) % per
+    return max(math.exp(-((x - 0.15) / 0.09) ** 2), 0.6 * math.exp(-((x - 0.45) / 0.09) ** 2))
+
+
+class NightstandWatch(Scene):
+    """Close on the narrator's nightstand at night: a smartwatch lying face down, its
+    green heart-rate LEDs glowing through the wood grain in a slow 19 bpm pulse.
+    A dark lamp, a glass of water, blind-slat moonlight on the wall."""
+    has_dynamic = True
+    fog = 0.12
+    vignette = 0.9
+    push = 0.12
+    focus = (0.5, 0.5)
+    WX, WY, WROT = 560, 920, -9
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#06080c", 1), (0.45, "#0b0f16", 1), (1, "#040506", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # moonlight through blinds, slanting across the wall
+        for i in range(7):
+            y0 = 250 + i * 58
+            setc(ctx, "#9fb6d6", 0.07 + 0.01 * (i % 2))
+            path_poly(ctx, [(380, y0), (1080, y0 - 120), (1080, y0 - 92), (380, y0 + 26)])
+            ctx.fill()
+        # headboard and pillow at the left
+        setc(ctx, "#07090c")
+        rrect(ctx, -80, 330, 330, 900, 40)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 560, 0, 760, [(0, "#2a3340", 0.9), (1, "#151a22", 0.9)]))
+        ctx.move_to(-40, 760)
+        ctx.curve_to(-20, 600, 120, 560, 230, 600)
+        ctx.curve_to(260, 640, 250, 720, 230, 770)
+        ctx.close_path()
+        ctx.fill()
+        # nightstand top in perspective
+        top = [(110, 690), (980, 690), (1180, 1440), (-100, 1440)]
+        ctx.set_source(vgrad(ctx, 0, 690, 0, 1440, [(0, "#16110e", 1), (1, "#261c16", 1)]))
+        path_poly(ctx, top)
+        ctx.fill()
+        ctx.save()
+        path_poly(ctx, top)
+        ctx.clip()
+        ctx.set_line_width(2)
+        for k in range(26):
+            u = k / 25
+            x0 = 110 + (980 - 110) * u
+            x1 = -100 + 1280 * u
+            setc(ctx, "#0c0907", 0.55)
+            ctx.move_to(x0, 690)
+            wob = rng.uniform(-30, 30)
+            ctx.curve_to(x0 + wob, 900, x1 - wob, 1200, x1, 1440)
+            ctx.stroke()
+        # moonlight sheen on the far edge
+        ctx.set_source(vgrad(ctx, 0, 690, 0, 820, [(0, "#8fa6c4", 0.10), (1, "#8fa6c4", 0)]))
+        ctx.rectangle(0, 690, W, 140)
+        ctx.fill()
+        ctx.restore()
+        setc(ctx, "#3a2d24", 0.8)
+        ctx.set_line_width(4)
+        ctx.move_to(-100, 1440)
+        ctx.line_to(1180, 1440)
+        ctx.stroke()
+        # front face with a drawer
+        setc(ctx, "#0e0b09")
+        ctx.rectangle(-100, 1442, 1280, 500)
+        ctx.fill()
+        setc(ctx, "#050403")
+        ctx.set_line_width(5)
+        ctx.rectangle(60, 1500, 960, 260)
+        ctx.stroke()
+        ctx.set_source(rgrad(540, 1630, 0, 26, [(0, "#6a5a4c", 1), (1, "#211a15", 1)]))
+        ctx.arc(540, 1630, 18, 0, TAU)
+        ctx.fill()
+        # dark lamp at the back right
+        setc(ctx, "#050608")
+        path_poly(ctx, [(760, 560), (960, 560), (1010, 330), (710, 330)])
+        ctx.fill()
+        ctx.rectangle(852, 560, 16, 150)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(860, 722)
+        ctx.scale(120, 26)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        setc(ctx, "#a9bbd4", 0.12)
+        ctx.set_line_width(3)
+        ctx.move_to(1008, 336)
+        ctx.line_to(960, 556)
+        ctx.stroke()
+        # glass of water at the back left
+        gx, gy = 300, 600
+        setc(ctx, "#0b1016", 0.85)
+        path_poly(ctx, [(gx - 52, gy), (gx + 52, gy), (gx + 44, gy + 190), (gx - 44, gy + 190)])
+        ctx.fill()
+        setc(ctx, "#b8c9de", 0.35)
+        ctx.set_line_width(3)
+        ctx.move_to(gx - 52, gy)
+        ctx.line_to(gx - 44, gy + 190)
+        ctx.move_to(gx + 52, gy)
+        ctx.line_to(gx + 44, gy + 190)
+        ctx.stroke()
+        ctx.save()
+        ctx.translate(gx, gy + 70)
+        ctx.scale(49, 9)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        setc(ctx, "#c9d8ea", 0.28)
+        ctx.stroke()
+        setc(ctx, "#dfe9f5", 0.25)
+        ctx.rectangle(gx + 22, gy + 80, 7, 90)
+        ctx.fill()
+        # charging cable snaking off the edge
+        setc(ctx, "#030303", 0.9)
+        ctx.set_line_width(9)
+        ctx.move_to(1180, 1210)
+        ctx.curve_to(980, 1180, 900, 1300, 760, 1250)
+        ctx.curve_to(690, 1225, 700, 1150, 735, 1110)
+        ctx.stroke()
+        self.draw_watch(ctx, 0.0)
+
+    def draw_watch(self, ctx, glow_k):
+        ctx.save()
+        ctx.translate(self.WX, self.WY)
+        ctx.rotate(math.radians(self.WROT))
+        # straps lying on the table
+        for sgn, ln in ((-1, 0.55), (1, 1.0)):
+            ctx.set_source(vgrad(ctx, -70, 0, 70, 0, [(0, "#0d0e10", 1), (0.5, "#17191c", 1), (1, "#0c0d0f", 1)]))
+            ctx.move_to(-72, sgn * 110)
+            ctx.curve_to(-78, sgn * (110 + 120 * ln), -60 + sgn * 40 * ln, sgn * (110 + 220 * ln), -20 + sgn * 120 * ln, sgn * (110 + 250 * ln))
+            ctx.line_to(110 + sgn * 120 * ln, sgn * (110 + 250 * ln))
+            ctx.curve_to(90 + sgn * 40 * ln, sgn * (110 + 200 * ln), 78, sgn * (110 + 110 * ln), 72, sgn * 110)
+            ctx.close_path()
+            ctx.fill()
+        setc(ctx, "#000000", 0.7)
+        for i in range(4):
+            ctx.arc(30 + i * 22, 190 + i * 40, 6, 0, TAU)
+            ctx.fill()
+        # body, upside down: rounded case back with the sensor dome
+        ctx.set_source(vgrad(ctx, 0, -130, 0, 130, [(0, "#3a3d42", 1), (0.5, "#1f2125", 1), (1, "#111215", 1)]))
+        rrect(ctx, -110, -130, 220, 260, 62)
+        ctx.fill()
+        setc(ctx, "#5f646b", 0.7)
+        ctx.set_line_width(3)
+        rrect(ctx, -106, -126, 212, 252, 58)
+        ctx.stroke()
+        ctx.set_source(rgrad(-20, -20, 0, 80, [(0, "#2a2d31", 1), (1, "#0d0e10", 1)]))
+        ctx.arc(0, 0, 74, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#4b5056", 0.8)
+        ctx.set_line_width(2)
+        ctx.arc(0, 0, 74, 0, TAU)
+        ctx.stroke()
+        ctx.arc(0, 0, 40, 0, TAU)
+        ctx.stroke()
+        # the four green LEDs and the photodiode
+        for (lx, ly) in [(-20, -20), (20, -20), (-20, 20), (20, 20)]:
+            setc(ctx, "#1b3a22")
+            ctx.arc(lx, ly, 7, 0, TAU)
+            ctx.fill()
+            if glow_k > 0:
+                setc(ctx, "#7dff9a", glow_k)
+                ctx.arc(lx, ly, 6, 0, TAU)
+                ctx.fill()
+        setc(ctx, "#05070a")
+        ctx.rectangle(-6, -6, 12, 12)
+        ctx.fill()
+        # digital crown on the side
+        setc(ctx, "#2b2e33")
+        rrect(ctx, 104, -52, 22, 60, 6)
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        k = pulse19(t, 1.1)
+        base = 0.35
+        g = base + 0.65 * k
+        # green light leaking from under the case onto the wood
+        ctx.save()
+        ctx.translate(self.WX, self.WY)
+        ctx.rotate(math.radians(self.WROT))
+        ctx.scale(1.0, 0.82)
+        ctx.set_source(rgrad(0, 0, 60, 330, [(0, "#4dff7c", 0.62 * g), (0.45, "#2bd65a", 0.22 * g), (1, "#1a8f3a", 0)]))
+        ctx.arc(0, 0, 330, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+        self.draw_watch(ctx, g)
+        # its glow reflected on the glass and the lamp base
+        setc(ctx, "#5dff8a", 0.06 * g)
+        ctx.rectangle(270, 640, 60, 140)
+        ctx.fill()
+
+
+class SleepApp(Scene):
+    """A phone held up in the dark, showing the watch's sleep app: a heart rate that
+    sits flat at 19 bpm all night, the same chart every morning. params.labels gives a
+    day label per line; from params.steps_line the activity card shows 12 steps at 3:12 AM."""
+    has_dynamic = True
+    fog = 0.05
+    grain = 0.8
+    vignette = 0.8
+    push = 0.05
+    focus = (0.5, 0.5)
+    PX, PY, PW, PH = 150, 230, 780, 1560
+    SHIFT = 56
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#030405")
+        glow(ctx, 540, 900, 760, "#4a6a96", 0.16)
+        ctx.translate(0, self.SHIFT)
+        x, y, w, h = self.PX, self.PY, self.PW, self.PH
+        # phone body and screen
+        setc(ctx, "#0c0d10")
+        rrect(ctx, x - 16, y - 16, w + 32, h + 32, 92)
+        ctx.fill()
+        setc(ctx, "#2b2f36", 0.8)
+        ctx.set_line_width(3)
+        rrect(ctx, x - 14, y - 14, w + 28, h + 28, 90)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#0b1018", 1), (1, "#070a0f", 1)]))
+        rrect(ctx, x, y, w, h, 78)
+        ctx.fill()
+        setc(ctx, "#000000")
+        rrect(ctx, 470, y + 22, 140, 38, 19)
+        ctx.fill()
+        text_at(ctx, "3:14", x + 64, y + 56, 30, "#e8edf4")
+        text_at(ctx, "Sleep", x + 60, y + 150, 58, "#f2f5fa")
+        # chart frame
+        cx0, cy0, cw, ch = x + 60, 730, w - 120, 220
+        setc(ctx, "#111827")
+        rrect(ctx, cx0 - 24, cy0 - 70, cw + 48, ch + 130, 34)
+        ctx.fill()
+        text_at(ctx, "HEART RATE", cx0, cy0 - 26, 26, "#8a97ab")
+        setc(ctx, "#263043")
+        ctx.set_line_width(2)
+        for i, v in enumerate((100, 60, 20)):
+            yy = cy0 + i * ch / 2
+            ctx.move_to(cx0, yy)
+            ctx.line_to(cx0 + cw - 60, yy)
+            ctx.stroke()
+            text_at(ctx, str(v), cx0 + cw, yy + 9, 24, "#5d6b80", align="right")
+        for i, lab in enumerate(("1 AM", "2", "3", "4", "5 AM")):
+            text_at(ctx, lab, cx0 + i * (cw - 60) / 4, cy0 + ch + 44, 24, "#5d6b80",
+                    align="center" if 0 < i < 4 else ("left" if i == 0 else "right"))
+        self.chart = (cx0, cy0, cw - 60, ch)
+        # activity card, below the captions
+        ax, ay = x + 36, 1350
+        setc(ctx, "#111827")
+        rrect(ctx, ax, ay, w - 72, 190, 34)
+        ctx.fill()
+        text_at(ctx, "ACTIVITY", ax + 34, ay + 52, 26, "#8a97ab")
+        # fingers at the bottom edge holding the phone
+        setc(ctx, "#020203")
+        ctx.move_to(0, 1920)
+        ctx.curve_to(120, 1800, 260, 1770, 420, 1790)
+        ctx.curve_to(600, 1810, 820, 1770, 1080, 1840)
+        ctx.line_to(1080, 1920)
+        ctx.close_path()
+        ctx.fill()
+
+    def line_idx(self, t):
+        idx = 0
+        for i, ln in enumerate(self.tm["lines"]):
+            if t >= ln["start"] - 0.1:
+                idx = i
+        return idx
+
+    def dynamic(self, ctx, t):
+        ctx.save()
+        ctx.translate(0, self.SHIFT)
+        self._dyn(ctx, t)
+        ctx.restore()
+
+    def _dyn(self, ctx, t):
+        x, y, w = self.PX, self.PY, self.PW
+        i = self.line_idx(t)
+        labels = self.p.get("labels", [])
+        lab = labels[min(i, len(labels) - 1)] if labels else ""
+        text_at(ctx, lab, x + 62, y + 205, 30, "#7e8ba0")
+        # big number with a beating heart
+        k = pulse19(t, 0.4)
+        heart_icon(ctx, x + 100, 545, 30 + 6 * k, "#ff3b47", 0.75 + 0.25 * k)
+        glow(ctx, x + 100, 545, 70, "#ff3b47", 0.25 * k)
+        adv = text_at(ctx, "19", x + 160, 595, 150, "#f4f6fa")
+        text_at(ctx, "BPM", x + 175 + adv, 595, 46, "#8a97ab")
+        text_at(ctx, "avg, 4 hr 06 min", x + 64, 645, 28, "#5d6b80", bold=False)
+        # the flat line, redrawn each morning
+        cx0, cy0, cw, ch = self.chart
+        t_line = self.tm["lines"][i]["start"] if self.tm["lines"] else 0.0
+        reveal = ramp(t, t_line - 0.1, t_line + 1.6) if i in (0, 3, 4) else 1.0
+        rng = np.random.default_rng(31)
+        pts = []
+        n = 90
+        for j in range(n + 1):
+            u = j / n
+            v = 19 + 1.2 * math.sin(u * 23) + rng.uniform(-0.6, 0.6)
+            pts.append((cx0 + u * cw, cy0 + ch * (100 - v) / 80))
+        m = max(2, int(len(pts) * reveal))
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        for lw, a in ((14, 0.18), (5, 1.0)):
+            setc(ctx, "#ff4757", a)
+            ctx.set_line_width(lw)
+            ctx.move_to(*pts[0])
+            for p in pts[1:m]:
+                ctx.line_to(*p)
+            ctx.stroke()
+        # activity: twelve steps at 3:12
+        ax, ay = x + 36, 1350
+        st = self.p.get("steps_line", 5)
+        t_steps = self.word_time("steps", st, default=self.dur * 0.9)
+        if t >= t_steps - 0.05:
+            kk = ramp(t, t_steps - 0.05, t_steps + 0.35)
+            setc(ctx, "#ff3b47", kk)
+            ctx.arc(ax + 50, ay + 120, 12, 0, TAU)
+            ctx.fill()
+            text_at(ctx, "12 steps", ax + 80, ay + 135, 50, "#f4f6fa", kk)
+            text_at(ctx, "3:12 AM", ax + w - 110, ay + 135, 44, "#ff6b75", kk, align="right")
+        else:
+            text_at(ctx, "No activity", ax + 34, ay + 132, 40, "#4a566a", bold=False)
+
+
+class WristPOV(Scene):
+    """Sleep paralysis, seen from the pillow: the narrator's arm lies on the blanket with
+    the watch strapped across the wrist. At wake_line the room fades up; at screen_line the
+    watch lights by itself; at two_line it shows two heart rates; at hand_line long dark
+    fingers come out from under the blanket beyond the arm and wrap the wrist; at
+    strap_line one more slides under the strap; from slow_line the narrator's number
+    falls toward 19."""
+    has_dynamic = True
+    fog = 0.1
+    flicker = 0.0
+    vignette = 0.92
+    push = 0.12
+    focus = (0.5, 0.5)
+    WX, WY = 560, 760
+    ARM = 51.0  # degrees: local +x runs from the wrist toward the elbow (down-right)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#040507")
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 640, [(0, "#06080b", 1), (1, "#0b0e13", 1)]))
+        ctx.rectangle(0, 0, W, 640)
+        ctx.fill()
+        setc(ctx, "#020203")
+        ctx.rectangle(720, 150, 220, 470)
+        ctx.fill()
+        setc(ctx, "#1a2029", 0.6)
+        ctx.set_line_width(4)
+        ctx.rectangle(712, 142, 236, 486)
+        ctx.stroke()
+        folds = [(560, "#141a23"), (700, "#10151d"), (860, "#0d1118"), (1040, "#0b0f15"),
+                 (1260, "#090c11"), (1520, "#07090d")]
+        for i, (fy, col) in enumerate(folds):
+            ctx.set_source(vgrad(ctx, 0, fy - 80, 0, fy + 260, [(0, col, 1), (1, "#06080b", 1)]))
+            ctx.move_to(-20, fy + 40)
+            amp = 40 + i * 14
+            ctx.curve_to(260, fy - amp, 520, fy + amp * 0.6, 760, fy - amp * 0.3)
+            ctx.curve_to(900, fy - amp * 0.8, 1000, fy + 20, 1100, fy - 10)
+            ctx.line_to(1100, H)
+            ctx.line_to(-20, H)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#334052", 0.22)
+            ctx.set_line_width(3)
+            ctx.move_to(-20, fy + 40)
+            ctx.curve_to(260, fy - amp, 520, fy + amp * 0.6, 760, fy - amp * 0.3)
+            ctx.stroke()
+
+    def local(self, ctx):
+        ctx.translate(self.WX, self.WY)
+        ctx.rotate(math.radians(self.ARM))
+
+    def arm(self, ctx, lit):
+        ctx.save()
+        self.local(ctx)
+        # forearm toward the elbow (off frame), slightly wider as it goes
+        ctx.set_source(vgrad(ctx, 0, -170, 0, 170, [(0, "#2a3340", 1), (0.5, "#1d232c", 1), (1, "#0c0f14", 1)]))
+        ctx.move_to(-90, -105)
+        ctx.curve_to(200, -120, 600, -150, 1100, -175)
+        ctx.line_to(1100, 175)
+        ctx.curve_to(600, 150, 200, 120, -90, 105)
+        ctx.close_path()
+        ctx.fill()
+        # the relaxed hand past the wrist, fingers curled under
+        ctx.set_source(vgrad(ctx, 0, -120, 0, 120, [(0, "#28303c", 1), (1, "#10141a", 1)]))
+        ctx.move_to(-80, -105)
+        ctx.curve_to(-170, -125, -280, -120, -330, -70)
+        ctx.curve_to(-380, -20, -380, 50, -330, 90)
+        ctx.curve_to(-270, 125, -170, 120, -80, 105)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#0b0e12", 0.9)
+        ctx.set_line_width(4)
+        for yy in (-55, -5, 45):
+            ctx.move_to(-300, yy)
+            ctx.curve_to(-340, yy + 5, -350, yy + 20, -335, yy + 35)
+            ctx.stroke()
+        ctx.restore()
+        if lit > 0:
+            ctx.set_source(rgrad(self.WX, self.WY, 40, 430, [(0, "#bfe0ff", 0.26 * lit), (1, "#bfe0ff", 0)]))
+            ctx.arc(self.WX, self.WY, 430, 0, TAU)
+            ctx.fill()
+
+    def finger(self, ctx, base, tip, k, w0=24, bend=-14):
+        """A long, bony finger from base to tip (local coords), grown to fraction k."""
+        if k <= 0:
+            return
+        (x0, y0), (x3, y3) = base, tip
+        c1 = (x0 + bend * 0.4, y0 + (y3 - y0) * 0.33)
+        c2 = (x3 + bend, y3 - (y3 - y0) * 0.3)
+
+        def at(u):
+            v = 1 - u
+            return (v ** 3 * x0 + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u ** 3 * x3,
+                    v ** 3 * y0 + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u ** 3 * y3)
+        n = 26
+        pts = [at(k * i / n) for i in range(n + 1)]
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for extra, col, a in ((7, "#43566c", 0.5), (0, "#030406", 1.0)):
+            setc(ctx, col, a)
+            for i in range(n):
+                u = k * i / n
+                ctx.set_line_width(w0 * (1 - 0.42 * u) + extra)
+                ctx.move_to(*pts[i])
+                ctx.line_to(*pts[i + 1])
+                ctx.stroke()
+            for u in (0.36, 0.67):
+                if u < k:
+                    px, py = at(u)
+                    ctx.arc(px, py, w0 * (1 - 0.42 * u) * 0.66 + extra / 2, 0, TAU)
+                    ctx.fill()
+
+    def blanket_lip(self, ctx):
+        """The palm, and the edge of the blanket it comes out from, beyond the arm."""
+        setc(ctx, "#030406")
+        ctx.save()
+        ctx.translate(175, -300)
+        ctx.scale(140, 62)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, -430, 0, -290, [(0, "#0c1016", 1), (1, "#11161e", 1)]))
+        ctx.move_to(0, -440)
+        ctx.curve_to(20, -300, 330, -275, 360, -440)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#3a4758", 0.35)
+        ctx.set_line_width(3)
+        ctx.move_to(0, -440)
+        ctx.curve_to(20, -300, 330, -275, 360, -440)
+        ctx.stroke()
+
+    def strap(self, ctx):
+        ctx.save()
+        self.local(ctx)
+        setc(ctx, "#07080a")
+        ctx.rectangle(-70, -150, 140, 300)
+        ctx.fill()
+        setc(ctx, "#252a31", 0.9)
+        ctx.set_line_width(2)
+        ctx.move_to(-70, -150)
+        ctx.line_to(-70, 150)
+        ctx.move_to(70, -150)
+        ctx.line_to(70, 150)
+        ctx.stroke()
+        ctx.restore()
+
+    def watch(self, ctx, t, lit):
+        ctx.save()
+        self.local(ctx)
+        setc(ctx, "#2a2d32")
+        rrect(ctx, -105, -125, 210, 250, 58)
+        ctx.fill()
+        setc(ctx, "#000000")
+        rrect(ctx, -92, -112, 184, 224, 48)
+        ctx.fill()
+        setc(ctx, "#3a3e45")
+        rrect(ctx, -60, -142, 52, 22, 6)
+        ctx.fill()
+        ctx.restore()
+        if lit <= 0:
+            return
+        ctx.save()
+        self.local(ctx)
+        rrect(ctx, -92, -112, 184, 224, 48)
+        ctx.clip()
+        setc(ctx, "#05080d", 1)
+        ctx.paint()
+        ctx.rotate(math.radians(-self.ARM + 12))
+        t2 = self.line_start(self.p.get("two_line", 3))
+        if t < t2 - 0.1:
+            k = pulse19(t, 0.2, 60)
+            heart_icon(ctx, 0, -14, 32 + 4 * k, "#ff3b47", lit)
+            text_at(ctx, "3:12", 0, 66, 40, "#e8edf4", lit, align="center")
+        else:
+            k2 = ramp(t, t2 - 0.1, t2 + 0.3) * lit
+            text_at(ctx, "2 HEARTBEATS", 0, -62, 18, "#ffb3b8", k2, align="center")
+            ts = self.line_start(self.p.get("slow_line", 8))
+            mine = 118 - (118 - 19) * ramp(t, ts + 0.6, self.dur - 0.3)
+            text_at(ctx, f"{int(round(mine))}", -38, 8, 50, "#f4f6fa", k2, align="center")
+            text_at(ctx, "19", 44, 8, 50, "#ff3b47", k2, align="center")
+            text_at(ctx, "YOU", -38, 32, 15, "#8a97ab", k2, align="center")
+            text_at(ctx, "?", 44, 32, 15, "#8a97ab", k2, align="center")
+            for row, (col, bpm) in enumerate((("#f4f6fa", mine), ("#ff3b47", 19.0))):
+                yb = 62 + row * 24
+                setc(ctx, col, 0.9 * k2)
+                ctx.set_line_width(3)
+                per = 60.0 / bpm
+                ctx.move_to(-74, yb)
+                for xx in range(-74, 75, 3):
+                    tt = t - (74 - xx) * 0.012
+                    ph = (tt % per) / per
+                    ctx.line_to(xx, yb - math.exp(-((ph - 0.5) / 0.03) ** 2) * 15)
+                ctx.stroke()
+        ctx.restore()
+        glow(ctx, self.WX, self.WY, 150, "#a8d4ff", 0.16 * lit)
+
+    def dynamic(self, ctx, t):
+        tw = self.line_start(self.p.get("wake_line", 1))
+        tl = self.line_start(self.p.get("screen_line", 2))
+        th = self.line_start(self.p.get("hand_line", 6))
+        tsl = self.line_start(self.p.get("strap_line", 7))
+        lit = ramp(t, self.word_time("lights", self.p.get("screen_line", 2), default=tl), tl + 1.2)
+        hand_k = ramp(t, th - 0.08, th + 0.45)
+        strap_k = ramp(t, tsl + 0.2, tsl + 2.4)
+        self.arm(ctx, lit)
+        ctx.save()
+        self.local(ctx)
+        fingers = [((100, -262), (58, 78), 23), ((150, -270), (122, 104), 25),
+                   ((203, -270), (194, 108), 24), ((255, -260), (266, 86), 20)]
+        if hand_k > 0:
+            # four long fingers from under the blanket beyond the arm, wrapped over the wrist
+            for j, (b0, tp, w0) in enumerate(fingers):
+                self.finger(ctx, b0, tp, ramp(hand_k, j * 0.07, 0.75 + j * 0.08), w0)
+        ctx.restore()
+        self.strap(ctx)
+        ctx.save()
+        self.local(ctx)
+        if strap_k > 0:
+            # a fifth finger sliding in under the strap and the case
+            self.finger(ctx, (55, -262), (-12, lerp(-150, -30, strap_k)), min(1.0, 0.25 + strap_k), 21, bend=10)
+        if hand_k > 0:
+            self.blanket_lip(ctx)
+        ctx.restore()
+        self.watch(ctx, t, lit)
+        dark = 0.72 - 0.6 * ramp(t, tw - 0.2, tw + 1.5)
+        dark *= (1 - lit * 0.7)
+        if dark > 0:
+            setc(ctx, "#000000", dark)
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+
+    def camera(self, t):
+        th = self.line_start(self.p.get("hand_line", 6))
+        z = 1.0 + self.push * smooth(t / max(self.dur, 0.01))
+        jolt = 0.03 * math.exp(-max(t - th, 0) * 3) if t >= th else 0.0
+        return z + jolt, 0.5, 0.5
+
+
+SCENES.update({
+    "nightstand_watch": NightstandWatch,
+    "sleep_app": SleepApp,
+    "wrist_pov": WristPOV,
+})

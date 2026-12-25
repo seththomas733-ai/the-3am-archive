@@ -1,0 +1,164 @@
+{
+  "file_no": 8,
+  "slug": "smartwatch-nineteen",
+  "title": "Every Night, My Smartwatch Records a Heartbeat. I'm Not Wearing It",
+  "description": "Archive File 008. Every night, my smartwatch records a heartbeat of nineteen beats a minute while it sits on my nightstand. Tonight I wore it to bed to find out whose.\n\nAn original short horror story from The 3AM Archive. A new file every day.\n\n#shorts #scarystories #horrorstories #creepy #sleepparalysis",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "sleep paralysis",
+    "smartwatch",
+    "3am",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:12 AM",
+  "scenes": [
+    {
+      "kind": "nightstand_watch",
+      "params": {
+        "seed": 8
+      },
+      "lines": [
+        {
+          "text": "Every night, my smartwatch records a heartbeat, and I'm not wearing it.",
+          "pause": 0.6,
+          "sfx": [
+            "boom"
+          ]
+        },
+        {
+          "text": "I take it off at eleven and leave it face down on my nightstand.",
+          "pause": 0.6,
+          "sfx": [
+            "click@down"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "sleep_app",
+      "params": {
+        "seed": 4,
+        "labels": [
+          "MONDAY",
+          "MONDAY",
+          "TUESDAY",
+          "THURSDAY  \u00b7  NEW WATCH",
+          "SATURDAY  \u00b7  NEW WATCH",
+          "SUNDAY  \u00b7  NEW WATCH"
+        ],
+        "steps_line": 5
+      },
+      "lines": [
+        {
+          "text": "In the morning, the app shows four hours of sleep. A steady pulse. Nineteen beats a minute.",
+          "pause": 0.6
+        },
+        {
+          "text": "Nothing my size has a heart that slow. I looked it up.",
+          "pause": 0.6
+        },
+        {
+          "text": "The company says the sensor is faulty. They mail me a new watch.",
+          "pause": 0.5
+        },
+        {
+          "text": "The new one records nineteen, too.",
+          "pause": 0.7,
+          "sfx": [
+            "boom"
+          ]
+        },
+        {
+          "text": "So I lock it in my car. Nineteen. I seal it in the freezer. Nineteen.",
+          "pause": 0.6
+        },
+        {
+          "text": "And every morning, the app logs the same twelve steps, at 3:12 AM.",
+          "pause": 0.8,
+          "sfx": [
+            "steps@steps"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "wrist_pov",
+      "params": {
+        "seed": 12,
+        "wake_line": 1,
+        "screen_line": 2,
+        "two_line": 3,
+        "hand_line": 6,
+        "slow_line": 8,
+        "strap_line": 7
+      },
+      "lines": [
+        {
+          "text": "Tonight, I wear it to bed. If something touches the watch, it has to touch me.",
+          "pause": 0.7
+        },
+        {
+          "text": "I wake at 3:12, and I can't move. Only my eyes.",
+          "pause": 0.7,
+          "sfx": [
+            "silence"
+          ]
+        },
+        {
+          "text": "The screen on my wrist lights up on its own.",
+          "pause": 0.5,
+          "sfx": [
+            "click@lights"
+          ]
+        },
+        {
+          "text": "Two heartbeats detected.",
+          "pause": 0.7,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "Mine, racing. And nineteen. Slow. Patient. Very close.",
+          "pause": 0.6
+        },
+        {
+          "text": "The watch can only feel a pulse through skin.",
+          "pause": 0.6,
+          "sfx": [
+            "riser_to_next"
+          ]
+        },
+        {
+          "text": "Something under the blanket is holding my wrist.",
+          "pause": 0.6,
+          "sfx": [
+            "hit"
+          ]
+        },
+        {
+          "text": "Its fingers have slid under the strap, right over the sensor.",
+          "pause": 0.6
+        },
+        {
+          "text": "And on the screen, my heartbeat is slowing down to match.",
+          "pause": 1.6,
+          "sfx": [
+            "heartbeat_slow_stop@match"
+          ]
+        }
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 008",
+    "line2": "CLOSED",
+    "line3": "A new file every day"
+  }
+}
