@@ -611,9 +611,744 @@ class EndCard(Scene):
         ctx.restore()
 
 
+# ----------------------------------------------------------------- File 010 scenes
+def rrect(ctx, x, y, w, h, r):
+    r = min(r, w / 2, h / 2)
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -TAU / 4, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, TAU / 4)
+    ctx.arc(x + r, y + h - r, r, TAU / 4, TAU / 2)
+    ctx.arc(x + r, y + r, r, TAU / 2, TAU * 3 / 4)
+    ctx.close_path()
+
+
+def poly(ctx, pts):
+    ctx.move_to(*pts[0])
+    for q in pts[1:]:
+        ctx.line_to(*q)
+    ctx.close_path()
+
+
+class GarageLevel4(Scene):
+    """Concrete parking deck, level 4. The narrator's car in the far corner under a
+    broken, flickering tube light, a phone glowing through the rear window."""
+    has_dynamic = True
+    fog = 0.35
+    push = 0.16
+    focus = (600 / 1080, 0.5)
+    VP = (540, 860)
+    F = 700.0
+
+    def pr(self, X, Y, Z):
+        return (self.VP[0] + self.F * X / Z, self.VP[1] + self.F * Y / Z)
+
+    def quad(self, ctx, a, b, c, d):
+        poly(ctx, [self.pr(*a), self.pr(*b), self.pr(*c), self.pr(*d)])
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#050506")
+        ZB, YC, YF, XL, XR = 8.5, -1.6, 1.2, -4.0, 4.0
+        # floor
+        self.quad(ctx, (XL, YF, 0.9), (XR, YF, 0.9), (XR, YF, ZB), (XL, YF, ZB))
+        ctx.set_source(vgrad(ctx, 0, 960, 0, 1920, [(0, "#2a2b2c", 1), (1, "#141415", 1)]))
+        ctx.fill()
+        # ceiling
+        self.quad(ctx, (XL, YC, 0.9), (XR, YC, 0.9), (XR, YC, ZB), (XL, YC, ZB))
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 730, [(0, "#131314", 1), (1, "#2c2d2e", 1)]))
+        ctx.fill()
+        # side walls
+        self.quad(ctx, (XL, YC, 0.9), (XL, YC, ZB), (XL, YF, ZB), (XL, YF, 0.9))
+        setc(ctx, "#1a1b1c")
+        ctx.fill()
+        self.quad(ctx, (XR, YC, 0.9), (XR, YC, ZB), (XR, YF, ZB), (XR, YF, 0.9))
+        setc(ctx, "#1d1e1f")
+        ctx.fill()
+        # back wall
+        self.quad(ctx, (XL, YC, ZB), (XR, YC, ZB), (XR, YF, ZB), (XL, YF, ZB))
+        setc(ctx, "#2b2c2d")
+        ctx.fill()
+        # open slot in the back wall: the city at night
+        self.quad(ctx, (XL + 0.3, -0.55, ZB), (XR - 0.3, -0.55, ZB), (XR - 0.3, 0.15, ZB), (XL + 0.3, 0.15, ZB))
+        setc(ctx, "#0a1018")
+        ctx.fill()
+        x0, y0 = self.pr(XL + 0.3, -0.55, ZB)
+        x1, y1 = self.pr(XR - 0.3, 0.15, ZB)
+        for _ in range(26):
+            bx = rng.uniform(x0, x1)
+            bw = rng.uniform(8, 26)
+            bh = rng.uniform(10, (y1 - y0) * 0.9)
+            setc(ctx, "#070a0f")
+            ctx.rectangle(bx, y1 - bh, bw, bh)
+            ctx.fill()
+            if rng.random() < 0.6:
+                setc(ctx, "#d9a85a", 0.55)
+                ctx.rectangle(bx + bw * 0.3, y1 - bh * rng.uniform(0.3, 0.9), 2.5, 2.5)
+                ctx.fill()
+        # painted sign on the back wall
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(54)
+        lx, ly = self.pr(-3.2, 0.85, ZB)
+        setc(ctx, "#c9a227", 0.75)
+        ctx.move_to(lx, ly)
+        ctx.show_text("LEVEL 4")
+        # ceiling beams
+        for z in (1.3, 1.9, 2.6, 3.4, 4.3, 5.3, 6.4, 7.5):
+            self.quad(ctx, (XL, YC, z), (XR, YC, z), (XR, YC + 0.32, z + 0.05), (XL, YC + 0.32, z + 0.05))
+            setc(ctx, "#08090a")
+            ctx.fill()
+            self.quad(ctx, (XL, YC + 0.32, z + 0.05), (XR, YC + 0.32, z + 0.05), (XR, YC + 0.32, z + 0.35), (XL, YC + 0.32, z + 0.35))
+            setc(ctx, "#232425")
+            ctx.fill()
+        # stall lines on the floor
+        ctx.set_line_cap(cairo.LINE_CAP_BUTT)
+        for x in (-3.3, -1.0, 0.5, 3.4):
+            a, b = self.pr(x, YF, 1.2), self.pr(x, YF, ZB)
+            setc(ctx, "#cfcabb", 0.16)
+            ctx.set_line_width(5)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        # working light, mid deck, left
+        lx0, ly0 = self.pr(-2.4, YC + 0.34, 3.0)
+        lx1, _ = self.pr(-1.1, YC + 0.34, 3.0)
+        glow(ctx, (lx0 + lx1) / 2, ly0 + 20, 520, "#b9d4c4", 0.16)
+        setc(ctx, "#e6f2ea", 0.9)
+        ctx.rectangle(lx0, ly0, lx1 - lx0, 9)
+        ctx.fill()
+        fx, fy = self.pr(-1.8, YF, 3.2)
+        ctx.save()
+        ctx.translate(fx, fy)
+        ctx.scale(1.0, 0.25)
+        glow(ctx, 0, 0, 420, "#a9c2b4", 0.18)
+        ctx.restore()
+        # near pillar with the big 4
+        self.quad(ctx, (-2.25, YC, 2.6), (-1.65, YC, 2.6), (-1.65, YF, 2.6), (-2.25, YF, 2.6))
+        setc(ctx, "#303132")
+        ctx.fill()
+        self.quad(ctx, (-1.65, YC, 2.6), (-1.65, YC, 3.2), (-1.65, YF, 3.2), (-1.65, YF, 2.6))
+        setc(ctx, "#141516")
+        ctx.fill()
+        px0, py0 = self.pr(-2.25, YC, 2.6)
+        px1, py1 = self.pr(-1.65, YF, 2.6)
+        pw = px1 - px0
+        # hazard stripes at the base
+        ctx.save()
+        ctx.rectangle(px0, py1 - 120, pw, 120)
+        ctx.clip()
+        setc(ctx, "#b58f1c", 0.75)
+        ctx.rectangle(px0, py1 - 120, pw, 120)
+        ctx.fill()
+        setc(ctx, "#0c0c0c", 0.9)
+        for i in range(-4, 8):
+            xx = px0 + i * 44
+            poly(ctx, [(xx, py1), (xx + 22, py1), (xx + 22 + 120, py1 - 120), (xx + 120, py1 - 120)])
+            ctx.fill()
+        ctx.restore()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(190)
+        e = extents(ctx, "4")
+        setc(ctx, "#c9a227", 0.85)
+        ctx.move_to(px0 + pw / 2 - e.width / 2 - e.x_bearing, 760)
+        ctx.show_text("4")
+        # the car, seen from behind, in the far corner
+        self.car(ctx)
+
+    def car(self, ctx):
+        Z = 5.2
+        X0, X1 = 0.9, 3.0
+        bx0, _ = self.pr(X0, 0, Z)
+        bx1, _ = self.pr(X1, 0, Z)
+        _, yb = self.pr(0, 1.2, Z)
+        _, yt = self.pr(0, -0.28, Z)
+        w = bx1 - bx0
+        h = yb - yt
+        self.car_box = (bx0, yt, w, h)
+        cx = (bx0 + bx1) / 2
+        # soft shadow
+        ctx.save()
+        ctx.translate(cx, yb)
+        ctx.scale(1.0, 0.12)
+        glow(ctx, 0, 0, w * 0.75, "#000000", 0.8)
+        ctx.restore()
+        setc(ctx, "#050506")
+        # body
+        ctx.move_to(bx0 + 4, yb - h * 0.08)
+        ctx.line_to(bx0, yb - h * 0.45)
+        ctx.curve_to(bx0 + w * 0.06, yb - h * 0.55, bx0 + w * 0.14, yt + h * 0.12, bx0 + w * 0.26, yt)
+        ctx.line_to(bx1 - w * 0.26, yt)
+        ctx.curve_to(bx1 - w * 0.14, yt + h * 0.12, bx1 - w * 0.06, yb - h * 0.55, bx1, yb - h * 0.45)
+        ctx.line_to(bx1 - 4, yb - h * 0.08)
+        ctx.close_path()
+        ctx.fill()
+        # wheels
+        for wx in (bx0 + w * 0.12, bx1 - w * 0.12 - w * 0.13):
+            rrect(ctx, wx, yb - h * 0.12, w * 0.13, h * 0.12, 6)
+            ctx.fill()
+        # rear window
+        rw = (bx0 + w * 0.2, yt + h * 0.08, w * 0.6, h * 0.3)
+        self.rear_win = rw
+        poly(ctx, [(rw[0] + rw[2] * 0.08, rw[1]), (rw[0] + rw[2] * 0.92, rw[1]),
+                   (rw[0] + rw[2], rw[1] + rw[3]), (rw[0], rw[1] + rw[3])])
+        setc(ctx, "#10161f")
+        ctx.fill()
+        # narrator's head in the driver's seat, lit by the phone
+        hx, hy = rw[0] + rw[2] * 0.3, rw[1] + rw[3] * 0.62
+        glow(ctx, hx + 6, hy + 18, 70, "#8fb6ff", 0.55)
+        setc(ctx, "#020203")
+        ctx.save()
+        ctx.translate(hx, hy)
+        ctx.scale(17, 21)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.rectangle(hx - 32, hy + 14, 64, rw[1] + rw[3] - hy - 14)
+        ctx.fill()
+        # number plate (blank) and tail lights
+        setc(ctx, "#2a2a2a")
+        ctx.rectangle(cx - w * 0.1, yb - h * 0.33, w * 0.2, h * 0.08)
+        ctx.fill()
+        for lx in (bx0 + w * 0.03, bx1 - w * 0.03 - w * 0.16):
+            setc(ctx, "#ff2a1a", 0.9)
+            ctx.rectangle(lx, yb - h * 0.5, w * 0.16, h * 0.07)
+            ctx.fill()
+            glow(ctx, lx + w * 0.08, yb - h * 0.465, 60, "#ff2a1a", 0.35)
+
+    def dynamic(self, ctx, t):
+        # broken tube light over the car: mostly off, stuttering on
+        on = 0.0
+        ph = t * 1.0
+        k = (math.sin(ph * 5.1) + math.sin(ph * 13.7 + 1.1) + math.sin(ph * 2.3 + 0.4))
+        if k > 1.35:
+            on = 0.85
+        elif k > 1.0:
+            on = 0.3
+        lx0, ly0 = self.pr(1.2, -1.6 + 0.34, 4.9)
+        lx1, _ = self.pr(2.7, -1.6 + 0.34, 4.9)
+        setc(ctx, "#3a3d3b")
+        ctx.rectangle(lx0, ly0, lx1 - lx0, 8)
+        ctx.fill()
+        if on > 0:
+            setc(ctx, "#eaf4ee", on)
+            ctx.rectangle(lx0, ly0, (lx1 - lx0) * 0.62, 8)
+            ctx.fill()
+            glow(ctx, (lx0 + lx1) / 2, ly0 + 40, 340, "#c8dcd0", 0.22 * on)
+            bx, by, bw, bh = self.car_box
+            ctx.save()
+            ctx.translate(bx + bw / 2, by + bh)
+            ctx.scale(1.0, 0.2)
+            glow(ctx, 0, 0, 260, "#c8dcd0", 0.10 * on)
+            ctx.restore()
+        # the phone glow breathing inside the car
+        rw = self.rear_win
+        glow(ctx, rw[0] + rw[2] * 0.3, rw[1] + rw[3] * 0.8, 46, "#a8c6ff", 0.25 + 0.08 * math.sin(t * 2.0))
+
+
+class PhoneSuggest(Scene):
+    """Close on the narrator's phone: a blank note filling up, one word at a time,
+    from the middle predictive-text suggestion."""
+    has_dynamic = True
+    fog = 0.15
+    push = 0.07
+    focus = (0.5, 0.5)
+    PX, PY, PW, PH = 230, 300, 620, 1360
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.typed = []
+        for li in self.p.get("type_lines", []):
+            if li < len(timing["lines"]):
+                for w in timing["lines"][li]["words"]:
+                    self.typed.append((w["start"], w["w"], li))
+        self.alts = [("I", "the"), ("and", "my"), ("is", "a"), ("you", "it"), ("so", "we")]
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#06070a", 1), (1, "#020203", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # steering wheel rim behind the phone
+        setc(ctx, "#0d0f13")
+        ctx.set_line_width(70)
+        ctx.arc(540, 1650, 760, math.radians(205), math.radians(335))
+        ctx.stroke()
+        x, y, w, h = self.PX, self.PY, self.PW, self.PH
+        glow(ctx, x + w / 2, y + h * 0.4, 900, "#6f93d6", 0.16)
+        rrect(ctx, x - 14, y - 14, w + 28, h + 28, 86)
+        setc(ctx, "#15171b")
+        ctx.fill()
+        rrect(ctx, x, y, w, h, 72)
+        setc(ctx, "#0b0b0d")
+        ctx.fill()
+        # status bar
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(30)
+        setc(ctx, "#f2f2f2")
+        ctx.move_to(x + 70, y + 74)
+        ctx.show_text("11:52")
+        rrect(ctx, x + w / 2 - 80, y + 30, 160, 46, 23)
+        setc(ctx, "#000000")
+        ctx.fill()
+        setc(ctx, "#f2f2f2", 0.9)
+        rrect(ctx, x + w - 120, y + 52, 50, 24, 6)
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+        ctx.rectangle(x + w - 116, y + 56, 30, 16)
+        ctx.fill()
+        # note header
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        ctx.set_font_size(34)
+        setc(ctx, "#e5b93c")
+        ctx.move_to(x + 44, y + 150)
+        ctx.show_text("< Notes")
+        e = extents(ctx, "Done")
+        ctx.move_to(x + w - 44 - e.x_advance, y + 150)
+        ctx.show_text("Done")
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        ctx.set_font_size(24)
+        setc(ctx, "#8a8a8e")
+        txt = "Today at 11:52 PM"
+        e = extents(ctx, txt)
+        ctx.move_to(x + w / 2 - e.x_advance / 2, y + 205)
+        ctx.show_text(txt)
+        # suggestion bar + keyboard
+        ky = y + 620
+        self.ky = ky
+        setc(ctx, "#1f1f22")
+        rrect(ctx, x, ky, w, h - (ky - y), 72)
+        ctx.fill()
+        ctx.rectangle(x, ky, w, 60)
+        ctx.fill()
+        setc(ctx, "#3a3a3e")
+        for i in (1, 2):
+            ctx.rectangle(x + w * i / 3 - 1, ky + 22, 2, 52)
+            ctx.fill()
+        rows = [10, 9, 7]
+        kw, kh, gap = (w - 40) / 10, 92, 14
+        for r, n in enumerate(rows):
+            ry = ky + 120 + r * (kh + gap)
+            off = (w - n * kw) / 2
+            for i in range(n):
+                rrect(ctx, x + off + i * kw + 5, ry, kw - 10, kh, 10)
+                setc(ctx, "#38383c")
+                ctx.fill()
+        ry = ky + 120 + 3 * (kh + gap)
+        rrect(ctx, x + w * 0.26, ry, w * 0.48, kh, 10)
+        setc(ctx, "#38383c")
+        ctx.fill()
+
+    def wrap(self, ctx, words, maxw):
+        lines, cur = [], ""
+        for wd in words:
+            if wd == "\n":
+                lines.append(cur)
+                cur = ""
+                continue
+            trial = (cur + " " + wd).strip()
+            if extents(ctx, trial).x_advance > maxw and cur:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = trial
+        lines.append(cur)
+        return lines
+
+    def dynamic(self, ctx, t):
+        x, y, w, ky = self.PX, self.PY, self.PW, self.ky
+        done = [(ts, wd, li) for ts, wd, li in self.typed if ts <= t]
+        words, prev = [], None
+        for ts, wd, li in done:
+            if prev is not None and li != prev:
+                words.append("\n")
+            words.append(wd)
+            prev = li
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        ctx.set_font_size(42)
+        lines = self.wrap(ctx, words, w - 90)
+        LH = 56
+        top = y + 280
+        maxn = int((ky - 30 - top) / LH) + 1
+        lines = lines[-maxn:]
+        ly = top
+        setc(ctx, "#f4f4f4")
+        for ln in lines:
+            ctx.move_to(x + 46, ly)
+            ctx.show_text(ln)
+            ly += LH
+        # cursor
+        last = lines[-1] if lines else ""
+        cxp = x + 46 + extents(ctx, last).x_advance + 6
+        if int(t * 2.2) % 2 == 0 or (done and t - done[-1][0] < 0.5):
+            setc(ctx, "#e5b93c")
+            ctx.rectangle(cxp, ly - LH - 34, 4, 44)
+            ctx.fill()
+        # suggestions
+        nxt = next(((ts, wd, li) for ts, wd, li in self.typed if ts > t), None)
+        n_done = len(done)
+        alt = self.alts[n_done % len(self.alts)]
+        mid = nxt[1].strip(".,") if nxt else ""
+        last_tap = done[-1][0] if done else -9
+        tap = max(0.0, 1 - (t - last_tap) / 0.25)
+        cells = [alt[0], mid, alt[1]]
+        for i, txt in enumerate(cells):
+            cx = x + w * (i + 0.5) / 3
+            if i == 1 and tap > 0:
+                setc(ctx, "#5a5a60", 0.85 * tap)
+                rrect(ctx, x + w / 3 + 8, ky + 14, w / 3 - 16, 70, 14)
+                ctx.fill()
+            if not txt:
+                continue
+            ctx.set_font_size(36 if i == 1 else 32)
+            txt2 = '"%s"' % txt if i == 1 else txt
+            e = extents(ctx, txt2)
+            setc(ctx, "#ffffff" if i == 1 else "#c8c8cc")
+            ctx.move_to(cx - e.x_advance / 2, ky + 62)
+            ctx.show_text(txt2)
+        # thumb (silhouette) hovering over the middle suggestion, dipping on each tap
+        dip = 18 * tap
+        tx, ty = x + w * 0.5 + 18, ky + 70 + dip
+        setc(ctx, "#000000", 0.97)
+        ctx.save()
+        ctx.translate(tx, ty)
+        ctx.rotate(math.radians(-24))
+        ctx.move_to(-44, 40)
+        ctx.curve_to(-44, -14, 44, -14, 44, 40)
+        ctx.curve_to(52, 200, 70, 330, 96, 470)
+        ctx.line_to(-80, 520)
+        ctx.curve_to(-62, 360, -46, 200, -44, 40)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+        ctx.save()
+        ctx.translate(tx + 280, ty + 720)
+        ctx.rotate(math.radians(-30))
+        ctx.scale(250, 360)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        # fingertips curling around the left edge
+        for i in range(4):
+            fy = y + 760 + i * 104
+            ctx.save()
+            ctx.translate(x + 4, fy)
+            ctx.scale(34, 44)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+
+
+class RideshareMirror(Scene):
+    """From the back seat of a ride at night: the driver's silhouette, his eyes in the
+    rear-view mirror flicking to the empty seat beside the narrator."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.10
+    focus = (0.5, 0.52)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        self.glance0 = self.word_time("glancing", default=(lines[-1]["start"] if lines else 0.0))
+        self.lights = [(i * 1.15 + self.rng.uniform(0, 0.5), self.rng.choice([-1, 1])) for i in range(40)]
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#030304")
+        # windshield
+        self.ws = [(150, 330), (930, 330), (1060, 860), (20, 860)]
+        poly(ctx, self.ws)
+        ctx.set_source(vgrad(ctx, 0, 330, 0, 860, [(0, "#0b111b", 1), (0.62, "#1a2130", 1), (1, "#0d0f14", 1)]))
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        VPx, VPy = 540, 640
+        # road outside the windshield
+        ctx.save()
+        poly(ctx, self.ws)
+        ctx.clip()
+        setc(ctx, "#07080a")
+        poly(ctx, [(VPx - 8, VPy), (VPx + 8, VPy), (1200, 900), (-120, 900)])
+        ctx.fill()
+        for i in range(8):
+            z = ((i * 0.6 - t * 1.6) % 4.8) + 0.25
+            yy = VPy + 300 / z
+            ln = 60 / z
+            setc(ctx, "#d6c79a", min(0.7, 0.9 / z))
+            ctx.set_line_width(max(2, 14 / z))
+            ctx.move_to(VPx, yy)
+            ctx.line_to(VPx, yy + ln)
+            ctx.stroke()
+        for t0, side in self.lights:
+            z = 5.0 - (t - t0) * 2.2
+            if 0.35 < z < 5.0:
+                lx = VPx + side * 520 / z
+                ly = VPy - 260 / z
+                glow(ctx, lx, ly, 60 + 260 / z, "#ffa64d", min(0.6, 0.5 / z + 0.1))
+        ctx.restore()
+        # dashboard
+        setc(ctx, "#050506")
+        poly(ctx, [(0, 800), (1080, 800), (1080, 1920), (0, 1920)])
+        ctx.fill()
+        glow(ctx, 330, 860, 90, "#6fb2ff", 0.18)
+        glow(ctx, 760, 1000, 700, "#4a5a78", 0.10)
+        # front seats: passenger headrest (right), driver (left)
+        setc(ctx, "#101216")
+        rrect(ctx, 660, 650, 230, 230, 60)
+        ctx.fill()
+        rrect(ctx, 600, 860, 360, 900, 80)
+        ctx.fill()
+        # driver: head, neck, shoulders
+        setc(ctx, "#010101")
+        ctx.save()
+        ctx.translate(340, 690)
+        ctx.scale(112, 138)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.rectangle(285, 780, 110, 120)
+        ctx.fill()
+        ctx.move_to(80, 1700)
+        ctx.curve_to(70, 1000, 160, 900, 340, 880)
+        ctx.curve_to(520, 900, 610, 1000, 600, 1700)
+        ctx.close_path()
+        ctx.fill()
+        # passing light sweeps through the cabin
+        for t0, side in self.lights:
+            z = 5.0 - (t - t0) * 2.2
+            if 0.0 < z < 0.6:
+                k = 1 - z / 0.6
+                sx = 540 + side * (100 + 900 * k)
+                ctx.save()
+                ctx.rectangle(0, 860, W, 1060)
+                ctx.clip()
+                glow(ctx, sx, 1350, 520, "#ff9a3c", 0.10 * math.sin(math.pi * k))
+                ctx.restore()
+        # rear-view mirror with the driver's eyes
+        mx, my, mw, mh = 395, 360, 290, 118
+        setc(ctx, "#050506")
+        ctx.rectangle(mx + mw / 2 - 8, 300, 16, 70)
+        ctx.fill()
+        rrect(ctx, mx - 10, my - 10, mw + 20, mh + 20, 30)
+        ctx.fill()
+        rrect(ctx, mx, my, mw, mh, 24)
+        setc(ctx, "#2a2520")
+        ctx.fill()
+        ctx.save()
+        rrect(ctx, mx, my, mw, mh, 24)
+        ctx.clip()
+        ctx.set_source(rgrad(mx + mw / 2, my + mh / 2, 10, mw * 0.7, [(0, "#4a3a2c", 1), (1, "#120e0b", 1)]))
+        ctx.paint()
+        # look direction: 0 = at the road, 1 = at the empty seat (screen right)
+        look = 0.0
+        if t >= self.glance0:
+            ph = (t - self.glance0) % 2.6
+            look = ramp(ph, 0.0, 0.25) * (1 - ramp(ph, 1.6, 1.9))
+        blink = 1.0
+        if 0.9 < (t % 4.3) < 1.0:
+            blink = 0.15
+        for ex in (mx + mw * 0.34, mx + mw * 0.66):
+            ey = my + mh * 0.52
+            setc(ctx, "#d8cbb6", 0.9)
+            ctx.save()
+            ctx.translate(ex, ey)
+            ctx.scale(30, 13 * blink)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+            setc(ctx, "#0a0806")
+            ctx.arc(ex - 4 + 18 * look, ey + 1, 9 * min(1, blink * 1.2), 0, TAU)
+            ctx.fill()
+            # brow, pulled down when he looks
+            setc(ctx, "#0e0b08")
+            ctx.set_line_width(7)
+            ctx.move_to(ex - 32, ey - 24 + 6 * look)
+            ctx.line_to(ex + 30, ey - 26 + (2 if ex < mx + mw / 2 else 9) * look)
+            ctx.stroke()
+        ctx.restore()
+        # the empty seat beside the narrator (bottom right), with its belt hanging
+        setc(ctx, "#15171c")
+        rrect(ctx, 640, 1560, 520, 420, 60)
+        ctx.fill()
+        setc(ctx, "#1d1f26")
+        rrect(ctx, 700, 1500, 460, 120, 40)
+        ctx.fill()
+        setc(ctx, "#2a2c33")
+        ctx.set_line_width(26)
+        ctx.move_to(1040, 1180)
+        ctx.curve_to(1000, 1380, 960, 1480, 900, 1620)
+        ctx.stroke()
+        # the seat cushion is pressed down, as if someone is sitting there
+        sink = ramp(t, self.glance0 + 1.2, self.glance0 + 3.0)
+        if sink > 0:
+            ctx.save()
+            ctx.translate(880, 1570)
+            ctx.scale(1.0, 0.28)
+            glow(ctx, 0, 0, 170, "#000000", 0.9 * sink)
+            ctx.restore()
+
+
+class PorchTwoShadows(Scene):
+    """The sister's front door at night, porch light on. The narrator's shadow falls on
+    the door from the streetlight behind her. Her text appears; then a second shadow."""
+    has_dynamic = True
+    fog = 0.3
+    push = 0.12
+    focus = (540 / 1080, 860 / 1920)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        self.t_type = self.word_time("I'm", line=1 if len(lines) > 1 else None, default=self.line_start(1))
+        self.t_second = self.line_start(2)
+        self.t_change = self.word_time("We're", line=2 if len(lines) > 2 else None, default=self.line_start(2) + 1.0)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        # siding
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#0d1016", 1), (0.6, "#1a1f27", 1), (1, "#0a0c10", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        setc(ctx, "#05070a", 0.6)
+        ctx.set_line_width(3)
+        for yy in range(240, 1420, 46):
+            ctx.move_to(0, yy)
+            ctx.line_to(W, yy)
+            ctx.stroke()
+        # porch floor and steps
+        ctx.set_source(vgrad(ctx, 0, 1400, 0, 1920, [(0, "#1d1a16", 1), (1, "#0a0908", 1)]))
+        ctx.rectangle(0, 1400, W, 520)
+        ctx.fill()
+        setc(ctx, "#070605", 0.8)
+        for yy in (1520, 1660, 1800):
+            ctx.rectangle(0, yy, W, 8)
+            ctx.fill()
+        # door frame and door
+        dx, dy, dw, dh = 330, 500, 420, 900
+        self.door = (dx, dy, dw, dh)
+        setc(ctx, "#e4ddd0")
+        ctx.rectangle(dx - 34, dy - 34, dw + 68, dh + 34)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, dy, 0, dy + dh, [(0, "#4a2a22", 1), (1, "#2c1813", 1)]))
+        ctx.rectangle(dx, dy, dw, dh)
+        ctx.fill()
+        setc(ctx, "#1d0f0b", 0.7)
+        ctx.set_line_width(6)
+        for (px, py, pw, ph) in ((dx + 40, dy + 260, 150, 260), (dx + dw - 190, dy + 260, 150, 260),
+                                 (dx + 40, dy + 580, 150, 260), (dx + dw - 190, dy + 580, 150, 260)):
+            ctx.rectangle(px, py, pw, ph)
+            ctx.stroke()
+        # small lit window in the door: she's up
+        lit_window(ctx, dx + 90, dy + 60, dw - 180, 150, inner="#f6cf7d", outer="#b4722a", bars=False)
+        setc(ctx, "#2c1813")
+        ctx.rectangle(dx + dw / 2 - 4, dy + 60, 8, 150)
+        ctx.fill()
+        # knob
+        setc(ctx, "#c9a45a")
+        ctx.arc(dx + dw - 60, dy + 520, 16, 0, TAU)
+        ctx.fill()
+        # porch light (left of the door)
+        lx, ly = 200, 640
+        glow(ctx, lx, ly, 420, "#ffcf7a", 0.28)
+        setc(ctx, "#0b0a08")
+        ctx.rectangle(lx - 30, ly - 70, 60, 16)
+        ctx.fill()
+        rrect(ctx, lx - 26, ly - 54, 52, 92, 8)
+        setc(ctx, "#ffe3a6")
+        ctx.fill()
+        setc(ctx, "#0b0a08")
+        ctx.set_line_width(4)
+        rrect(ctx, lx - 26, ly - 54, 52, 92, 8)
+        ctx.stroke()
+        ctx.move_to(lx, ly - 54)
+        ctx.line_to(lx, ly + 38)
+        ctx.stroke()
+        # moths
+        for _ in range(5):
+            setc(ctx, "#2a2418", 0.8)
+            ctx.arc(lx + rng.uniform(-90, 90), ly + rng.uniform(-110, 80), 3, 0, TAU)
+            ctx.fill()
+        # potted plant silhouette right
+        setc(ctx, "#050605")
+        ctx.rectangle(860, 1300, 120, 110)
+        ctx.fill()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for i in range(9):
+            a = math.radians(-150 + i * 15)
+            ctx.set_line_width(12)
+            ctx.move_to(920, 1300)
+            ctx.line_to(920 + math.cos(a) * 170, 1300 + math.sin(a) * 200)
+            ctx.stroke()
+
+    def shadow(self, ctx, cx, top, h, a, lean=0.0, tall=1.0):
+        ctx.save()
+        dx, dy, dw, dh = self.door
+        ctx.rectangle(dx - 34, dy - 34, dw + 68, 1420 - dy + 34)
+        ctx.rectangle(0, 1400, self.W, 520)
+        ctx.clip()
+        ctx.translate(cx, top + h * 1.6)
+        ctx.transform(cairo.Matrix(1, 0, lean, 1, 0, 0))
+        ctx.scale(1.0, tall)
+        ctx.translate(-cx, -(top + h * 1.6))
+        figure(ctx, cx, top, h, col="#000000", a=a)
+        ctx.rectangle(cx - 0.12 * h, top + h * 1.38, 0.24 * h, 900)
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        # narrator's shadow on the door
+        self.shadow(ctx, 520, 700, 420, 0.55)
+        # the second one: taller, right behind her, leaning in
+        k = ramp(t, self.t_second, self.t_second + 0.5)
+        if k > 0:
+            self.shadow(ctx, 600, 470, 520, 0.62 * k, lean=-0.06, tall=1.0)
+        # her phone: the message she is typing
+        if t < self.t_type - 0.2:
+            return
+        a = ramp(t, self.t_type - 0.2, self.t_type + 0.1)
+        bx, by, bw, bh = 170, 250, 740, 220
+        rrect(ctx, bx, by, bw, bh, 36)
+        setc(ctx, "#0b0b0d", 0.92 * a)
+        ctx.fill()
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(28)
+        setc(ctx, "#9a9aa0", a)
+        ctx.move_to(bx + 36, by + 52)
+        ctx.show_text("To: Sis")
+        changed = t >= self.t_change
+        glitch = 0 <= t - self.t_change < 0.22
+        txt = "We're here." if changed else "I'm here."
+        ctx.set_font_size(52)
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        e = extents(ctx, txt)
+        pw = e.x_advance + 70
+        px = bx + bw - 36 - pw
+        py = by + 80
+        rrect(ctx, px, py, pw, 100, 46)
+        setc(ctx, "#2f6fe0" if not changed else "#3a76e6", a)
+        ctx.fill()
+        if glitch:
+            setc(ctx, "#ff3b30", 0.7)
+            ctx.move_to(px + 35 + 6, py + 68)
+            ctx.show_text(txt)
+        setc(ctx, "#ffffff", a)
+        ctx.move_to(px + 35, py + 68)
+        ctx.show_text(txt)
+        if changed:
+            ctx.set_font_size(24)
+            ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            setc(ctx, "#9a9aa0", ramp(t, self.t_change + 0.6, self.t_change + 1.0))
+            ctx.move_to(px + pw - 110, py + 136)
+            ctx.show_text("Delivered")
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
+    "garage_level4": GarageLevel4,
+    "phone_suggest": PhoneSuggest,
+    "rideshare_mirror": RideshareMirror,
+    "porch_two_shadows": PorchTwoShadows,
     "end_card": EndCard,
 }

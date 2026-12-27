@@ -13,5 +13,21 @@
     ],
     "buffer_post_id": "6b242263d03bb74d1f13ca90",
     "posted_for": "2026-12-17T19:00:00-06:00"
+  },
+  {
+    "file_no": 10,
+    "date": "2026-12-27",
+    "title": "My Phone Keeps Autocorrecting \"I'm Home\" to \"We're Home\"",
+    "subgenre": "text messages / phone",
+    "premise": "Predictive text keeps suggesting words the narrator never typed, all about her and then about her sister.",
+    "twist": "She flees to her sister's house to warn her; at the door her text 'I'm here' autocorrects to 'We're here'. She brought it with her.",
+    "scenes": [
+      "garage_level4",
+      "phone_suggest",
+      "rideshare_mirror",
+      "porch_two_shadows"
+    ],
+    "buffer_post_id": "6b31a44f463a1e36789ddaf0",
+    "posted_for": "2026-12-27T19:00:00-06:00"
   }
 ]
