@@ -29,5 +29,21 @@
     ],
     "buffer_post_id": "6b31a44f463a1e36789ddaf0",
     "posted_for": "2026-12-27T19:00:00-06:00"
+  },
+  {
+    "file_no": 11,
+    "date": "2026-12-28",
+    "title": "Every Night, a Campfire Appears a Little Closer to My Fire Tower",
+    "subgenre": "cabin / woods (fire lookout)",
+    "premise": "A lone fire lookout radios in the bearing and distance of a campfire that appears closer to the tower each night; a crew member loses his radio at the first site.",
+    "twist": "The thing at the fire has the lost radio and has been navigating by her reports. When she goes silent, her radio clicks on and something practicing her voice reports 'Tower Eleven. Distance... zero.' It's outside the glass.",
+    "scenes": [
+      "tower_ridge",
+      "fire_binoculars",
+      "tower_stairs_down",
+      "radio_dark"
+    ],
+    "buffer_post_id": "6b32a2bb61da62bb5d1fe30e",
+    "posted_for": "2026-12-28T13:00:00-06:00"
   }
 ]

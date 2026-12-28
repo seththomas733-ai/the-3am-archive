@@ -1342,6 +1342,864 @@ class PorchTwoShadows(Scene):
             ctx.show_text("Delivered")
 
 
+
+# ----------------------------------------------------------------- File 011 scenes
+def campfire(ctx, x, y, s, t, a=1.0, seed=0.0, glow_r=None):
+    """Campfire with its base centred at (x, y); s = flame height in px."""
+    if a <= 0.002:
+        return
+    fl = 0.86 + 0.14 * math.sin(t * 9.1 + seed) * math.sin(t * 5.3 + seed * 2.1)
+    glow(ctx, x, y - s * 0.3, (glow_r or s * 6.5) * fl, "#ff7a1f", 0.30 * a)
+    glow(ctx, x, y - s * 0.35, s * 2.0 * fl, "#ffb24a", 0.55 * a)
+    if s > 14:
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        setc(ctx, "#1c0e06", a)
+        ctx.set_line_width(max(2.0, s * 0.17))
+        ctx.move_to(x - s * 0.75, y + s * 0.06)
+        ctx.line_to(x + s * 0.6, y - s * 0.12)
+        ctx.stroke()
+        ctx.move_to(x + s * 0.75, y + s * 0.06)
+        ctx.line_to(x - s * 0.6, y - s * 0.12)
+        ctx.stroke()
+    tongues = [(-0.3, 0.72, "#ff5f14"), (0.28, 0.66, "#ff7420"), (0.0, 1.0, "#ff9a2e"), (0.02, 0.6, "#ffd36a")]
+    for i, (dx, hh, col) in enumerate(tongues):
+        h = s * hh * (0.84 + 0.2 * math.sin(t * (10.7 + i * 3.1) + seed + i * 1.3))
+        w = s * (0.3 if i < 3 else 0.17)
+        sway = s * 0.13 * math.sin(t * (6.1 + i * 0.9) + seed * 1.7 + i)
+        bx = x + dx * s
+        ctx.move_to(bx - w, y)
+        ctx.curve_to(bx - w * 1.05, y - h * 0.45, bx + sway - w * 0.25, y - h * 0.72, bx + sway, y - h)
+        ctx.curve_to(bx + sway + w * 0.25, y - h * 0.72, bx + w * 1.05, y - h * 0.45, bx + w, y)
+        ctx.close_path()
+        setc(ctx, col, a)
+        ctx.fill()
+
+
+def conifer(ctx, x, base, h, col, a=1.0):
+    setc(ctx, col, a)
+    w = h * 0.3
+    for i in range(4):
+        ty = base - h * 0.22 * i
+        tw = w * (1 - i * 0.2)
+        ctx.move_to(x - tw, ty)
+        ctx.line_to(x, ty - h * 0.42)
+        ctx.line_to(x + tw, ty)
+        ctx.close_path()
+        ctx.fill()
+    ctx.rectangle(x - h * 0.025, base - 2, h * 0.05, h * 0.07)
+    ctx.fill()
+
+
+def profile_path(ctx, fn, x0, x1, ybot, step=12):
+    ctx.move_to(x0, ybot)
+    x = x0
+    while x <= x1:
+        ctx.line_to(x, fn(x))
+        x += step
+    ctx.line_to(x1, fn(x1))
+    ctx.line_to(x1, ybot)
+    ctx.close_path()
+
+
+class TowerRidge(Scene):
+    """Night panorama: the narrator's fire lookout on the right-hand summit, the valley,
+    the creek and the far ridge. A campfire on the far ridge; each night it is lower
+    and closer. Radio rings leave the cab when it is called in; dawn finds nothing."""
+    has_dynamic = True
+    fog = 0.3
+    vignette = 0.7
+    FIRES = [(262, 748, 7), (372, 1000, 12), (452, 1452, 23)]
+    TOWER = (812, 1066, 600)          # cx, base y, leg height
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_n1 = self.word_time("campfire", line=0, default=1.0)
+        self.t_radio = self.word_time("radio", line=3, default=self.line_start(3))
+        self.t_dawn = self.line_start(4)
+        self.t_dawn_end = self.line_start(5)
+        self.t_n2 = self.word_time("second", line=5, default=self.line_start(5))
+        self.t_n3 = self.word_time("third", line=5, default=self.line_start(5) + 2.0)
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        return 1.0 + 0.1 * k, 0.5 - 0.03 * k, 0.5 + 0.035 * k
+
+    @staticmethod
+    def far_ridge(x):
+        return 742 + 0.00055 * (x - 230) ** 2 + 10 * math.sin(x * 0.03) + 6 * math.sin(x * 0.071 + 1)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1300, [(0, "#020409", 1), (0.5, "#08101e", 1), (1, "#111c30", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        for _ in range(190):
+            x, y = rng.uniform(0, W), rng.uniform(0, 760)
+            setc(ctx, "#dfe8f5", rng.uniform(0.12, 0.7))
+            ctx.arc(x, y, rng.uniform(0.7, 2.0), 0, TAU)
+            ctx.fill()
+        moon(ctx, 165, 455, 30)
+        # back range, hazy
+        profile_path(ctx, lambda x: 676 - 38 * math.sin(x * 0.006 + 0.4) - 16 * math.sin(x * 0.019 + 2), 0, W, H)
+        setc(ctx, "#0e1828")
+        ctx.fill()
+        # far ridge: crest at upper left, face falling to the creek
+        profile_path(ctx, self.far_ridge, 0, W, H, 8)
+        ctx.set_source(vgrad(ctx, 0, 720, 0, 1380, [(0, "#0b121e", 1), (1, "#060a10", 1)]))
+        ctx.fill()
+        for _ in range(420):
+            x = rng.uniform(0, W)
+            y0 = self.far_ridge(x)
+            y = rng.uniform(y0 + 6, 1360)
+            hh = 14 + (y - 740) * 0.035
+            conifer(ctx, x, y, hh * rng.uniform(0.8, 1.3), "#04070b", rng.uniform(0.6, 1.0))
+        for x in range(0, W, 9):
+            conifer(ctx, x + rng.uniform(-4, 4), self.far_ridge(x) + 4, rng.uniform(12, 22), "#05080d")
+        # creek
+        creek = lambda x: 1352 - 26 * math.sin(x * 0.006 + 0.6) - 10 * math.sin(x * 0.017)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(0, creek(0))
+        for x in range(0, W + 10, 10):
+            ctx.line_to(x, creek(x))
+        setc(ctx, "#2a3c58", 0.9)
+        ctx.set_line_width(16)
+        ctx.stroke_preserve()
+        setc(ctx, "#6f88aa", 0.5)
+        ctx.set_line_width(4)
+        ctx.stroke()
+        for _ in range(26):
+            x = rng.uniform(40, W - 40)
+            setc(ctx, "#c9d8ec", rng.uniform(0.25, 0.6))
+            ctx.rectangle(x, creek(x) - 2, rng.uniform(6, 18), 2.5)
+            ctx.fill()
+        # near slope: our mountain, rising to the summit on the right
+        cx, base, hgt = self.TOWER
+        pts = [(0, 1392), (180, 1405), (330, 1398), (520, 1372), (600, 1300), (660, 1205),
+               (720, 1120), (775, base + 2), (850, base - 2), (930, base + 10), (1000, 1090), (W, 1120), (W, H), (0, H)]
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 1050, 0, H, [(0, "#070a10", 1), (1, "#020305", 1)]))
+        ctx.fill()
+        for _ in range(60):
+            x = rng.uniform(560, W)
+            ytop = 1100 + max(0, 640 - x) * 1.2
+            y = rng.uniform(max(ytop, 1150), 1700)
+            if abs(x - cx) < 140 and y < 1200:
+                continue
+            conifer(ctx, x, y, rng.uniform(50, 95), "#020305")
+        for x, y, hh in ((548, 1372, 70), (585, 1350, 88), (520, 1398, 60)):
+            conifer(ctx, x, y, hh, "#020305")
+        for x in list(range(-20, 300, 46)) + list(range(600, W + 40, 52)):
+            conifer(ctx, x, rng.uniform(1640, 1760), rng.uniform(150, 230), "#010203")
+        self.draw_tower(ctx)
+
+    def draw_tower(self, ctx):
+        cx, base, hgt = self.TOWER
+        top = base - hgt
+        bw, tw = 112, 62
+        col = "#030407"
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        setc(ctx, col)
+        n = 7
+        lx = lambda y, s: cx + s * (tw + (bw - tw) * (y - top) / hgt)
+        ctx.set_line_width(8)
+        for s in (-1, 1):
+            ctx.move_to(cx + s * bw, base)
+            ctx.line_to(cx + s * tw, top)
+            ctx.stroke()
+        ctx.set_line_width(4)
+        for i in range(n + 1):
+            y = top + hgt * i / n
+            ctx.move_to(lx(y, -1), y)
+            ctx.line_to(lx(y, 1), y)
+            ctx.stroke()
+        ctx.set_line_width(2.6)
+        for i in range(n):
+            y0, y1 = top + hgt * i / n, top + hgt * (i + 1) / n
+            ctx.move_to(lx(y0, -1), y0)
+            ctx.line_to(lx(y1, 1), y1)
+            ctx.move_to(lx(y0, 1), y0)
+            ctx.line_to(lx(y1, -1), y1)
+            ctx.stroke()
+        # switchback stairs, faintly lit by the cab
+        for i in range(n):
+            y0, y1 = top + hgt * i / n + 6, top + hgt * (i + 1) / n - 4
+            s = 1 if i % 2 else -1
+            setc(ctx, "#2a2116", 0.55 * (1 - i / n))
+            ctx.set_line_width(3)
+            ctx.move_to(lx(y0, s) - s * 14, y0)
+            ctx.line_to(lx(y1, -s) + s * 14, y1)
+            ctx.stroke()
+        # catwalk and railing
+        setc(ctx, col)
+        ctx.rectangle(cx - 112, top - 8, 224, 12)
+        ctx.fill()
+        ctx.set_line_width(3)
+        ctx.move_to(cx - 112, top - 46)
+        ctx.line_to(cx + 112, top - 46)
+        ctx.stroke()
+        for x in range(int(cx - 112), int(cx + 113), 28):
+            ctx.move_to(x, top - 46)
+            ctx.line_to(x, top - 4)
+            ctx.stroke()
+        # the glass cab, lantern lit
+        cw, ch = 164, 112
+        x0, y0 = cx - cw / 2, top - 8 - ch
+        glow(ctx, cx, y0 + ch * 0.5, 360, "#ffb45a", 0.16)
+        ctx.set_source(rgrad(cx, y0 + ch * 0.55, 6, cw * 0.75, [(0, "#ffe2a4", 1), (0.6, "#f0a64c", 1), (1, "#a8601f", 1)]))
+        ctx.rectangle(x0, y0, cw, ch)
+        ctx.fill()
+        setc(ctx, col)
+        ctx.set_line_width(5)
+        for i in range(5):
+            xx = x0 + cw * i / 4
+            ctx.move_to(xx, y0)
+            ctx.line_to(xx, y0 + ch)
+            ctx.stroke()
+        ctx.rectangle(x0, y0 + ch * 0.72, cw, ch * 0.28)
+        ctx.fill()
+        # narrator at the window
+        figure(ctx, cx + 30, y0 + ch * 0.2, 54, col, thin=0.9)
+        # railing again in front of the glass
+        ctx.set_line_width(3)
+        ctx.move_to(cx - 112, top - 46)
+        ctx.line_to(cx + 112, top - 46)
+        ctx.stroke()
+        # roof and antenna
+        ctx.move_to(x0 - 26, y0 + 4)
+        ctx.line_to(cx, y0 - 52)
+        ctx.line_to(x0 + cw + 26, y0 + 4)
+        ctx.close_path()
+        ctx.fill()
+        ctx.set_line_width(3)
+        ctx.move_to(cx, y0 - 50)
+        ctx.line_to(cx, y0 - 118)
+        ctx.stroke()
+        self.antenna = (cx, y0 - 118)
+
+    def dynamic(self, ctx, t):
+        # dawn: the sky greys a little, the fire is gone
+        k = ramp(t, self.t_dawn, self.t_dawn + 1.2) * (1 - ramp(t, self.t_dawn_end - 1.0, self.t_dawn_end + 0.2))
+        if k > 0.002:
+            ctx.set_source(vgrad(ctx, 0, 0, 0, 1500, [(0, "#3a4660", 0.08 * k), (0.45, "#5a6680", 0.3 * k),
+                                                      (0.7, "#5a6680", 0.16 * k), (1, "#5a6680", 0)]))
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+        a1 = ramp(t, self.t_n1, self.t_n1 + 0.6) * (1 - ramp(t, self.t_dawn, self.t_dawn + 0.6))
+        a2 = ramp(t, self.t_n2, self.t_n2 + 0.4) * (1 - ramp(t, self.t_n3, self.t_n3 + 0.4))
+        a3 = ramp(t, self.t_n3, self.t_n3 + 0.4)
+        for (x, y, s), a, sd in zip(self.FIRES, (a1, a2, a3), (0.3, 1.9, 3.7)):
+            campfire(ctx, x, y, s, t, a, sd)
+        # radio rings from the antenna while it is being called in
+        if self.t_radio <= t < self.t_dawn:
+            ax, ay = self.antenna
+            lt = t - self.t_radio
+            for j in range(4):
+                p = (lt - j * 0.55) % 2.2
+                if lt - j * 0.55 < 0:
+                    continue
+                r = 16 + p * 110
+                setc(ctx, "#cfe3ff", 0.45 * (1 - p / 2.2))
+                ctx.set_line_width(3)
+                ctx.arc(ax, ay, r, math.radians(200), math.radians(340))
+                ctx.stroke()
+
+
+class FireBinoculars(Scene):
+    """Binocular view across the creek: the campfire on the near bank and the long,
+    seated shape beside it, knees up past its shoulders, facing the tower."""
+    has_dynamic = True
+    fog = 0.12
+    vignette = 0.5
+    push = 0.1
+    focus = (0.52, 0.47)
+    FIRE = (420, 960)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        m = np.zeros((H, W), np.uint8)
+        cy = int(H * 0.47)
+        for cx in (int(W * 0.31), int(W * 0.69)):
+            cv2.circle(m, (cx, cy), 400, 255, -1, cv2.LINE_AA)
+        m = cv2.GaussianBlur(m, (0, 0), 14)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        d = np.minimum(np.hypot(xx - W * 0.31, yy - cy), np.hypot(xx - W * 0.69, yy - cy)) / 400.0
+        ring = np.clip(1.25 - d * d * 0.55, 0, 1)
+        self.post_mask = (m.astype(np.float32) * ring).astype(np.uint8)
+        self.t_face = self.word_time("facing", default=self.dur * 0.7)
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        z += 0.04
+        fx += 0.006 * math.sin(t * 1.3) + 0.003 * math.sin(t * 3.7)
+        fy += 0.005 * math.sin(t * 1.1 + 1) + 0.002 * math.sin(t * 4.3)
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fx, fy = self.FIRE
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#04050a", 1), (0.5, "#07080c", 1), (1, "#0c0806", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # creek behind them
+        setc(ctx, "#1a2536", 0.9)
+        ctx.rectangle(0, 792, W, 30)
+        ctx.fill()
+        for _ in range(30):
+            x = rng.uniform(0, W)
+            setc(ctx, "#8fa6c4", rng.uniform(0.15, 0.4))
+            ctx.rectangle(x, 800 + rng.uniform(0, 14), rng.uniform(8, 26), 2)
+            ctx.fill()
+        # far bank and trunks, warm on the side facing the fire
+        setc(ctx, "#050608")
+        ctx.rectangle(0, 500, W, 296)
+        ctx.fill()
+        for _ in range(14):
+            x = rng.uniform(80, W - 60)
+            w = rng.uniform(22, 60)
+            ctx.set_source(vgrad(ctx, x, 0, x + w, 0, [(0, "#24140a" if x > fx else "#060506", 1),
+                                                         (1, "#060506" if x > fx else "#24140a", 1)]))
+            ctx.rectangle(x, 470, w, 330)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, 470, 0, 560, [(0, "#000000", 1), (1, "#000000", 0)]))
+            ctx.rectangle(x, 470, w, 90)
+            ctx.fill()
+        # the near bank
+        ctx.set_source(vgrad(ctx, 0, 820, 0, 1400, [(0, "#120c08", 1), (1, "#070504", 1)]))
+        ctx.rectangle(0, 820, W, 1100)
+        ctx.fill()
+        ctx.set_source(rgrad(fx, fy, 10, 520, [(0, "#7a3a12", 0.75), (0.4, "#3a1c0b", 0.4), (1, "#000000", 0)]))
+        ctx.rectangle(0, 810, W, 750)
+        ctx.fill()
+        for _ in range(40):
+            x, y = rng.uniform(0, W), rng.uniform(850, 1360)
+            setc(ctx, "#050302", 0.7)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(rng.uniform(8, 22), rng.uniform(3, 7))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+        # its shadow, thrown away from the fire
+        setc(ctx, "#000000", 0.6)
+        ctx.save()
+        ctx.translate(830, 994)
+        ctx.scale(240, 30)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        self.sitter(ctx, "#ff8a36", 0.42, -3)
+        self.sitter(ctx, "#030203", 1.0, 0)
+
+    def sitter(self, ctx, col, a, dx):
+        """Crouched on the ground facing us: shins up in front of the body, knees
+        level with its shoulders, arms long enough to rest its hands flat on the dirt."""
+        cx, ground = 650 + dx, 984
+        h = 250
+        top = ground - 1.28 * h
+        info = figure(ctx, cx, top, h, col, a=a, thin=0.78, neck=0.06, tilt=6, shoulders=1.05)
+        sy = info["shoulder_y"]
+        setc(ctx, col, a)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        sw = 0.17 * h * 0.78 * 1.05
+        for s in (-1, 1):
+            # shins, seen from the front, knees jutting up past the shoulders
+            kx, ky = cx + s * 30, sy - 10
+            ctx.set_line_width(30)
+            ctx.move_to(kx, ky)
+            ctx.line_to(cx + s * 36, ground - 8)
+            ctx.stroke()
+            ctx.arc(kx, ky, 19, 0, TAU)
+            ctx.fill()
+            # feet
+            ctx.save()
+            ctx.translate(cx + s * 40, ground - 4)
+            ctx.scale(30, 11)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+            # long arms hanging outside the knees, hands flat on the ground
+            sh = (cx + s * (sw - 6), sy + 10)
+            elb = (cx + s * (sw + 30), sy + 120)
+            wr = (cx + s * (sw + 44), ground - 22)
+            ctx.set_line_width(14)
+            ctx.move_to(*sh)
+            ctx.line_to(*elb)
+            ctx.set_line_width(11)
+            ctx.line_to(*wr)
+            ctx.stroke()
+            ctx.set_line_width(5)
+            for j in range(5):
+                ang = math.radians(90 + s * (-40 + j * 22))
+                ctx.move_to(wr[0], wr[1] + 6)
+                ctx.line_to(wr[0] + math.cos(ang) * 46 * s * 0.0 + s * (j - 1) * 12, wr[1] + 26 + abs(j - 2) * -3)
+                ctx.stroke()
+        self.head = info["head"]
+
+    def dynamic(self, ctx, t):
+        fx, fy = self.FIRE
+        campfire(ctx, fx, fy, 74, t, 1.0, 1.2, glow_r=420)
+        k = ramp(t, self.t_face, self.t_face + 0.5)
+        if k > 0:
+            hx, hy, hrx, hry = self.head
+            for ex in (-8, 8):
+                glow(ctx, hx + ex, hy + 2, 7, "#ffd9a8", 0.85 * k)
+
+
+class TowerStairsDown(Scene):
+    """Straight down the middle of the tower from the catwalk: the switchback stairs
+    narrowing to the ground, the fire at the bottom, the thing beside it with the
+    crew's radio held to its head. The lantern goes off; then the fire does."""
+    has_dynamic = True
+    fog = 0.15
+    vignette = 0.6
+    C = (540, 820)
+    LEVELS = 6
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_radio = self.word_time("radio", line=1, default=self.line_start(1))
+        self.t_listen = self.line_start(2)
+        self.t_lamp = self.word_time("lantern", line=3, default=self.line_start(3) + 2.0)
+        self.t_out = self.word_time("out", line=4, default=self.line_start(4) + 1.5)
+
+    def sq(self, k):
+        w = 1.0 + 0.11 * k
+        return 600.0 * w / (1.0 + 0.62 * k)
+
+    def camera(self, t):
+        z1 = 1.0 + 0.75 * ramp(t, self.line_start(0), self.t_radio + 1.4)
+        z2 = 0.25 * ramp(t, self.t_listen, self.t_lamp)
+        z = z1 - z2 + 0.08 * ramp(t, self.t_lamp, self.dur)
+        lim = (1 - 1 / z) / 2
+        fy = 0.5 - min(lim, 0.5 - 820 / 1920.0)
+        return z, 0.5, fy
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        cx, cy = self.C
+        g = self.sq(self.LEVELS)
+        # the ground far below, the summit clearing
+        fill_bg(ctx, W, H, "#040302")
+        ctx.set_source(rgrad(cx, cy, 0, 520, [(0, "#2a1a10", 1), (0.5, "#120b07", 1), (1, "#040302", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        for _ in range(70):
+            a = rng.uniform(0, TAU)
+            r = rng.uniform(40, 520)
+            setc(ctx, "#0a0604", 0.8)
+            ctx.arc(cx + math.cos(a) * r, cy + math.sin(a) * r, rng.uniform(3, 9), 0, TAU)
+            ctx.fill()
+        for _ in range(26):
+            a = rng.uniform(0, TAU)
+            r = rng.uniform(300, 520)
+            setc(ctx, "#010101", 0.95)
+            ctx.arc(cx + math.cos(a) * r, cy + math.sin(a) * r * 1.1, rng.uniform(40, 80), 0, TAU)
+            ctx.fill()
+        # footings
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                setc(ctx, "#2b241d")
+                ctx.rectangle(cx + sx * g - 12, cy + sy * g - 12, 24, 24)
+                ctx.fill()
+        self.structure(ctx)
+
+    def structure(self, ctx):
+        cx, cy = self.C
+        n = self.LEVELS
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+
+        def col(k):
+            f = k / n
+            r = int(0x30 + (0x5a - 0x30) * f)
+            g = int(0x34 + (0x34 - 0x34) * f)
+            b = int(0x3c + (0x22 - 0x3c) * f)
+            return "#%02x%02x%02x" % (r, g, b)
+
+        for k in range(n, -1, -1):
+            s0 = self.sq(k)
+            lw = 26 / (1 + 0.62 * k)
+            setc(ctx, col(k))
+            ctx.set_line_width(lw)
+            ctx.rectangle(cx - s0, cy - s0, 2 * s0, 2 * s0)
+            ctx.stroke()
+            if k < n:
+                s1 = self.sq(k + 1)
+                ctx.set_line_width(lw * 0.5)
+                for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    ctx.move_to(cx + sx * s0, cy + sy * s0)
+                    ctx.line_to(cx + sx * s1, cy + sy * s1)
+                ctx.stroke()
+                # cross braces on two faces
+                setc(ctx, col(k), 0.7)
+                ctx.set_line_width(lw * 0.3)
+                ctx.move_to(cx - s0, cy - s0)
+                ctx.line_to(cx - s1, cy + s1)
+                ctx.move_to(cx - s0, cy + s0)
+                ctx.line_to(cx - s1, cy - s1)
+                ctx.move_to(cx + s0, cy - s0)
+                ctx.line_to(cx + s1, cy + s1)
+                ctx.move_to(cx + s0, cy + s0)
+                ctx.line_to(cx + s1, cy - s1)
+                ctx.stroke()
+                # a stair flight along one side, switching sides each level
+                side = k % 4
+                o0, o1 = s0 * 0.98, s1 * 0.98
+                pts = {0: [(cx - o0, cy + o0), (cx + o0 * 0.1, cy + o0), (cx + o1, cy + o1), (cx - o1 * 0.1, cy + o1)],
+                       1: [(cx + o0, cy + o0), (cx + o0, cy - o0 * 0.1), (cx + o1, cy - o1), (cx + o1, cy + o1 * 0.1)],
+                       2: [(cx + o0, cy - o0), (cx - o0 * 0.1, cy - o0), (cx - o1, cy - o1), (cx + o1 * 0.1, cy - o1)],
+                       3: [(cx - o0, cy - o0), (cx - o0, cy + o0 * 0.1), (cx - o1, cy + o1), (cx - o1, cy - o1 * 0.1)]}[side]
+                inner = [(cx + (px - cx) * 0.8, cy + (py - cy) * 0.8) for px, py in pts]
+                band = [pts[0], pts[1], pts[2], pts[3]]
+                setc(ctx, "#0b0a09", 0.92)
+                ctx.move_to(*band[0])
+                ctx.line_to(*band[1])
+                ctx.line_to(*inner[1])
+                ctx.line_to(*inner[0])
+                ctx.close_path()
+                ctx.fill()
+                setc(ctx, col(k + 1), 0.9)
+                ctx.set_line_width(max(1.0, lw * 0.22))
+                for j in range(1, 9):
+                    f = j / 9
+                    ax = band[0][0] + (band[1][0] - band[0][0]) * f
+                    ay = band[0][1] + (band[1][1] - band[0][1]) * f
+                    bx = inner[0][0] + (inner[1][0] - inner[0][0]) * f
+                    by = inner[0][1] + (inner[1][1] - inner[0][1]) * f
+                    ctx.move_to(ax, ay)
+                    ctx.line_to(bx, by)
+                ctx.stroke()
+        # the catwalk railing at the frame edge, nearest of all
+        setc(ctx, "#12141a")
+        ctx.set_line_width(46)
+        s = self.sq(-0.35)
+        ctx.rectangle(cx - s, cy - s, 2 * s, 2 * s)
+        ctx.stroke()
+
+    def sitter_above(self, ctx, t, sa):
+        cx, cy = self.C
+        u = 1.45
+        sx, sy = cx + 64, cy + 2
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        setc(ctx, "#000000", 0.55 * sa)
+        ctx.save()
+        ctx.translate(sx + 70 * u, sy + 22 * u)
+        ctx.rotate(0.28)
+        ctx.scale(95 * u, 24 * u)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+
+        def body(colr, a, off):
+            setc(ctx, colr, a)
+            x, y = sx + off, sy
+            # hunched back and shoulders
+            ctx.save()
+            ctx.translate(x + 4 * u, y + 6 * u)
+            ctx.rotate(-0.15)
+            ctx.scale(30 * u, 21 * u)
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.restore()
+            ctx.fill()
+            # bony knees jutting toward the fire
+            for ky in (-9, 13):
+                ctx.save()
+                ctx.translate(x - 22 * u, y + ky * u)
+                ctx.rotate(0.1 if ky < 0 else -0.1)
+                ctx.scale(19 * u, 6.5 * u)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+            # head, tipped back to look straight up
+            ctx.arc(x - 15 * u, y - 4 * u, 12 * u, 0, TAU)
+            ctx.fill()
+            # arm folded up, the radio against the side of its head
+            ctx.set_line_width(6 * u)
+            ctx.move_to(x + 16 * u, y - 12 * u)
+            ctx.line_to(x + 26 * u, y - 30 * u)
+            ctx.set_line_width(5 * u)
+            ctx.line_to(x + 4 * u, y - 18 * u)
+            ctx.stroke()
+            # the other arm, far too long, laid out on the dirt, fingers spread
+            ctx.set_line_width(5.5 * u)
+            ctx.move_to(x + 20 * u, y + 20 * u)
+            ctx.line_to(x + 62 * u, y + 34 * u)
+            ctx.set_line_width(4.5 * u)
+            ctx.line_to(x + 102 * u, y + 30 * u)
+            ctx.stroke()
+            ctx.set_line_width(2.2 * u)
+            for j in range(5):
+                ang = math.radians(-50 + j * 25)
+                ctx.move_to(x + 104 * u, y + 30 * u)
+                ctx.line_to(x + 104 * u + math.cos(ang) * 17 * u, y + 30 * u + math.sin(ang) * 17 * u)
+            ctx.stroke()
+
+        body("#ff8a36", 0.5 * sa, -2.5)
+        body("#050304", sa, 0)
+        # its upturned face, faintly lit from the fire
+        ctx.set_source(rgrad(sx - 19 * u, sy - 4 * u, 0, 12 * u, [(0, "#3a2012", sa), (1, "#120a06", sa)]))
+        ctx.arc(sx - 15 * u, sy - 4 * u, 11 * u, 0, TAU)
+        ctx.fill()
+        rx, ry = sx - 2 * u, sy - 30 * u
+        setc(ctx, "#17181c", sa)
+        rrect(ctx, rx, ry, 9 * u, 16 * u, 2 * u)
+        ctx.fill()
+        ctx.set_line_width(2 * u)
+        ctx.move_to(rx + 2.5 * u, ry)
+        ctx.line_to(rx + 1 * u, ry - 10 * u)
+        ctx.stroke()
+        if t >= self.t_radio and math.fmod(t - self.t_radio, 1.0) < 0.55:
+            glow(ctx, rx + 6 * u, ry + 3 * u, 6 * u, "#ff2a1a", 0.95 * sa)
+            setc(ctx, "#ff6a5a", sa)
+            ctx.arc(rx + 6 * u, ry + 3 * u, 1.3 * u, 0, TAU)
+            ctx.fill()
+        for ex in (-4.5, 4.5):
+            glow(ctx, sx - 15 * u + ex * u, sy - 6 * u, 3.4 * u, "#ffd9a8", 0.85 * sa)
+
+    def dynamic(self, ctx, t):
+        cx, cy = self.C
+        lamp = 1 - ramp(t, self.t_lamp, self.t_lamp + 0.25)
+        fire = 1 - ramp(t, self.t_out, self.t_out + 1.0)
+        ember = 1 - ramp(t, self.t_out + 0.6, self.t_out + 1.8)
+        # firelight on the ground
+        if fire > 0.002:
+            ctx.set_source(rgrad(cx, cy, 0, 300, [(0, "#ff8a30", 0.35 * fire), (1, "#ff8a30", 0)]))
+            ctx.arc(cx, cy, 300, 0, TAU)
+            ctx.fill()
+        # the sitter, seen from above, face turned up at the tower
+        sa = max(fire, 0.0)
+        if sa > 0.002:
+            self.sitter_above(ctx, t, sa)
+        campfire(ctx, cx, cy + 6, 26, t, fire, 2.2, glow_r=170)
+        if ember > 0.002 and fire < 1:
+            for i, (dx, dy) in enumerate(((-6, 2), (4, 4), (0, -1), (8, 0), (-3, 6))):
+                fl = 0.6 + 0.4 * math.sin(t * 3 + i * 1.7)
+                glow(ctx, cx + dx, cy + 6 + dy, 6, "#ff4a10", 0.6 * ember * fl)
+        # lantern light from the cab, spilling over the top flights
+        if lamp > 0.002:
+            ctx.set_source(rgrad(cx, cy - 260, 0, 1100, [(0, "#ffcf8a", 0.0), (0.55, "#ffcf8a", 0.05 * lamp),
+                                                          (1, "#ffcf8a", 0.13 * lamp)]))
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+        # once both lights are gone, it is very dark
+        dark = 0.45 * (1 - lamp) + 0.35 * (1 - fire)
+        if dark > 0.002:
+            setc(ctx, "#000000", min(dark, 0.78))
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+
+
+class RadioDark(Scene):
+    """Inside the dark cab: the narrator's handheld radio on the sill. It clicks on and
+    starts receiving; on the last word, something tall is standing on the catwalk,
+    right outside the glass, too tall for the window."""
+    has_dynamic = True
+    fog = 0.12
+    vignette = 0.62
+    push = 0.12
+    focus = (600 / 1080, 0.47)
+    WIN = (60, 250, 960, 800)
+    RADIO = (560, 690, 200, 352)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_click = self.word_time("clicks", line=0, default=0.6)
+        self.t_voice = self.line_start(1)
+        self.t_zero = self.word_time("zero", line=1, default=self.line_start(1) + 1.6)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#020203")
+        x, y, w, h = self.WIN
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#040812", 1), (1, "#0e1628", 1)]))
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        for _ in range(120):
+            setc(ctx, "#dfe8f5", rng.uniform(0.12, 0.6))
+            ctx.arc(rng.uniform(x, x + w), rng.uniform(y, y + h * 0.7), rng.uniform(0.7, 1.8), 0, TAU)
+            ctx.fill()
+        profile_path(ctx, lambda xx: y + h - 150 - 50 * math.sin(xx * 0.005 + 1.2) - 18 * math.sin(xx * 0.02), x, x + w, y + h)
+        setc(ctx, "#060a12")
+        ctx.fill()
+        # catwalk railing outside the glass
+        setc(ctx, "#05070b")
+        ctx.rectangle(x, y + h - 170, w, 12)
+        ctx.fill()
+        for xx in range(x + 20, x + w, 80):
+            ctx.rectangle(xx, y + h - 170, 8, 170)
+            ctx.fill()
+        self.frames(ctx)
+        # sill and wall
+        ctx.set_source(vgrad(ctx, 0, y + h, 0, y + h + 70, [(0, "#1a1714", 1), (1, "#0b0a09", 1)]))
+        ctx.rectangle(0, y + h, W, 70)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, y + h + 70, 0, H, [(0, "#070607", 1), (1, "#020202", 1)]))
+        ctx.rectangle(0, y + h + 70, W, H)
+        ctx.fill()
+        cx, cy = 540, 1560
+        for r, al in ((430, 0.10), (380, 0.07), (300, 0.05)):
+            setc(ctx, "#8aa0b8", al)
+            ctx.set_line_width(3)
+            ctx.save()
+            ctx.translate(cx, cy)
+            ctx.scale(1.0, 0.32)
+            ctx.arc(0, 0, r, 0, TAU)
+            ctx.restore()
+            ctx.stroke()
+        for i in range(72):
+            a = TAU * i / 72
+            r0, r1 = 430, 430 - (26 if i % 6 == 0 else 12)
+            setc(ctx, "#8aa0b8", 0.12 if i % 6 == 0 else 0.07)
+            ctx.set_line_width(2)
+            ctx.move_to(cx + math.cos(a) * r0, cy + math.sin(a) * r0 * 0.32)
+            ctx.line_to(cx + math.cos(a) * r1, cy + math.sin(a) * r1 * 0.32)
+            ctx.stroke()
+        self.radio(ctx)
+
+    def visitor(self, ctx, col, a, dx, rim=None):
+        """Too tall for the window: shoulders above the frame, neck bent so its
+        head hangs down in front of the glass, long arms at its sides."""
+        x, y, w, h = self.WIN
+        setc(ctx, col, a)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        bx = 232 + dx
+        ctx.move_to(bx - 80, y)
+        ctx.curve_to(bx - 76, y + 260, bx - 60, y + 520, bx - 54, y + h)
+        ctx.line_to(bx + 58, y + h)
+        ctx.curve_to(bx + 64, y + 520, bx + 80, y + 260, bx + 84, y)
+        ctx.close_path()
+        ctx.fill()
+        for s in (-1, 1):
+            ctx.set_line_width(22)
+            ctx.move_to(bx + s * 114, y - 20)
+            ctx.curve_to(bx + s * 128, y + 200, bx + s * 124, y + 420, bx + s * 118, y + 640)
+            ctx.stroke()
+            hand(ctx, bx + s * 118, y + 680, 62, 180, col, a, spread=0.7)
+        if rim is None:
+            return
+        # the head, hanging forward on a bent neck, moonlight along its crown
+        hx, hy = bx + 18, y + 176
+        setc(ctx, "#010102", a)
+        ctx.set_line_width(40)
+        ctx.move_to(bx + 4, y - 10)
+        ctx.curve_to(bx + 30, y + 50, bx + 30, y + 100, hx, hy - 50)
+        ctx.stroke()
+        ctx.save()
+        ctx.translate(hx, hy)
+        ctx.rotate(math.radians(-10))
+        ctx.scale(46, 58)
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+        ctx.save()
+        ctx.translate(hx, hy)
+        ctx.rotate(math.radians(-10))
+        ctx.scale(46, 58)
+        ctx.arc(0, 0, 1, math.radians(195), math.radians(320))
+        ctx.restore()
+        setc(ctx, rim, 0.4 * a)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        self.eyes = (hx, hy + 8)
+
+    def frames(self, ctx):
+        x, y, w, h = self.WIN
+        setc(ctx, "#08090c")
+        ctx.set_line_width(34)
+        ctx.rectangle(x, y, w, h)
+        ctx.stroke()
+        for xx in (x + w / 3, x + 2 * w / 3):
+            ctx.rectangle(xx - 12, y, 24, h)
+            ctx.fill()
+
+    def radio(self, ctx):
+        rx, ry, rw, rh = self.RADIO
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        setc(ctx, "#0c0d10")
+        ctx.set_line_width(26)
+        ctx.move_to(rx + 50, ry + 10)
+        ctx.line_to(rx + 50, ry - 230)
+        ctx.stroke()
+        setc(ctx, "#2a3242", 0.5)
+        ctx.set_line_width(3)
+        ctx.move_to(rx + 42, ry)
+        ctx.line_to(rx + 42, ry - 228)
+        ctx.stroke()
+        for kx in (rx + 120, rx + 160):
+            setc(ctx, "#0c0d10")
+            rrect(ctx, kx - 16, ry - 44, 32, 52, 6)
+            ctx.fill()
+        rrect(ctx, rx, ry, rw, rh, 26)
+        ctx.set_source(vgrad(ctx, rx, 0, rx + rw, 0, [(0, "#20252e", 1), (0.25, "#121418", 1), (1, "#0a0b0d", 1)]))
+        ctx.fill()
+        setc(ctx, "#3c4658", 0.6)
+        ctx.set_line_width(2.5)
+        rrect(ctx, rx, ry, rw, rh, 26)
+        ctx.stroke()
+        rrect(ctx, rx + 26, ry + 46, rw - 52, 86, 10)
+        setc(ctx, "#0a120c")
+        ctx.fill()
+        setc(ctx, "#050505")
+        for j in range(6):
+            rrect(ctx, rx + 34, ry + 170 + j * 26, rw - 68, 12, 6)
+            ctx.fill()
+        rrect(ctx, rx - 14, ry + 70, 18, 110, 6)
+        setc(ctx, "#0c0d10")
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        rx, ry, rw, rh = self.RADIO
+        on = ramp(t, self.t_click, self.t_click + 0.12)
+        z = t >= self.t_zero
+        # the visitor outside the glass, on the last word
+        k = ramp(t, self.t_zero - 0.05, self.t_zero + 0.25)
+        if k > 0:
+            x, y, w, h = self.WIN
+            ctx.save()
+            ctx.rectangle(x + 17, y + 17, w - 34, h - 34)
+            ctx.clip()
+            self.visitor(ctx, "#8ea4c4", 0.3 * k, 4)
+            self.visitor(ctx, "#010102", k, 0, rim="#9fb3cc")
+            e = 0.9 * ramp(t, self.t_zero + 0.1, self.t_zero + 0.5)
+            if e > 0:
+                ex0, ey0 = self.eyes
+                for ex in (-14, 14):
+                    glow(ctx, ex0 + ex, ey0, 9, "#dfe8f5", e)
+            ctx.restore()
+            self.frames(ctx)
+            self.radio(ctx)
+        # radio light and screen
+        if on > 0:
+            lx, ly = rx + 160, ry - 52
+            col = "#ff2a1a" if z else "#38e06a"
+            glow(ctx, lx, ly, 26, col, 0.8 * on)
+            setc(ctx, col, on)
+            ctx.arc(lx, ly, 5, 0, TAU)
+            ctx.fill()
+            sx, sy, sw, sh = rx + 26, ry + 46, rw - 52, 86
+            glow(ctx, sx + sw / 2, sy + sh / 2, 230, "#9fe07a", 0.12 * on)
+            rrect(ctx, sx, sy, sw, sh, 10)
+            setc(ctx, "#9fd77a" if not z else "#e8b0a0", 0.92 * on)
+            ctx.fill()
+            ctx.select_font_face("Anonymous Pro")
+            ctx.set_font_size(30)
+            setc(ctx, "#13240f", on)
+            ctx.move_to(sx + 14, sy + 38)
+            ctx.show_text("CH 4  RX")
+            speaking = self.t_voice - 0.3 <= t < self.t_zero + 0.6 or (self.t_click + 0.4 <= t < self.t_voice - 0.6)
+            for j in range(5):
+                lvl = 0.35 + 0.65 * abs(math.sin(t * (7.1 + j * 1.9) + j)) if speaking else 0.15
+                bh = 6 + 26 * lvl * (j + 1) / 5
+                ctx.rectangle(sx + 16 + j * 22, sy + sh - 12 - bh, 14, bh)
+            ctx.fill()
+
+
 SCENES = {
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
@@ -1350,5 +2208,9 @@ SCENES = {
     "phone_suggest": PhoneSuggest,
     "rideshare_mirror": RideshareMirror,
     "porch_two_shadows": PorchTwoShadows,
+    "tower_ridge": TowerRidge,
+    "fire_binoculars": FireBinoculars,
+    "tower_stairs_down": TowerStairsDown,
+    "radio_dark": RadioDark,
     "end_card": EndCard,
 }

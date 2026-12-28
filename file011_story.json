@@ -1,0 +1,64 @@
+{
+  "file_no": 11,
+  "slug": "distance-zero",
+  "title": "Every Night, a Campfire Appears a Little Closer to My Fire Tower",
+  "description": "Archive File 011. Every night, a campfire appears a little closer to my fire tower, and every night I radio in exactly where it is. Tonight I found out who else was listening.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #firelookout",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "fire lookout",
+    "forest horror",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "2:14 AM",
+  "scenes": [
+    {
+      "kind": "tower_ridge",
+      "params": {"seed": 11},
+      "lines": [
+        {"text": "Every night, a campfire appears a little closer to my fire tower.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "I'm the only lookout on this mountain. Alone in a glass room, eighty feet above the trees.", "pause": 0.5},
+        {"text": "The first night, it's a speck of orange on the far ridge, where there's no trail.", "pause": 0.5},
+        {"text": "I radio it in, the way I'm trained to. Bearing and distance from my tower, out loud, on an open channel.", "pause": 0.6, "sfx": ["static@radio"]},
+        {"text": "A crew hikes out at dawn. No ashes. No footprints. One of them comes back without his radio.", "pause": 0.6},
+        {"text": "The second night, it's halfway down the ridge. The third night, it's across the creek.", "pause": 0.5}
+      ]
+    },
+    {
+      "kind": "fire_binoculars",
+      "params": {"seed": 12},
+      "lines": [
+        {"text": "Through my binoculars, I can see someone sitting beside it. Perfectly still. Facing my tower.", "pause": 0.8}
+      ]
+    },
+    {
+      "kind": "tower_stairs_down",
+      "params": {"seed": 13},
+      "lines": [
+        {"text": "Tonight, it's burning at the bottom of my stairs.", "pause": 0.6, "sfx": ["boom", "heartbeat_start"]},
+        {"text": "And it's holding the crew's radio against the side of its head.", "pause": 0.6},
+        {"text": "It's been listening. Every night, I told it exactly which way to walk.", "pause": 0.6},
+        {"text": "So tonight, I don't call it in. I turn off my lantern, and I sit in the dark.", "pause": 0.6},
+        {"text": "Down below, the fire goes out.", "pause": 1.0, "sfx": ["heartbeat_stop", "silence"]}
+      ]
+    },
+    {
+      "kind": "radio_dark",
+      "params": {"seed": 14},
+      "lines": [
+        {"text": "Then my radio clicks on, and something that's been practicing my voice calls in one last report.", "pause": 0.8, "sfx": ["static@clicks"]},
+        {"text": "Tower Eleven. Distance... zero.", "pause": 1.6, "sfx": ["hit@zero"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 011",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}
