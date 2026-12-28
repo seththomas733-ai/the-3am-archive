@@ -45,5 +45,22 @@
     ],
     "buffer_post_id": "6b32a2bb61da62bb5d1fe30e",
     "posted_for": "2026-12-28T13:00:00-06:00"
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-28",
+    "title": "Something Has Been Riding on the Roof of My Car for Two Hundred Miles",
+    "subgenre": "road trip / gas station",
+    "premise": "Something has been riding flat on the narrator's car roof for 200 miles, pulling the car left; a gas station attendant sees it and gives her a free car wash, where the conveyor stops, the lights go red and its shadow falls on her lap.",
+    "twist": "The rinse knocks it off and her car sits level again, but it stays in the tunnel. The attendant charges the next car, a minivan with two sleeping kids, and says nothing. Ten minutes later the minivan passes her riding low on one side, and slowly starts drifting left.",
+    "scenes": [
+      "highway_roofrider",
+      "gas_canopy",
+      "carwash_tunnel",
+      "minivan_drift"
+    ],
+    "buffer_post_id": null,
+    "status": "rendered and checked, NOT posted: Buffer upload blocked (upload_client_file unsupported by this client; uploads.buffer.com refused by the session network allowlist)",
+    "posted_for": null
   }
 ]

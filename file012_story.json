@@ -1,0 +1,67 @@
+{
+  "file_no": 12,
+  "slug": "free-wash",
+  "title": "Something Has Been Riding on the Roof of My Car for Two Hundred Miles",
+  "description": "Archive File 012. Something has been riding on the roof of my car for two hundred miles. At 3 AM, a gas station attendant takes one look at it and tells me the car wash is free tonight.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #roadtrip",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "road trip horror",
+    "gas station",
+    "car wash",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "3:06 AM",
+  "scenes": [
+    {
+      "kind": "highway_roofrider",
+      "params": {"seed": 21},
+      "lines": [
+        {"text": "Something has been riding on the roof of my car for two hundred miles.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "Since sundown, my car pulls left, and my gas drops twice as fast as it should.", "pause": 0.5},
+        {"text": "Every bump, something thumps above my head.", "pause": 0.6, "sfx": ["palm_thud@thumps"]}
+      ]
+    },
+    {
+      "kind": "gas_canopy",
+      "params": {"seed": 22},
+      "lines": [
+        {"text": "At 3 AM, I pull into the only gas station for sixty miles.", "pause": 0.5},
+        {"text": "The attendant looks at my roof and goes very still.", "pause": 0.6},
+        {"text": "He says the car wash is free tonight. And don't look at the sunroof.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "carwash_tunnel",
+      "params": {"seed": 23},
+      "lines": [
+        {"text": "Blue lights. Pink foam. Cloth strips slapping the glass.", "pause": 0.5},
+        {"text": "Halfway through, everything stops. The lights turn red.", "pause": 0.8, "sfx": ["silence@stops"]},
+        {"text": "Above me, the roof creaks and bends inward, like something is pressing its body flat against it.", "pause": 0.6, "sfx": ["heartbeat_start"]},
+        {"text": "I don't look up. But the red light casts its shadow on my lap. It has a head.", "pause": 0.8},
+        {"text": "Then the rinse hits. The car rocks. Something drags down the back window. The weight is gone.", "pause": 0.7, "sfx": ["boom@rinse", "heartbeat_stop@gone"]}
+      ]
+    },
+    {
+      "kind": "minivan_drift",
+      "params": {"seed": 24},
+      "lines": [
+        {"text": "I roll out. For the first time since sundown, my car sits level.", "pause": 0.6},
+        {"text": "Behind me, a minivan pulls into the wash. Two kids asleep in the back.", "pause": 0.5},
+        {"text": "The attendant takes their money and doesn't say a word.", "pause": 0.7},
+        {"text": "Ten minutes later, it passes me, riding low on one side.", "pause": 0.6},
+        {"text": "And slowly, it starts drifting to the left.", "pause": 1.6, "sfx": ["hit@left"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}

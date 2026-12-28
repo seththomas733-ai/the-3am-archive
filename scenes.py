@@ -2200,7 +2200,949 @@ class RadioDark(Scene):
             ctx.fill()
 
 
+# ----------------------------------------------------------------- File 012 scenes
+def mixc(a, b, k):
+    ca, cb = hexc(a), hexc(b)
+    k = min(max(k, 0.0), 1.0)
+    return "#%02x%02x%02x" % tuple(int(255 * (ca[i] + (cb[i] - ca[i]) * k)) for i in range(3))
+
+
+def oval(ctx, cx, cy, rx, ry):
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(max(rx, 0.01), max(ry, 0.01))
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+
+
+def limb(ctx, pts, w, col="#000000", a=1.0):
+    setc(ctx, col, a)
+    ctx.set_line_width(w)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.move_to(*pts[0])
+    if len(pts) == 4:
+        ctx.curve_to(*pts[1], *pts[2], *pts[3])
+    else:
+        for q in pts[1:]:
+            ctx.line_to(*q)
+    ctx.stroke()
+
+
+def grip(ctx, x, y, s, ang_deg, col="#000000", a=1.0):
+    """Long thin fingers hooked over an edge, pointing along ang_deg."""
+    setc(ctx, col, a)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(math.radians(ang_deg))
+    oval(ctx, 0, 0, s * 0.45, s * 0.3)
+    ctx.fill()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_width(s * 0.11)
+    for i, off in enumerate((-0.3, -0.1, 0.1, 0.3)):
+        ln = s * (1.25 + 0.25 * (1 - abs(off) * 2.5))
+        ctx.move_to(s * 0.3, off * s)
+        ctx.curve_to(s * 0.3 + ln * 0.6, off * s * 1.2, s * 0.3 + ln * 0.9, off * s * 1.3 + s * 0.2,
+                     s * 0.3 + ln, off * s * 1.3 + s * 0.55)
+        ctx.stroke()
+    ctx.restore()
+
+
+def roof_rider(ctx, cx, roof_y, span, col="#000000", a=1.0, lift=0.0):
+    """Something long lying flat on a car roof, seen from behind: a lumpy back with a
+    head raised at the front, spidery arms with the elbows jutting out past the car,
+    fingers hooked over the side windows, and thin legs draped down toward the rear
+    window. Heavier on the left."""
+    setc(ctx, col, a)
+    u = span
+    # lumpy back, higher at the shoulders (front) and on the left
+    ctx.move_to(cx - 0.44 * u, roof_y)
+    ctx.curve_to(cx - 0.42 * u, roof_y - 0.12 * u, cx - 0.22 * u, roof_y - 0.2 * u, cx - 0.05 * u, roof_y - 0.17 * u)
+    ctx.curve_to(cx + 0.05 * u, roof_y - 0.22 * u, cx + 0.2 * u, roof_y - 0.16 * u, cx + 0.3 * u, roof_y - 0.1 * u)
+    ctx.curve_to(cx + 0.38 * u, roof_y - 0.06 * u, cx + 0.4 * u, roof_y - 0.02 * u, cx + 0.38 * u, roof_y)
+    ctx.close_path()
+    ctx.fill()
+    # spine knobs
+    for i, (dx, dy, r) in enumerate([(-0.02, -0.19, 0.035), (0.06, -0.205, 0.03), (0.14, -0.18, 0.026)]):
+        oval(ctx, cx + dx * u, roof_y + dy * u, r * u, r * u * 0.8)
+        ctx.fill()
+    # head, raised over the front, tilted
+    ctx.save()
+    ctx.translate(cx - 0.12 * u, roof_y - 0.27 * u - lift)
+    ctx.rotate(math.radians(-12))
+    oval(ctx, 0, 0, 0.085 * u, 0.1 * u)
+    ctx.fill()
+    ctx.restore()
+    limb(ctx, [(cx - 0.12 * u, roof_y - 0.2 * u), (cx - 0.12 * u, roof_y - 0.25 * u)], 0.07 * u, col, a)
+    # arms: shoulder -> elbow jutting up and out -> forearm down the side of the cabin
+    for s, sh in ((-1, 0.3), (1, 0.24)):
+        x0, y0 = cx + s * sh * u, roof_y - 0.1 * u
+        ex, ey = cx + s * 0.6 * u, roof_y - 0.2 * u
+        hx, hy = cx + s * 0.5 * u, roof_y + 0.26 * u
+        limb(ctx, [(x0, y0), (ex, ey)], 0.045 * u, col, a)
+        limb(ctx, [(ex, ey), (hx, hy)], 0.035 * u, col, a)
+        oval(ctx, ex, ey, 0.03 * u, 0.03 * u)
+        ctx.fill()
+        grip(ctx, hx, hy, 0.075 * u, 90 + s * 18, col, a)
+    # thin legs draped toward us, toes hooked over the top of the rear window
+    for dx, k in ((-0.1, 1.0), (0.12, 0.9)):
+        x0 = cx + dx * u
+        limb(ctx, [(x0, roof_y - 0.03 * u), (x0 - 0.02 * u, roof_y + 0.03 * u), (x0 + 0.01 * u, roof_y + 0.08 * u),
+                   (x0 + 0.0 * u, roof_y + 0.12 * u * k)], 0.03 * u, col, a)
+        grip(ctx, x0, roof_y + 0.12 * u * k, 0.045 * u, 95, col, a)
+
+
+def sky_and_stars(ctx, W, horizon, rng, n=90, top="#020309", mid="#070b14", low="#141b29"):
+    ctx.set_source(vgrad(ctx, 0, 0, 0, horizon, [(0, top, 1), (0.7, mid, 1), (1, low, 1)]))
+    ctx.rectangle(0, 0, W, horizon + 2)
+    ctx.fill()
+    for _ in range(n):
+        x, y = rng.uniform(0, W), rng.uniform(0, horizon * 0.85)
+        setc(ctx, "#cfd8e6", rng.uniform(0.15, 0.6))
+        ctx.arc(x, y, rng.uniform(0.8, 2.2), 0, TAU)
+        ctx.fill()
+
+
+class HighwayRoofrider(Scene):
+    """Behind the narrator's car on an empty two-lane highway at night. Something long
+    lies flat on the roof, arms hooked down both sides. The car sits low on the left,
+    drifts, and jolts on a bump."""
+    has_dynamic = True
+    fog = 0.22
+    push = 0.12
+    focus = (0.5, 0.5)
+    VP = (540, 690)
+    F = 640.0
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        self.t_thump = self.word_time("thumps", default=(lines[-1]["start"] if lines else 99))
+        self.t_left = self.word_time("left", default=(lines[1]["start"] if len(lines) > 1 else 99))
+
+    def pr(self, X, Y, Z):
+        return (self.VP[0] + self.F * X / Z, self.VP[1] + self.F * Y / Z)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#050506")
+        sky_and_stars(ctx, W, self.VP[1], rng)
+        # flat land, a low mesa on the right
+        setc(ctx, "#05070a")
+        ctx.move_to(0, 700)
+        x = 0
+        while x <= W:
+            yy = 688 + rng.uniform(-4, 4)
+            if 700 < x < 980:
+                yy -= 40 * smooth(min(1, (x - 700) / 60)) * smooth(min(1, (980 - x) / 80))
+            ctx.line_to(x, yy)
+            x += 20
+        ctx.line_to(W, H)
+        ctx.line_to(0, H)
+        ctx.close_path()
+        ctx.fill()
+        # road surface
+        a, b = self.pr(-3.4, 1.4, 0.55), self.pr(3.0, 1.4, 0.55)
+        c, d = self.pr(3.0, 1.4, 200), self.pr(-3.4, 1.4, 200)
+        poly(ctx, [a, b, c, d])
+        ctx.set_source(vgrad(ctx, 0, 690, 0, 1920, [(0, "#0d0e10", 1), (1, "#18191c", 1)]))
+        ctx.fill()
+        # headlight wash on the road ahead of the car
+        ctx.save()
+        ctx.translate(540, 900)
+        ctx.scale(1.0, 0.42)
+        glow(ctx, 0, 0, 520, "#cfc7a8", 0.32)
+        ctx.restore()
+        # solid edge lines
+        for X in (-3.2, 2.8):
+            p0, p1 = self.pr(X, 1.4, 0.55), self.pr(X, 1.4, 200)
+            setc(ctx, "#bdb9a8", 0.35)
+            ctx.set_line_width(5)
+            ctx.move_to(*p0)
+            ctx.line_to(*p1)
+            ctx.stroke()
+
+    def dynamic(self, ctx, t):
+        # centre dashes (yellow), streaming toward the camera
+        for i in range(14):
+            z0 = ((i * 0.9 - t * 3.2) % 12.6) + 0.6
+            z1 = z0 + 0.45
+            p0, p1 = self.pr(-1.0, 1.4, z0), self.pr(-1.0, 1.4, z1)
+            q0, q1 = self.pr(-0.85, 1.4, z0), self.pr(-0.85, 1.4, z1)
+            poly(ctx, [p0, q0, q1, p1])
+            setc(ctx, "#c9a13a", min(0.75, 1.2 / z0 + 0.15))
+            ctx.fill()
+        # the car: drifting left, sitting low on the left, jolting on the bump
+        drift = -26 * ramp(t, self.t_left - 0.4, self.t_left + 1.6) - 6 * math.sin(t * 0.7)
+        bump = 0.0
+        if t > self.t_thump:
+            dt = t - self.t_thump
+            bump = -18 * math.exp(-dt * 5) * math.sin(dt * 22)
+        cx, base = 540 + drift, 1470
+        ctx.save()
+        ctx.translate(cx, base)
+        ctx.rotate(math.radians(-1.6 + 0.4 * math.sin(t * 1.3)))
+        ctx.translate(0, bump)
+        # shadow + red light spilling on the road
+        ctx.save()
+        ctx.scale(1, 0.12)
+        glow(ctx, 0, 40, 420, "#000000", 0.9)
+        ctx.restore()
+        glow(ctx, -210, -150, 300, "#ff1e1e", 0.16)
+        glow(ctx, 210, -150, 300, "#ff1e1e", 0.16)
+        # tyres
+        setc(ctx, "#030303")
+        rrect(ctx, -300, -80, 90, 80, 16)
+        ctx.fill()
+        rrect(ctx, 210, -80, 90, 80, 16)
+        ctx.fill()
+        # body
+        setc(ctx, "#0e0f12")
+        rrect(ctx, -315, -290, 630, 230, 46)
+        ctx.fill()
+        poly(ctx, [(-300, -270), (-262, -350), (262, -350), (300, -270)])
+        ctx.fill()
+        setc(ctx, "#1c1e23")
+        ctx.set_line_width(3)
+        ctx.move_to(-300, -272)
+        ctx.line_to(300, -272)
+        ctx.stroke()
+        # rear window with the narrator's head and the dash glow inside
+        poly(ctx, [(-215, -352), (-168, -500), (168, -500), (215, -352)])
+        ctx.set_source(vgrad(ctx, 0, -500, 0, -352, [(0, "#10141c", 1), (1, "#1a2232", 1)]))
+        ctx.fill()
+        glow(ctx, -60, -380, 160, "#4f86c9", 0.18)
+        setc(ctx, "#050608")
+        oval(ctx, -78, -432, 40, 50)
+        ctx.fill()
+        rrect(ctx, -128, -398, 100, 46, 18)
+        ctx.fill()
+        # roof
+        setc(ctx, "#0b0c0e")
+        rrect(ctx, -176, -520, 352, 26, 12)
+        ctx.fill()
+        # taillights and plate
+        for s in (-1, 1):
+            rrect(ctx, s * 296 - (150 if s > 0 else 0), -262, 150, 38, 12)
+            setc(ctx, "#ff2b25")
+            ctx.fill()
+            glow(ctx, s * 222, -243, 150, "#ff2b25", 0.45)
+        setc(ctx, "#2c2c2a")
+        rrect(ctx, -66, -220, 132, 58, 6)
+        ctx.fill()
+        glow(ctx, 0, -230, 70, "#fff3c8", 0.12)
+        # the rider
+        roof_rider(ctx, 8, -516, 380, "#000000", 1.0, lift=4 * math.sin(t * 0.9) + (8 if bump < -6 else 0))
+        ctx.restore()
+
+
+class GasCanopy(Scene):
+    """A lone gas station at 3 AM: bright canopy, one pump, the narrator's car with the
+    thing flat along its roof, the attendant looking up at it. The car wash glows blue
+    in the back."""
+    has_dynamic = True
+    fog = 0.18
+    push = 0.10
+    focus = (0.52, 0.48)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        self.t_look = self.word_time("looks", default=(lines[1]["start"] if len(lines) > 1 else 99))
+        self.t_still = self.word_time("still", default=self.t_look + 1)
+        self.t_wash = self.word_time("wash", default=(lines[-1]["start"] if lines else 99))
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#040405")
+        sky_and_stars(ctx, W, 860, rng, n=60)
+        setc(ctx, "#040506")
+        ctx.rectangle(0, 852, W, 60)
+        ctx.fill()
+        # store at the left back
+        setc(ctx, "#0c0d0f")
+        ctx.rectangle(0, 690, 300, 175)
+        ctx.fill()
+        lit_window(ctx, 30, 735, 110, 90, inner="#e8d9a0", outer="#8a7440", frame="#0c0d0f")
+        lit_window(ctx, 160, 735, 110, 90, inner="#e8d9a0", outer="#8a7440", frame="#0c0d0f")
+        # car wash building at the right back, tunnel mouth glowing blue
+        setc(ctx, "#0b0d10")
+        ctx.rectangle(690, 650, 390, 215)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 735, 0, 865, [(0, "#2f7fd6", 1), (1, "#0e3a6e", 1)]))
+        ctx.rectangle(780, 735, 190, 130)
+        ctx.fill()
+        glow(ctx, 875, 800, 230, "#3a8cff", 0.28)
+        for i in range(7):
+            setc(ctx, "#0a1a30", 0.8)
+            ctx.rectangle(792 + i * 26, 740, 12, 95 + 12 * math.sin(i * 1.7))
+            ctx.fill()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(52)
+        txt = "CAR WASH"
+        ext = extents(ctx, txt)
+        glow(ctx, 875, 690, 200, "#5fb0ff", 0.22)
+        setc(ctx, "#bfe2ff")
+        ctx.move_to(875 - ext.width / 2 - ext.x_bearing, 712)
+        ctx.show_text(txt)
+        # floor: concrete pool of light
+        ctx.set_source(vgrad(ctx, 0, 860, 0, 1920, [(0, "#1c1d1c", 1), (0.25, "#3a3a36", 1), (1, "#101010", 1)]))
+        ctx.rectangle(0, 862, W, H - 862)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(540, 1150)
+        ctx.scale(1.0, 0.5)
+        glow(ctx, 0, 0, 760, "#e9e6d2", 0.22)
+        ctx.restore()
+        # oil stains, expansion joints
+        setc(ctx, "#000000", 0.25)
+        for y in (1300, 1520, 1760):
+            ctx.set_line_width(3)
+            ctx.move_to(0, y)
+            ctx.line_to(W, y + 30)
+            ctx.stroke()
+        for _ in range(5):
+            oval(ctx, rng.uniform(80, 1000), rng.uniform(1250, 1700), rng.uniform(40, 90), rng.uniform(10, 22))
+            setc(ctx, "#000000", 0.18)
+            ctx.fill()
+        # canopy columns
+        setc(ctx, "#cfcfc6")
+        ctx.rectangle(120, 470, 44, 660)
+        ctx.rectangle(1000, 470, 44, 660)
+        ctx.fill()
+        setc(ctx, "#000000", 0.35)
+        ctx.rectangle(146, 470, 18, 660)
+        ctx.rectangle(1026, 470, 18, 660)
+        ctx.fill()
+        # pump island and pump
+        setc(ctx, "#5a5a55")
+        rrect(ctx, 790, 1090, 240, 50, 8)
+        ctx.fill()
+        setc(ctx, "#b9b8b0")
+        rrect(ctx, 840, 870, 130, 225, 10)
+        ctx.fill()
+        setc(ctx, "#a31d1d")
+        ctx.rectangle(840, 870, 130, 40)
+        ctx.fill()
+        setc(ctx, "#0d2a1c")
+        rrect(ctx, 858, 930, 94, 56, 6)
+        ctx.fill()
+        setc(ctx, "#1d1d1d")
+        ctx.set_line_width(7)
+        ctx.move_to(845, 1000)
+        ctx.curve_to(790, 1010, 780, 980, 760, 1000)
+        ctx.stroke()
+        # the car, side-on, nose to the left
+        base = 1130
+        setc(ctx, "#000000", 0.6)
+        oval(ctx, 470, base, 330, 24)
+        ctx.fill()
+        ctx.move_to(165, base - 40)
+        ctx.curve_to(160, base - 110, 190, base - 128, 260, base - 132)
+        ctx.line_to(330, base - 140)
+        ctx.curve_to(380, base - 215, 420, base - 228, 500, base - 230)
+        ctx.line_to(625, base - 228)
+        ctx.curve_to(680, base - 220, 710, base - 175, 742, base - 140)
+        ctx.curve_to(772, base - 132, 782, base - 100, 778, base - 40)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, base - 230, 0, base - 40, [(0, "#4b5058", 1), (0.45, "#2a2e34", 1), (1, "#131518", 1)]))
+        ctx.fill()
+        # windows
+        poly(ctx, [(352, base - 142), (395, base - 205), (505, base - 212), (505, base - 142)])
+        setc(ctx, "#0c1016")
+        ctx.fill()
+        poly(ctx, [(522, base - 142), (522, base - 212), (618, base - 210), (690, base - 142)])
+        ctx.fill()
+        setc(ctx, "#ffffff", 0.08)
+        poly(ctx, [(400, base - 200), (440, base - 207), (410, base - 150), (375, base - 150)])
+        ctx.fill()
+        # wheels
+        for wx in (285, 660):
+            setc(ctx, "#050505")
+            ctx.arc(wx, base - 38, 50, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#5a5c60")
+            ctx.arc(wx, base - 38, 22, 0, TAU)
+            ctx.fill()
+        # headlight / taillight
+        setc(ctx, "#ffe7a8")
+        rrect(ctx, 166, base - 112, 30, 22, 6)
+        ctx.fill()
+        setc(ctx, "#ff2b25")
+        rrect(ctx, 752, base - 132, 24, 30, 6)
+        ctx.fill()
+        # the rider, flat along the roof, an arm hooked down over the windshield
+        setc(ctx, "#030303")
+        ctx.move_to(390, base - 222)
+        ctx.curve_to(430, base - 262, 600, base - 262, 660, base - 236)
+        ctx.curve_to(690, base - 224, 700, base - 216, 680, base - 214)
+        ctx.line_to(400, base - 214)
+        ctx.close_path()
+        ctx.fill()
+        oval(ctx, 408, base - 246, 34, 26)
+        ctx.fill()
+        limb(ctx, [(420, base - 230), (380, base - 232), (352, base - 205), (346, base - 168)], 13, "#030303")
+        grip(ctx, 346, base - 166, 26, 100, "#030303")
+        limb(ctx, [(600, base - 228), (640, base - 226), (650, base - 200), (652, base - 172)], 12, "#030303")
+        grip(ctx, 652, base - 170, 24, 82, "#030303")
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        # canopy: fascia + underside light panels (one flickers)
+        setc(ctx, "#dedcd2")
+        ctx.rectangle(40, 380, 1000, 92)
+        ctx.fill()
+        setc(ctx, "#a31d1d")
+        ctx.rectangle(40, 440, 1000, 18)
+        ctx.fill()
+        setc(ctx, "#2a2a28")
+        ctx.rectangle(40, 472, 1000, 16)
+        ctx.fill()
+        for i, px in enumerate((150, 400, 650, 900)):
+            on = 1.0
+            if i == 2:
+                ph = (t * 1.7) % 3.1
+                on = 0.25 if (0.4 < ph < 0.5 or 0.62 < ph < 0.7) else 1.0
+            setc(ctx, "#fffdf0", 0.95 * on)
+            rrect(ctx, px - 80, 474, 160, 12, 4)
+            ctx.fill()
+            glow(ctx, px, 500, 180, "#fffbe6", 0.28 * on)
+        # the attendant, between the car and the pump: cap brim tips up as he looks
+        look = ramp(t, self.t_look, self.t_look + 0.9)
+        sway = 0.0 if t > self.t_still else 1.5 * math.sin(t * 1.1)
+        fx, top, h = 805 + sway, 820, 118
+        info = figure(ctx, fx, top, h, "#060606", 1.0, thin=1.45, head_dx=-6 * look, tilt=-14 * look,
+                      arms=[{"side": -1, "a1": 12, "a2": 8}, {"side": 1, "a1": 10, "a2": 16}])
+        hx, hy, hrx, hry = info["head"]
+        ctx.save()
+        ctx.translate(hx, hy - hry * 0.35)
+        ctx.rotate(math.radians(-8 - 32 * look))
+        setc(ctx, "#060606")
+        rrect(ctx, -hrx * 2.1, -5, hrx * 1.6, 10, 4)
+        ctx.fill()
+        ctx.restore()
+        # legs to the ground
+        setc(ctx, "#060606")
+        hip = top + h * 1.4
+        ctx.move_to(fx - 20, hip - 6)
+        ctx.line_to(fx - 26, 1128)
+        ctx.line_to(fx - 7, 1128)
+        ctx.line_to(fx, hip + 30)
+        ctx.line_to(fx + 7, 1128)
+        ctx.line_to(fx + 26, 1128)
+        ctx.line_to(fx + 20, hip - 6)
+        ctx.close_path()
+        ctx.fill()
+        # pump readout ticks until he looks up, then holds
+        tt = min(t, self.t_look)
+        ctx.select_font_face("Anonymous Pro")
+        ctx.set_font_size(24)
+        setc(ctx, "#69f0a6", 0.9)
+        ctx.move_to(864, 966)
+        ctx.show_text("%6.2f" % (3.0 + tt * 1.37))
+
+
+class CarwashTunnel(Scene):
+    """Driver's seat inside an automatic car wash. Blue lights, foam, cloth strips and
+    spinning brushes; then everything stops, the lights go red, the roof bows in, and
+    the red light through the sunroof throws a shadow with a head onto the lap. The
+    rinse blasts it away."""
+    has_dynamic = True
+    fog = 0.10
+    push = 0.08
+    focus = (0.5, 0.5)
+    WS = [(120, 300), (960, 300), (1050, 870), (30, 870)]
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        L = lambda i: lines[min(i, len(lines) - 1)]["start"] if lines else 0.0
+        self.t_stop = self.word_time("stops", default=L(1))
+        self.t_red = self.word_time("red", default=self.t_stop + 1)
+        self.t_creak = self.word_time("creaks", default=L(2))
+        self.t_flat = self.word_time("flat", default=self.t_creak + 2)
+        self.t_shadow = self.word_time("shadow", default=L(3))
+        self.t_head = self.word_time("head", line=min(3, len(lines) - 1), default=self.t_shadow + 1)
+        self.t_rinse = self.word_time("rinse", default=L(4))
+        self.t_drag = self.word_time("drags", default=self.t_rinse + 1.5)
+        self.t_gone = self.word_time("gone", default=self.t_rinse + 3)
+        self.foam = [(self.rng.uniform(140, 940), self.rng.uniform(300, 820), self.rng.uniform(22, 60),
+                      self.rng.uniform(4, 12)) for _ in range(30)]
+
+    def motion_time(self, t):
+        # time that only advances while the wash is running
+        if t < self.t_stop:
+            return t
+        if t < self.t_rinse:
+            return self.t_stop
+        return self.t_stop + (t - self.t_rinse) * 1.4
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        k = ramp(t, self.t_rinse - 0.05, self.t_rinse + 0.1) * (1 - ramp(t, self.t_rinse + 1.4, self.t_rinse + 2.6))
+        k += 0.5 * ramp(t, self.t_drag, self.t_drag + 0.1) * (1 - ramp(t, self.t_drag + 0.4, self.t_drag + 1.0))
+        return z + 0.01 * k, fx + 0.004 * k * math.sin(t * 61), fy + 0.004 * k * math.sin(t * 47 + 1)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#030304")
+        # headliner (car ceiling)
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 300, [(0, "#0a0a0c", 1), (1, "#18191c", 1)]))
+        ctx.rectangle(0, 0, W, 302)
+        ctx.fill()
+        # A-pillars
+        setc(ctx, "#060607")
+        poly(ctx, [(0, 260), (130, 290), (40, 880), (0, 880)])
+        ctx.fill()
+        poly(ctx, [(W, 260), (950, 290), (1040, 880), (W, 880)])
+        ctx.fill()
+        # dashboard
+        ctx.move_to(0, 870)
+        ctx.curve_to(300, 850, 780, 850, W, 870)
+        ctx.line_to(W, 1160)
+        ctx.line_to(0, 1160)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 850, 0, 1160, [(0, "#0d0e11", 1), (1, "#050506", 1)]))
+        ctx.fill()
+        glow(ctx, 300, 960, 120, "#6fb2ff", 0.14)
+        setc(ctx, "#0b1420")
+        rrect(ctx, 210, 920, 180, 70, 30)
+        ctx.fill()
+        setc(ctx, "#ff9a3c", 0.7)
+        ctx.arc(250, 955, 4, 0, TAU)
+        ctx.fill()
+        # seat and lap
+        setc(ctx, "#060607")
+        ctx.rectangle(0, 1160, W, H - 1160)
+        ctx.fill()
+        for x0, x1, kx in ((250, 545, 430), (565, 860, 660)):
+            ctx.move_to(x0, 1920)
+            ctx.curve_to(x0 + 10, 1650, kx - 100, 1360, kx - 60, 1310)
+            ctx.curve_to(kx - 30, 1285, kx + 40, 1285, kx + 70, 1310)
+            ctx.curve_to(kx + 110, 1360, x1 - 10, 1650, x1, 1920)
+            ctx.close_path()
+            ctx.set_source(vgrad(ctx, 0, 1290, 0, 1920, [(0, "#16171b", 1), (1, "#0c0d10", 1)]))
+            ctx.fill()
+        # steering wheel (lower arc) and hands at ten and two
+        setc(ctx, "#020202")
+        ctx.set_line_width(46)
+        ctx.arc(540, 1290, 330, math.radians(195), math.radians(345))
+        ctx.stroke()
+        ctx.rectangle(500, 1080, 80, 150)
+        ctx.fill()
+        for s in (-1, 1):
+            hx, hy = 540 + s * 300, 1150
+            oval(ctx, hx, hy, 62, 48)
+            ctx.fill()
+            ctx.move_to(hx + s * 30, hy + 20)
+            ctx.line_to(hx + s * 150, 1500)
+            ctx.line_to(hx + s * 40, 1520)
+            ctx.line_to(hx - s * 40, hy + 30)
+            ctx.close_path()
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        mt = self.motion_time(t)
+        red = ramp(t, self.t_red, self.t_red + 0.5) * (1 - ramp(t, self.t_rinse, self.t_rinse + 0.3))
+        rinse = ramp(t, self.t_rinse, self.t_rinse + 0.08) * (1 - ramp(t, self.t_rinse + 1.2, self.t_rinse + 3.2))
+        after = ramp(t, self.t_gone - 0.3, self.t_gone + 0.6)
+        cover = ramp(t, self.t_creak, self.t_flat + 0.4) * (1 - ramp(t, self.t_drag, self.t_drag + 0.5))
+        light = mixc(mixc("#3a8cff", "#ff2a22", red), "#d8ecff", rinse)
+        dim = 1.0 if t < self.t_stop else (0.55 + 0.45 * red)
+        # ---------------- the tunnel through the windshield
+        ctx.save()
+        poly(ctx, self.WS)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, 300, 0, 870, [(0, mixc("#06162b", "#1d0303", red), 1),
+                                                    (0.5, mixc("#0b2747", "#2e0606", red), 1),
+                                                    (1, mixc("#04101e", "#140202", red), 1)]))
+        ctx.paint()
+        VPx, VPy = 540, 560
+        # ceiling light bars receding
+        for i in range(9):
+            z = ((i * 0.7 - mt * 0.35) % 6.3) + 0.35
+            y = VPy - 260 / z
+            hw = 300 / z
+            setc(ctx, light, min(0.95, 0.35 + 0.4 / z) * dim)
+            rrect(ctx, VPx - hw, y - 6 / z - 3, hw * 2, 12 / z + 6, 6)
+            ctx.fill()
+            glow(ctx, VPx, y, 160 / z + 60, light, 0.2 * dim)
+        # floor rails
+        setc(ctx, "#000000", 0.5)
+        poly(ctx, [(VPx - 30, VPy + 10), (VPx + 30, VPy + 10), (900, 880), (180, 880)])
+        ctx.fill()
+        # side brushes, spinning (stripes slide sideways)
+        for side, bx in ((-1, 205), (1, 875)):
+            ctx.save()
+            rrect(ctx, bx - 125, 320, 250, 560, 90)
+            ctx.clip()
+            ctx.set_source(vgrad(ctx, bx - 125, 0, bx + 125, 0, [(0, "#000000", 1), (0.5, mixc("#173a63", "#4a0d0d", red), 1),
+                                                                  (1, "#000000", 1)]))
+            ctx.paint()
+            for j in range(26):
+                u = ((j / 26.0) + side * mt * 0.9) % 1.0
+                xx = bx - 125 + 250 * (0.5 - 0.5 * math.cos(u * math.pi))
+                setc(ctx, mixc("#6aa8e6", "#ff6a5a", red), 0.22 * math.sin(u * math.pi) * dim)
+                ctx.set_line_width(5)
+                ctx.move_to(xx, 320)
+                ctx.line_to(xx + 6, 880)
+                ctx.stroke()
+            ctx.restore()
+        # cloth curtain strips (mid distance), swaying while it runs
+        amp = 26 if t < self.t_stop else 3
+        for i in range(13):
+            x = 330 + i * 33
+            sw = amp * math.sin(mt * 2.3 + i * 0.8) + (1.5 * math.sin(t * 0.7 + i) if t >= self.t_stop else 0)
+            setc(ctx, mixc("#0d2440", "#2a0505", red), 0.92)
+            poly(ctx, [(x, 330), (x + 24, 330), (x + 24 + sw, 760), (x + sw, 760)])
+            ctx.fill()
+        # strips slapping across the glass (near), only while moving
+        if t < self.t_stop or t > self.t_rinse:
+            for k in range(3):
+                ph = (mt * 0.55 + k * 0.33) % 1.0
+                y = 260 + ph * 760
+                setc(ctx, "#000000", 0.55 * math.sin(ph * math.pi))
+                for j in range(6):
+                    xx = 150 + j * 140 + 30 * math.sin(mt + j)
+                    poly(ctx, [(xx, y - 260), (xx + 90, y - 260), (xx + 110, y), (xx + 20, y)])
+                    ctx.fill()
+        # foam on the glass: soft smears with drips, sliding down; blasted off by the rinse
+        foam_a = 0.5 * (1 - ramp(t, self.t_rinse + 0.1, self.t_rinse + 1.6))
+        if foam_a > 0.01:
+            fc = mixc(mixc("#e9c3d6", "#ff9a90", red), "#ffffff", rinse * 0.5)
+            for (fx, fy, r, sp) in self.foam:
+                yy = fy + mt * sp + (t - self.t_stop) * 1.5 * (self.t_stop <= t < self.t_rinse)
+                if yy > 900:
+                    continue
+                al = foam_a * (0.45 + 0.35 * math.sin(fx)) * (0.6 + 0.4 * dim)
+                ctx.save()
+                ctx.translate(fx, yy)
+                ctx.scale(1.0, 0.55)
+                ctx.set_source(rgrad(0, 0, 0, r * 1.6, [(0, fc, al), (0.55, fc, al * 0.55), (1, fc, 0)]))
+                ctx.arc(0, 0, r * 1.6, 0, TAU)
+                ctx.fill()
+                ctx.restore()
+                setc(ctx, fc, al * 0.5)
+                ctx.set_line_width(max(2, r * 0.12))
+                ctx.move_to(fx + r * 0.2, yy + r * 0.3)
+                ctx.line_to(fx + r * 0.25, yy + r * 0.3 + sp * 9)
+                ctx.stroke()
+        # rinse: bright spray streaks
+        if rinse > 0.01:
+            rng = np.random.default_rng(int(t * 30))
+            for _ in range(70):
+                x0 = rng.uniform(80, 1000)
+                y0 = rng.uniform(280, 860)
+                setc(ctx, "#eaf6ff", rinse * rng.uniform(0.15, 0.6))
+                ctx.set_line_width(rng.uniform(2, 6))
+                ctx.move_to(x0, y0)
+                ctx.line_to(x0 + rng.uniform(-60, 60), y0 + rng.uniform(60, 180))
+                ctx.stroke()
+            glow(ctx, 540, 560, 700, "#dff1ff", 0.25 * rinse)
+        # after: dripping, dim blue, quiet
+        if after > 0:
+            setc(ctx, "#000000", 0.25 * after)
+            ctx.paint()
+        ctx.restore()
+        # ---------------- the roof bowing in over the top of the windshield
+        bow = 70 * cover
+        if bow > 0.5:
+            ctx.move_to(60, 300)
+            ctx.curve_to(300, 300 + bow * 1.1, 780, 300 + bow * 1.1, 1020, 300)
+            ctx.line_to(1020, 0)
+            ctx.line_to(60, 0)
+            ctx.close_path()
+            ctx.set_source(vgrad(ctx, 0, 200, 0, 300 + bow, [(0, "#16171a", 1), (1, "#0b0b0d", 1)]))
+            ctx.fill()
+            setc(ctx, "#000000", 0.7)
+            ctx.set_line_width(4)
+            ctx.move_to(120, 302)
+            ctx.curve_to(320, 300 + bow * 1.08, 760, 300 + bow * 1.08, 960, 302)
+            ctx.stroke()
+        # sunroof edge at the top of the frame: light through it, then blocked
+        ctx.save()
+        rrect(ctx, 290, -40, 500, 140, 20)
+        ctx.clip()
+        setc(ctx, light, 0.75 * dim)
+        ctx.paint()
+        glow(ctx, 540, 40, 260, light, 0.5 * dim)
+        if cover > 0:
+            setc(ctx, "#000000", 0.96 * cover)
+            oval(ctx, 540, 30, 230, 90)
+            ctx.fill()
+            oval(ctx, 470, 92, 70, 40)
+            ctx.fill()
+        ctx.restore()
+        setc(ctx, "#050506")
+        ctx.set_line_width(14)
+        rrect(ctx, 290, -40, 500, 140, 20)
+        ctx.stroke()
+        # ---------------- red light patch through the sunroof onto the lap, with its shadow
+        patch = red * (1 - ramp(t, self.t_rinse, self.t_rinse + 0.4))
+        if patch > 0.01:
+            quad = [(360, 1300), (740, 1300), (820, 1700), (300, 1700)]
+            for g in range(5):
+                gg = 14 * (4 - g)
+                poly(ctx, [(quad[0][0] - gg, quad[0][1] - gg), (quad[1][0] + gg, quad[1][1] - gg),
+                           (quad[2][0] + gg, quad[2][1] + gg), (quad[3][0] - gg, quad[3][1] + gg)])
+                setc(ctx, "#ff2a22", 0.09 * patch)
+                ctx.fill()
+            sh = ramp(t, self.t_creak + 0.5, self.t_shadow + 0.2)
+            turn = ramp(t, self.t_head, self.t_head + 0.9)
+            if sh > 0:
+                ctx.save()
+                poly(ctx, [(330, 1280), (770, 1280), (850, 1720), (270, 1720)])
+                ctx.clip()
+                sx = 555
+                for blur, al in ((10, 0.35), (0, 0.9)):
+                    a_ = al * sh
+                    setc(ctx, "#060000", a_)
+                    # shoulders spilling in from the top of the patch
+                    ctx.move_to(395 - blur, 1280)
+                    ctx.line_to(715 + blur, 1280)
+                    ctx.curve_to(735 + blur, 1330, 715 + blur, 1385 + blur, 650, 1398 + blur)
+                    ctx.line_to(460, 1398 + blur)
+                    ctx.curve_to(395 - blur, 1385 + blur, 375 - blur, 1330, 395 - blur, 1280)
+                    ctx.close_path()
+                    ctx.fill()
+                    # neck
+                    ctx.rectangle(sx - 42 - blur, 1380, 84 + 2 * blur, 70)
+                    ctx.fill()
+                    # head, turning toward the viewer
+                    ctx.save()
+                    ctx.translate(sx + 20 * turn, 1500)
+                    ctx.rotate(math.radians(-18 * turn))
+                    oval(ctx, 0, 0, 74 - 10 * turn + blur, 92 + blur)
+                    ctx.fill()
+                    ctx.restore()
+                    # long fingers reaching down at both edges
+                    for s_ in (-1, 1):
+                        for j in range(4):
+                            x0 = sx + s_ * (225 + j * 24)
+                            limb(ctx, [(x0, 1290), (x0 + s_ * 12, 1400 + j * 26 + (10 if j == 1 else 0))],
+                                 12 + blur, "#060000", a_)
+                ctx.restore()
+
+
+class MinivanDrift(Scene):
+    """Back on the highway, from the driver's seat. In the mirror the car wash shrinks
+    away with a minivan pulling in. Later the minivan passes in the left lane, riding
+    low on the left with a hump on its roof, kids asleep in the back, and drifts left."""
+    has_dynamic = True
+    fog = 0.15
+    push = 0.10
+    focus = (0.5, 0.45)
+    WS = [(120, 300), (960, 300), (1050, 870), (30, 870)]
+    VP = (560, 585)
+    F = 520.0
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        L = lambda i: lines[min(i, len(lines) - 1)]["start"] if lines else 0.0
+        self.t_van = self.word_time("minivan", default=L(1))
+        self.t_money = self.word_time("money", default=L(2))
+        self.t_pass = self.word_time("passes", default=L(3))
+        self.t_low = self.word_time("low", default=self.t_pass + 1)
+        self.t_drift = self.word_time("drifting", default=L(4))
+        self.t_left = self.word_time("left", line=min(4, len(lines) - 1), default=self.t_drift + 1)
+        self.stars = [(self.rng.uniform(120, 960), self.rng.uniform(305, 560), self.rng.uniform(0.8, 2.0),
+                       self.rng.uniform(0.15, 0.55)) for _ in range(40)]
+
+    def pr(self, X, Y, Z):
+        return (self.VP[0] + self.F * X / Z, self.VP[1] + self.F * Y / Z)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#030304")
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 300, [(0, "#0a0a0c", 1), (1, "#17181b", 1)]))
+        ctx.rectangle(0, 0, W, 302)
+        ctx.fill()
+        setc(ctx, "#060607")
+        poly(ctx, [(0, 260), (130, 290), (40, 880), (0, 880)])
+        ctx.fill()
+        poly(ctx, [(W, 260), (950, 290), (1040, 880), (W, 880)])
+        ctx.fill()
+        ctx.move_to(0, 870)
+        ctx.curve_to(300, 850, 780, 850, W, 870)
+        ctx.line_to(W, H)
+        ctx.line_to(0, H)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 850, 0, 1300, [(0, "#0d0e11", 1), (1, "#040405", 1)]))
+        ctx.fill()
+        glow(ctx, 300, 960, 120, "#6fb2ff", 0.14)
+        setc(ctx, "#0b1420")
+        rrect(ctx, 210, 920, 180, 70, 30)
+        ctx.fill()
+        # wheel and hands
+        setc(ctx, "#020202")
+        ctx.set_line_width(46)
+        ctx.arc(540, 1290, 330, math.radians(195), math.radians(345))
+        ctx.stroke()
+        ctx.rectangle(500, 1080, 80, 150)
+        ctx.fill()
+        for s in (-1, 1):
+            hx, hy = 540 + s * 300, 1150
+            oval(ctx, hx, hy, 62, 48)
+            ctx.fill()
+            ctx.move_to(hx + s * 30, hy + 20)
+            ctx.line_to(hx + s * 150, 1500)
+            ctx.line_to(hx + s * 40, 1520)
+            ctx.line_to(hx - s * 40, hy + 30)
+            ctx.close_path()
+            ctx.fill()
+        setc(ctx, "#09090b")
+        ctx.rectangle(0, 1560, W, H - 1560)
+        ctx.fill()
+
+    def van(self, ctx, X, Z, tilt, t):
+        w = self.F * 2.1 / Z
+        hgt = self.F * 2.0 / Z
+        cx, base = self.pr(X, 1.25, Z)
+        ctx.save()
+        ctx.translate(cx, base)
+        ctx.rotate(math.radians(tilt))
+        s = w / 2.1
+        glow(ctx, -0.8 * s, -0.75 * s, 0.9 * s, "#ff2018", 0.22)
+        glow(ctx, 0.8 * s, -0.75 * s, 0.9 * s, "#ff2018", 0.22)
+        setc(ctx, "#0b0c0e")
+        rrect(ctx, -w / 2, -hgt * 0.55, w, hgt * 0.5, 0.14 * s)
+        ctx.fill()
+        poly(ctx, [(-w / 2 + 0.03 * s, -hgt * 0.5), (-w / 2 + 0.16 * s, -hgt * 0.95),
+                   (w / 2 - 0.16 * s, -hgt * 0.95), (w / 2 - 0.03 * s, -hgt * 0.5)])
+        ctx.fill()
+        # rear window with two small sleeping heads
+        poly(ctx, [(-w / 2 + 0.16 * s, -hgt * 0.56), (-w / 2 + 0.26 * s, -hgt * 0.88),
+                   (w / 2 - 0.26 * s, -hgt * 0.88), (w / 2 - 0.16 * s, -hgt * 0.56)])
+        setc(ctx, "#1a1d24")
+        ctx.fill()
+        glow(ctx, 0, -hgt * 0.7, 0.5 * s, "#5a6b86", 0.18)
+        setc(ctx, "#07080a")
+        for hx, ang in ((-0.33, 25), (0.3, -20)):
+            ctx.save()
+            ctx.translate(hx * s, -hgt * 0.6)
+            ctx.rotate(math.radians(ang))
+            oval(ctx, 0, 0, 0.12 * s, 0.14 * s)
+            ctx.fill()
+            ctx.restore()
+        # tall taillights
+        setc(ctx, "#ff2b25")
+        for sd in (-1, 1):
+            rrect(ctx, sd * (w / 2 - 0.05 * s) - (0.14 * s if sd > 0 else 0), -hgt * 0.62, 0.14 * s, 0.34 * hgt, 0.04 * s)
+            ctx.fill()
+        setc(ctx, "#2b2b29")
+        rrect(ctx, -0.22 * s, -hgt * 0.28, 0.44 * s, 0.12 * hgt, 0.02 * s)
+        ctx.fill()
+        setc(ctx, "#030303")
+        rrect(ctx, -w / 2 + 0.06 * s, -0.1 * s, 0.32 * s, 0.13 * s, 0.03 * s)
+        rrect(ctx, w / 2 - 0.38 * s, -0.1 * s, 0.32 * s, 0.13 * s, 0.03 * s)
+        ctx.fill()
+        # the rider on its roof, against the glow of the van's own headlights ahead
+        glow(ctx, 0, -hgt * 1.02, 1.2 * s, "#cfc7a8", 0.14)
+        roof_rider(ctx, -0.1 * s, -hgt * 0.95, 1.55 * s, "#000000", 1.0, lift=0.02 * s * math.sin(t))
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        ctx.save()
+        poly(ctx, self.WS)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, 300, 0, self.VP[1], [(0, "#02030a", 1), (1, "#101726", 1)]))
+        ctx.paint()
+        for x, y, r, a in self.stars:
+            setc(ctx, "#cfd8e6", a)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+        setc(ctx, "#050608")
+        ctx.rectangle(0, self.VP[1] - 4, W, 600)
+        ctx.fill()
+        # road
+        poly(ctx, [self.pr(-4.6, 1.25, 0.6), self.pr(1.8, 1.25, 0.6), self.pr(1.8, 1.25, 300), self.pr(-4.6, 1.25, 300)])
+        setc(ctx, "#121316")
+        ctx.fill()
+        ctx.save()
+        ctx.translate(560, 740)
+        ctx.scale(1, 0.4)
+        glow(ctx, 0, 0, 440, "#cfc7a8", 0.26)
+        ctx.restore()
+        for X in (-4.3, 1.5):
+            p0, p1 = self.pr(X, 1.25, 0.6), self.pr(X, 1.25, 300)
+            setc(ctx, "#bdb9a8", 0.4)
+            ctx.set_line_width(4)
+            ctx.move_to(*p0)
+            ctx.line_to(*p1)
+            ctx.stroke()
+        for i in range(14):
+            z0 = ((i * 0.9 - t * 3.0) % 12.6) + 0.6
+            p0, p1 = self.pr(-1.42, 1.25, z0), self.pr(-1.42, 1.25, z0 + 0.45)
+            q0, q1 = self.pr(-1.3, 1.25, z0), self.pr(-1.3, 1.25, z0 + 0.45)
+            poly(ctx, [p0, q0, q1, p1])
+            setc(ctx, "#e8e4d4", min(0.8, 1.2 / z0 + 0.15))
+            ctx.fill()
+        # the minivan: passes in the left lane, settles ahead, then drifts left
+        if t > self.t_pass - 0.6:
+            u = ramp(t, self.t_pass - 0.6, self.t_pass + 2.6)
+            Z = 0.8 + 4.6 * u + 0.6 * ramp(t, self.t_drift, self.t_left + 1.5)
+            X = -2.7 - 1.8 * ramp(t, self.t_drift - 0.3, self.t_left + 1.2) + 0.06 * math.sin(t * 0.8)
+            tilt = -2.0 - 2.5 * ramp(t, self.t_low - 0.2, self.t_low + 0.8) - 2.0 * ramp(t, self.t_drift, self.t_left)
+            self.van(ctx, X, Z, tilt, t)
+        ctx.restore()
+        # rear-view mirror: the car wash shrinking behind, the minivan pulling in
+        mx, my, mw, mh = 290, 312, 500, 190
+        setc(ctx, "#050506")
+        ctx.rectangle(mx + mw / 2 - 9, 290, 18, 40)
+        ctx.fill()
+        rrect(ctx, mx - 10, my - 10, mw + 20, mh + 20, 30)
+        ctx.fill()
+        ctx.save()
+        rrect(ctx, mx, my, mw, mh, 24)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, my, 0, my + mh, [(0, "#05070d", 1), (0.6, "#0b0f18", 1), (1, "#050506", 1)]))
+        ctx.paint()
+        recede = 1.0 - 0.55 * ramp(t, 0.0, self.t_pass - 0.5)
+        gone = 1 - ramp(t, self.t_pass - 1.8, self.t_pass - 0.9)
+        cx, cy = mx + mw * 0.5, my + mh * 0.62
+        s = 2.3 * recede
+        if gone > 0:
+            setc(ctx, "#dedcd2", 0.8 * gone)
+            ctx.rectangle(cx - 70 * s, cy - 38 * s, 140 * s, 9 * s)
+            ctx.fill()
+            glow(ctx, cx, cy - 26 * s, 70 * s, "#fffbe6", 0.25 * gone)
+            setc(ctx, "#2f7fd6", 0.9 * gone)
+            ctx.rectangle(cx + 30 * s, cy - 20 * s, 34 * s, 26 * s)
+            ctx.fill()
+            glow(ctx, cx + 47 * s, cy - 8 * s, 50 * s, "#3a8cff", 0.35 * gone)
+            if t > self.t_van:
+                k = ramp(t, self.t_van, self.t_van + 1.5)
+                vx = cx + (-10 + 40 * k) * s
+                for dx in (-6, 6):
+                    glow(ctx, vx + dx * s, cy + 2 * s, 12 * s, "#fff6d8", 0.95 * gone)
+                    setc(ctx, "#fffbe8", 0.9 * gone)
+                    ctx.arc(vx + dx * s, cy + 2 * s, 2.2 * s, 0, TAU)
+                    ctx.fill()
+            if t > self.t_money:
+                setc(ctx, "#000000", 0.9 * gone)
+                ctx.rectangle(cx + 6 * s, cy - 16 * s, 5 * s, 18 * s)
+                ctx.arc(cx + 8.5 * s, cy - 19 * s, 3.5 * s, 0, TAU)
+                ctx.fill()
+        # headlights coming up fast behind, just before it passes
+        hk = ramp(t, self.t_pass - 1.8, self.t_pass - 0.8) * (1 - ramp(t, self.t_pass - 0.3, self.t_pass))
+        if hk > 0:
+            for dx in (-40, 40):
+                glow(ctx, mx + mw * 0.32 + dx, my + mh * 0.6, 60 + 40 * hk, "#fff6d8", 0.7 * hk)
+        ctx.restore()
+        # passing headlight sweep through the cabin
+        sweep = ramp(t, self.t_pass - 0.8, self.t_pass) * (1 - ramp(t, self.t_pass + 0.1, self.t_pass + 1.0))
+        if sweep > 0:
+            glow(ctx, 120, 1200, 700, "#fff1cc", 0.12 * sweep)
+
+
 SCENES = {
+    "highway_roofrider": HighwayRoofrider,
+    "gas_canopy": GasCanopy,
+    "carwash_tunnel": CarwashTunnel,
+    "minivan_drift": MinivanDrift,
     "window_across": WindowAcross,
     "glass_hands": GlassHands,
     "binoculars": Binoculars,
