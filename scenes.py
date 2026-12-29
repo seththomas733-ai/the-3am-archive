@@ -3138,7 +3138,724 @@ class MinivanDrift(Scene):
             glow(ctx, 120, 1200, 700, "#fff1cc", 0.12 * sweep)
 
 
+
+# ----------------------------------------------------------------- File 012 scenes (the birthday door)
+STAMP = "#ff8a2a"
+
+PHOTO_SPECS = {
+    1: {"wall": "#c9b48c", "door_x": 0.60, "open": 0.06, "stamp": "12 29 '97", "cloth": "#d8c8a4"},
+    10: {"wall": "#98ad9e", "door_x": 0.10, "open": 0.32, "stamp": "12 29 '06", "cloth": "#b5463c"},
+    20: {"wall": "#b29cae", "door_x": 0.58, "open": 0.50, "stamp": "12 29 '16", "cloth": "#5d6e8a",
+         "fingers": True},
+    29: {"wall": "#a4abb8", "door_x": 0.27, "open": 1.0, "stamp": "12 29 '25", "cloth": "#d9d3c6",
+         "figure": True},
+}
+
+
+def photo_door(ctx, x, y, w, h, k, fingers=False, figure=False, hinge_left=True):
+    """A plain white interior door seen in a flash photo, swung open by k (0..1) into a dark room."""
+    t = w * 0.085
+    setc(ctx, "#e2dccf")
+    ctx.rectangle(x - t, y - t, w + 2 * t, h + t * 2)
+    ctx.fill()
+    setc(ctx, "#b9b2a4", 0.6)
+    ctx.set_line_width(max(1.5, w * 0.012))
+    ctx.rectangle(x - t * 0.45, y - t * 0.45, w + t * 0.9, h + t * 2)
+    ctx.stroke()
+    # the room beyond: a little flash spill near the top, black lower down
+    if figure:
+        stops = [(0, "#6a6157", 1), (0.5, "#3c372f", 1), (1, "#1c1916", 1)]
+    else:
+        stops = [(0, "#2b2620", 1), (0.45, "#14110e", 1), (1, "#070605", 1)]
+    ctx.set_source(vgrad(ctx, 0, y, 0, y + h, stops))
+    ctx.rectangle(x, y, w, h)
+    ctx.fill()
+    if figure:
+        thing_in_doorway(ctx, x, y, w, h)
+    sw = w * (1 - 0.9 * k)
+    persp = h * 0.04 * k
+    if hinge_left:
+        xh, xf = x, x + sw
+    else:
+        xh, xf = x + w, x + w - sw
+    shade = mixc("#f1ede4", "#a9a397", 0.55 * k)
+    setc(ctx, shade)
+    ctx.move_to(xh, y)
+    ctx.line_to(xf, y + persp)
+    ctx.line_to(xf, y + h - persp * 0.5)
+    ctx.line_to(xh, y + h)
+    ctx.close_path()
+    ctx.fill()
+    if sw > w * 0.2:
+        # two recessed panels
+        setc(ctx, "#000000", 0.08)
+        ctx.set_line_width(max(1.5, w * 0.014))
+        for (a0, a1) in ((0.08, 0.42), (0.52, 0.92)):
+            ctx.move_to(xh + (xf - xh) * 0.18, y + h * a0 + persp * 0.3)
+            ctx.line_to(xh + (xf - xh) * 0.82, y + h * a0 + persp * 0.8)
+            ctx.line_to(xh + (xf - xh) * 0.82, y + h * a1 - persp * 0.4)
+            ctx.line_to(xh + (xf - xh) * 0.18, y + h * a1 - persp * 0.1)
+            ctx.close_path()
+            ctx.stroke()
+        # brass knob near the free edge
+        kx = xf + (xh - xf) * 0.12
+        ky = y + h * 0.52
+        kr = w * 0.045
+        glow(ctx, kx, ky, kr * 2.2, "#ffd27a", 0.25)
+        ctx.set_source(rgrad(kx - kr * 0.3, ky - kr * 0.3, 0, kr * 1.3, [(0, "#ffe7a6", 1), (1, "#9c6a1e", 1)]))
+        ctx.arc(kx, ky, kr, 0, TAU)
+        ctx.fill()
+    if fingers:
+        edge_fingers(ctx, xf, y + h * 0.33, w, 1 if hinge_left else -1)
+
+
+def edge_fingers(ctx, xf, y0, w, d):
+    """Four long fingers reaching out of the dark gap and curling around the door's free edge.
+    d = +1 when the gap is to the right of the edge."""
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    sp = w * 0.1
+    for i in range(4):
+        yy = y0 + i * sp + (i == 3) * sp * 0.15
+        ln = w * (0.30 + 0.06 * (1.5 - abs(i - 1.5)))
+        lw = w * (0.05 if i < 3 else 0.042)
+        setc(ctx, "#0b0908")
+        ctx.set_line_width(lw)
+        # from the gap, over the edge, down the face of the door with two bends
+        ctx.move_to(xf + d * w * 0.07, yy - sp * 0.2)
+        ctx.curve_to(xf + d * w * 0.01, yy - sp * 0.5, xf - d * ln * 0.25, yy - sp * 0.55, xf - d * ln * 0.5, yy - sp * 0.15)
+        ctx.curve_to(xf - d * ln * 0.72, yy + sp * 0.15, xf - d * ln * 0.86, yy + sp * 0.35, xf - d * ln * 0.9, yy + sp * 0.75)
+        ctx.stroke()
+        # pointed tip
+        ctx.set_line_width(lw * 0.55)
+        ctx.move_to(xf - d * ln * 0.9, yy + sp * 0.7)
+        ctx.line_to(xf - d * ln * 0.88, yy + sp * 1.0)
+        ctx.stroke()
+        # knuckle shadows on the white paint
+        setc(ctx, "#000000", 0.12)
+        ctx.arc(xf - d * ln * 0.5, yy - sp * 0.05, lw * 0.9, 0, TAU)
+        ctx.fill()
+
+
+def thing_in_doorway(ctx, x, y, w, h):
+    """Something too tall for the frame: shoulders hidden above the header, a long neck bent
+    forward and to the left so its head hangs into the doorway, tilted down."""
+    col = "#000000"
+    setc(ctx, col)
+    # narrow torso and long legs on the right side of the doorway
+    ctx.move_to(x + w * 0.46, y - 2)
+    ctx.line_to(x + w * 0.99, y - 2)
+    ctx.curve_to(x + w * 0.95, y + h * 0.25, x + w * 0.90, y + h * 0.40, x + w * 0.88, y + h * 0.56)
+    ctx.line_to(x + w * 0.86, y + h * 1.01)
+    ctx.line_to(x + w * 0.76, y + h * 1.01)
+    ctx.line_to(x + w * 0.73, y + h * 0.62)
+    ctx.line_to(x + w * 0.70, y + h * 1.01)
+    ctx.line_to(x + w * 0.60, y + h * 1.01)
+    ctx.line_to(x + w * 0.58, y + h * 0.56)
+    ctx.curve_to(x + w * 0.55, y + h * 0.36, x + w * 0.50, y + h * 0.2, x + w * 0.46, y - 2)
+    ctx.close_path()
+    ctx.fill()
+    # long neck bending forward and left out from under the header
+    limb(ctx, [(x + w * 0.62, y - h * 0.02), (x + w * 0.60, y + h * 0.05), (x + w * 0.46, y + h * 0.07),
+               (x + w * 0.33, y + h * 0.115)], w * 0.12, col)
+    hx, hy = x + w * 0.27, y + h * 0.155
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(math.radians(38))
+    oval(ctx, 0, 0, w * 0.125, w * 0.17)
+    ctx.restore()
+    ctx.fill()
+    # near arm hanging far too low, past its own knees
+    limb(ctx, [(x + w * 0.52, y + h * 0.04), (x + w * 0.47, y + h * 0.35), (x + w * 0.49, y + h * 0.62),
+               (x + w * 0.47, y + h * 0.86)], w * 0.06, col)
+    for i in range(3):
+        limb(ctx, [(x + w * 0.47, y + h * 0.85), (x + w * (0.44 + i * 0.025), y + h * 0.92),
+                   (x + w * (0.45 + i * 0.03), y + h * 0.95)], w * 0.02, col)
+    # far arm along the jamb, fingers hooked around it
+    limb(ctx, [(x + w * 0.93, y + h * 0.05), (x + w * 0.98, y + h * 0.34), (x + w * 0.96, y + h * 0.58),
+               (x + w * 0.99, y + h * 0.80)], w * 0.06, col)
+    for i in range(4):
+        limb(ctx, [(x + w * 0.99, y + h * (0.78 + i * 0.018)), (x + w * 1.07, y + h * (0.79 + i * 0.02)),
+                   (x + w * 1.09, y + h * (0.82 + i * 0.022))], w * 0.022, "#0c0a09")
+    # the faintest rim of flash along the crown and the back of the neck
+    setc(ctx, "#9b9283", 0.45)
+    ctx.set_line_width(max(1.5, w * 0.01))
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(math.radians(38))
+    ctx.scale(w * 0.13, w * 0.175)
+    ctx.arc(0, 0, 1, math.radians(195), math.radians(330))
+    ctx.restore()
+    ctx.stroke()
+
+
+def number_candle(ctx, cx, base, s, digit, col):
+    ctx.select_font_face("Anton")
+    ctx.set_font_size(s)
+    e = extents(ctx, digit)
+    x = cx - e.width / 2 - e.x_bearing
+    ctx.move_to(x, base)
+    ctx.text_path(digit)
+    setc(ctx, col)
+    ctx.fill_preserve()
+    setc(ctx, "#000000", 0.25)
+    ctx.set_line_width(max(1.0, s * 0.03))
+    ctx.stroke()
+    top = base + e.y_bearing
+    setc(ctx, "#2a2a2a")
+    ctx.rectangle(cx - s * 0.012, top - s * 0.08, s * 0.024, s * 0.08)
+    ctx.fill()
+    fy = top - s * 0.16
+    glow(ctx, cx, fy, s * 0.55, "#ffb347", 0.35)
+    setc(ctx, "#ffe2a0")
+    ctx.move_to(cx, fy - s * 0.1)
+    ctx.curve_to(cx + s * 0.06, fy, cx + s * 0.04, fy + s * 0.07, cx, fy + s * 0.08)
+    ctx.curve_to(cx - s * 0.04, fy + s * 0.07, cx - s * 0.06, fy, cx, fy - s * 0.1)
+    ctx.fill()
+
+
+def birthday_photo(ctx, x, y, iw, ih, age, door=True):
+    """The picture inside a print: a flash photo of the narrator at a birthday, the door behind."""
+    sp = PHOTO_SPECS.get(age, {"wall": "#c7b79a", "door_x": 0.5, "open": 0, "stamp": "12 29 '26",
+                                "cloth": "#cfc4ae"})
+    wall = sp["wall"]
+    ctx.save()
+    ctx.rectangle(x, y, iw, ih)
+    ctx.clip()
+    ctx.set_source(rgrad(x + iw * 0.45, y + ih * 0.5, 0, iw * 1.05,
+                         [(0, mixc(wall, "#fff6e6", 0.35), 1), (0.6, wall, 1), (1, mixc(wall, "#000000", 0.55), 1)]))
+    ctx.rectangle(x, y, iw, ih)
+    ctx.fill()
+    # baseboard line
+    setc(ctx, "#000000", 0.12)
+    ctx.rectangle(x, y + ih * 0.8, iw, ih * 0.02)
+    ctx.fill()
+    if door:
+        dw, dh = iw * (0.34 if age == 29 else 0.30), ih * (0.80 if age == 29 else 0.74)
+        dx = x + iw * sp["door_x"]
+        dy = y + ih * (0.05 if age == 29 else 0.08)
+        photo_door(ctx, dx, dy, dw, dh, sp["open"], sp.get("fingers", False), sp.get("figure", False),
+                   hinge_left=(sp["door_x"] > 0.3))
+    # the narrator
+    cx = x + iw * (0.40 if age != 10 else 0.62)
+    if age == 1:
+        fh, top = ih * 0.27, ih * 0.44
+    elif age == 10:
+        fh, top = ih * 0.37, ih * 0.31
+    else:
+        fh, top = ih * 0.46, ih * 0.24
+    info = figure(ctx, cx, y + top, fh, "#0e0c0b", thin=1.0 if age > 1 else 1.15)
+    hx, hy, hrx, hry = info["head"]
+    if age in (1, 10):
+        # paper party hat
+        setc(ctx, "#e0457b" if age == 1 else "#3f8fd8")
+        ctx.move_to(hx - hrx * 0.75, hy - hry * 0.7)
+        ctx.line_to(hx + hrx * 0.1, hy - hry * 2.4)
+        ctx.line_to(hx + hrx * 0.85, hy - hry * 0.65)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#ffe36e")
+        ctx.arc(hx + hrx * 0.1, hy - hry * 2.4, hrx * 0.22, 0, TAU)
+        ctx.fill()
+    # table edge and cake
+    ty = y + ih * 0.79
+    setc(ctx, sp["cloth"])
+    ctx.rectangle(x, ty, iw, ih - (ty - y))
+    ctx.fill()
+    setc(ctx, "#000000", 0.18)
+    ctx.rectangle(x, ty, iw, ih * 0.015)
+    ctx.fill()
+    if age != 30:
+        cw, ch = iw * 0.26, ih * 0.09
+        kx = cx
+        setc(ctx, "#f4eee6")
+        rrect(ctx, kx - cw / 2, ty - ch * 0.75, cw, ch, ch * 0.2)
+        ctx.fill()
+        setc(ctx, "#e98aa6")
+        ctx.rectangle(kx - cw / 2, ty - ch * 0.75 + ch * 0.22, cw, ch * 0.12)
+        ctx.fill()
+        digits = str(age)
+        cs = ih * 0.085
+        for j, dg in enumerate(digits):
+            off = (j - (len(digits) - 1) / 2) * cs * 0.62
+            number_candle(ctx, kx + off, ty - ch * 0.72, cs, dg, "#ffd1dc" if j == 0 else "#bfe3ff")
+    # flash falloff and a warm cast
+    ctx.set_source(rgrad(x + iw * 0.45, y + ih * 0.48, iw * 0.25, iw * 0.95,
+                         [(0, "#000000", 0), (1, "#000000", 0.45)]))
+    ctx.rectangle(x, y, iw, ih)
+    ctx.fill()
+    setc(ctx, "#ffb060", 0.06)
+    ctx.rectangle(x, y, iw, ih)
+    ctx.fill()
+    # date stamp
+    ctx.select_font_face("Anonymous Pro", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(ih * 0.05)
+    e = extents(ctx, sp["stamp"])
+    sx, sy = x + iw * 0.95 - e.x_advance, y + ih * 0.95
+    setc(ctx, STAMP, 0.25)
+    ctx.set_line_width(ih * 0.008)
+    ctx.move_to(sx, sy)
+    ctx.text_path(sp["stamp"])
+    ctx.stroke()
+    setc(ctx, STAMP, 0.92)
+    ctx.move_to(sx, sy)
+    ctx.show_text(sp["stamp"])
+    ctx.restore()
+
+
+def print_card(ctx, x, y, pw, age, img_h=None, door=True):
+    """A whole print: off-white border, thicker at the bottom, with a soft shadow. Returns the image rect."""
+    b = pw * 0.045
+    iw = pw - 2 * b
+    ih = img_h if img_h is not None else iw
+    ph = ih + b + b * 3.6
+    setc(ctx, "#000000", 0.35)
+    rrect(ctx, x + b * 0.5, y + b * 0.7, pw, ph, b * 0.25)
+    ctx.fill()
+    ctx.set_source(vgrad(ctx, 0, y, 0, y + ph, [(0, "#eee8db", 1), (1, "#d8cfbd", 1)]))
+    rrect(ctx, x, y, pw, ph, b * 0.25)
+    ctx.fill()
+    birthday_photo(ctx, x + b, y + b, iw, ih, age, door)
+    setc(ctx, "#000000", 0.25)
+    ctx.set_line_width(1.5)
+    ctx.rectangle(x + b, y + b, iw, ih)
+    ctx.stroke()
+    return (x + b, y + b, iw, ih, ph)
+
+
+def card_surface(pw, age, img_h=None, door=True, scale=1.0):
+    b = pw * 0.045
+    iw = pw - 2 * b
+    ih = img_h if img_h is not None else iw
+    ph = ih + b + b * 3.6
+    sw, sh = int((pw + b * 2) * scale), int((ph + b * 2) * scale)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, sw, sh)
+    c = cairo.Context(surf)
+    c.scale(scale, scale)
+    print_card(c, 0, 0, pw, age, img_h, door)
+    surf.flush()
+    return surf, pw, ph
+
+
+def wood_table(ctx, W, H, rng, base="#24170e", light=(540, 760), lr=1000):
+    fill_bg(ctx, W, H, base)
+    for i in range(70):
+        yy = rng.uniform(-50, H + 50)
+        setc(ctx, "#000000" if rng.random() < 0.6 else "#4a3220", rng.uniform(0.05, 0.16))
+        ctx.set_line_width(rng.uniform(1.5, 6))
+        ctx.move_to(-20, yy)
+        x = -20
+        while x < W + 40:
+            x += 120
+            ctx.line_to(x, yy + rng.uniform(-6, 6) + 14 * math.sin(x * 0.004 + i))
+        ctx.stroke()
+    glow(ctx, light[0], light[1], lr, "#ffc27a", 0.30)
+
+
+class AlbumTable(Scene):
+    """Overhead at Mom's kitchen table at 3 AM: an open photo album under one hanging lamp.
+    Opens tight on a single print (the door behind a small birthday kid), then pulls back."""
+    has_dynamic = True
+    fog = 0.12
+    grain = 1.0
+    vignette = 0.85
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        wood_table(ctx, W, H, rng)
+        # mug and glasses at the edges of the light
+        setc(ctx, "#000000", 0.45)
+        ctx.arc(905, 1395, 92, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#d9d0c0")
+        ctx.arc(895, 1385, 84, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#2a160b")
+        ctx.arc(895, 1385, 66, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#d9d0c0")
+        ctx.set_line_width(22)
+        ctx.arc(985, 1385, 34, math.radians(-70), math.radians(70))
+        ctx.stroke()
+        setc(ctx, "#0b0806", 0.9)
+        ctx.set_line_width(7)
+        for gx in (150, 290):
+            ctx.arc(gx, 1420, 56, 0, TAU)
+            ctx.stroke()
+        ctx.move_to(206, 1418)
+        ctx.curve_to(215, 1400, 225, 1400, 234, 1418)
+        ctx.stroke()
+        # the album
+        ctx.save()
+        ctx.translate(540, 760)
+        ctx.rotate(math.radians(-3))
+        setc(ctx, "#000000", 0.5)
+        rrect(ctx, -455, -330, 930, 690, 18)
+        ctx.fill()
+        setc(ctx, "#3b1f1a")
+        rrect(ctx, -460, -340, 920, 680, 18)
+        ctx.fill()
+        for side in (-1, 1):
+            px = -440 if side < 0 else 8
+            ctx.set_source(vgrad(ctx, px, 0, px + 432, 0,
+                                 [(0, "#e6dcc8", 1), (1, "#d4c8b0", 1)] if side < 0 else
+                                 [(0, "#d4c8b0", 1), (1, "#e6dcc8", 1)]))
+            ctx.rectangle(px, -320, 432, 640)
+            ctx.fill()
+        ctx.set_source(vgrad(ctx, -40, 0, 40, 0, [(0, "#000000", 0), (0.5, "#000000", 0.35), (1, "#000000", 0)]))
+        ctx.rectangle(-40, -320, 80, 640)
+        ctx.fill()
+        spots = [(-420, -300, 1, -2.0), (-418, 8, 10, 1.5), (30, -300, 20, 1.2), (28, 8, 29, -1.6)]
+        self.card_pos = []
+        for (px, py, age, rot) in spots:
+            ctx.save()
+            ctx.translate(px + 190, py + 145)
+            ctx.rotate(math.radians(rot))
+            print_card(ctx, -180, -140, 360, age, img_h=230)
+            ctx.restore()
+        # plastic sleeve sheen
+        setc(ctx, "#ffffff", 0.05)
+        ctx.move_to(-440, -320)
+        ctx.line_to(-200, -320)
+        ctx.line_to(-440, 120)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        # the hanging lamp sways a little
+        dx = 18 * math.sin(t * 0.8)
+        ctx.set_source(rgrad(540 + dx, 760, 380, 1150, [(0, "#000000", 0), (1, "#000000", 0.55)]))
+        ctx.rectangle(0, 0, self.W, self.H)
+        ctx.fill()
+
+    def camera(self, t):
+        # start tight on the bottom-left print (age 10, door on the left), then pull back
+        k = smooth(min(1.0, t / 5.0))
+        z = 2.35 + (1.08 - 2.35) * k
+        z += 0.06 * smooth(max(0.0, (t - 5.0) / max(self.dur - 5.0, 0.1)))
+        fx = 0.31 + (0.5 - 0.31) * k
+        fy = 0.47 + (0.42 - 0.47) * k
+        return z, fx, fy
+
+
+class BirthdayPrints(Scene):
+    """Close on the table: the prints for 1, 10 and 20 drop in one at a time, the door a little
+    wider each year; the last one has fingers curled around its edge."""
+    has_dynamic = True
+    fog = 0.1
+    vignette = 0.8
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        st = [ln["start"] for ln in lines] + [99, 99, 99, 99]
+        self.t_in = [max(0.0, self.word_time("first", default=st[0]) - 0.25),
+                     max(0.0, self.word_time("ten", default=st[1]) - 0.2),
+                     max(0.0, self.word_time("twenty", default=st[2]) - 0.2)]
+        self.t_push = self.word_time("fingers", default=st[2] + 1.0)
+        self.cards = [card_surface(640, a, scale=1.0) for a in (1, 10, 20)]
+        self.place = [(540, 720, -7.0), (540, 730, 5.5), (540, 735, -1.5)]
+
+    def static(self, ctx):
+        wood_table(ctx, self.W, self.H, self.rng, base="#21150d", light=(540, 720), lr=1100)
+
+    def dynamic(self, ctx, t):
+        for i, (surf, pw, ph) in enumerate(self.cards):
+            k = ramp(t, self.t_in[i], self.t_in[i] + 0.4)
+            if k <= 0:
+                continue
+            cx, cy, rot = self.place[i]
+            s = 1.0 + 0.12 * (1 - k)
+            ctx.save()
+            ctx.translate(cx, cy - 60 * (1 - k))
+            ctx.rotate(math.radians(rot + 6 * (1 - k)))
+            ctx.scale(s, s)
+            ctx.set_source_surface(surf, -pw / 2, -ph / 2)
+            ctx.paint_with_alpha(k)
+            ctx.restore()
+            # older prints sink into the dark as the next lands
+            nxt = self.t_in[i + 1] if i + 1 < 3 else 999
+            d = ramp(t, nxt, nxt + 0.5) * 0.35
+            if d > 0:
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.rotate(math.radians(rot))
+                setc(ctx, "#000000", d)
+                ctx.rectangle(-pw / 2, -ph / 2, pw, ph)
+                ctx.fill()
+                ctx.restore()
+
+    def camera(self, t):
+        base = 1.0 + 0.04 * smooth(t / max(self.dur, 0.1))
+        k = ramp(t, self.t_push - 0.3, self.t_push + 2.2)
+        # push toward the door's edge in the age-20 print (fingers)
+        z = base + 0.85 * k
+        fx = 0.5 + (0.62 - 0.5) * k
+        fy = 0.5 + (0.325 - 0.5) * k
+        return z, fx, fy
+
+
+class DoorwayPhoto(Scene):
+    """Last year's print, held close: the door all the way open and something too tall for the
+    frame bending its head down toward the back of the narrator's head."""
+    has_dynamic = False
+    fog = 0.12
+    flicker = 0.06
+    vignette = 0.9
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        self.t_look = self.word_time("looking", line=min(2, len(lines) - 1),
+                                     default=(lines[-1]["start"] if lines else 5))
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        wood_table(ctx, W, H, self.rng, base="#1c120b", light=(540, 860), lr=1000)
+        ctx.save()
+        ctx.translate(540, 900)
+        ctx.rotate(math.radians(1.2))
+        self.img = print_card(ctx, -440, -610, 880, 29, img_h=1000)
+        ctx.restore()
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.1))
+        z = 1.0 + 0.32 * k
+        # drift from the whole print toward the head hanging in the doorway
+        fx = 0.5 + (0.52 - 0.5) * k
+        fy = 0.46 + (0.31 - 0.46) * k
+        k2 = ramp(t, self.t_look, self.t_look + 2.5)
+        z += 0.25 * k2
+        fy += (0.38 - fy) * k2 * 0.6
+        return z, fx, fy
+
+
+class PhoneFlash(Scene):
+    """Mom's phone, held in both her hands at the kitchen table: the camera, the flash, the photo
+    with no door in it, then the zoom onto the narrator's shoulder and the hand resting there."""
+    has_dynamic = True
+    fog = 0.1
+    vignette = 0.85
+    PX, PY, PW, PH = 250, 330, 580, 1080   # phone body
+    SX, SY, SW, SH = 272, 352, 536, 1036   # screen
+    UP = 2.4                                # photo render scale (for the zoom)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        lines = timing["lines"]
+        st = [ln["start"] for ln in lines] + [99] * 8
+        self.t_flash = self.word_time("flash", default=st[2])
+        self.t_zoom = self.word_time("zooms", default=st[5])
+        self.t_hand = self.word_time("hand", default=st[6])
+        self.t_sq = self.word_time("squeeze", default=st[6] + 3)
+        self.live = self._photo(flash=False)
+        self.shot = self._photo(flash=True)
+
+    def _photo(self, flash):
+        sw, sh, u = self.SW, self.SH, self.UP
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(sw * u), int(sh * u))
+        c = cairo.Context(surf)
+        c.scale(u, u)
+        wall = "#c7b79a" if flash else "#4a4236"
+        c.set_source(rgrad(sw * 0.5, sh * 0.42, 0, sw * 1.1,
+                           [(0, mixc(wall, "#fff4e0", 0.4 if flash else 0.1), 1), (0.65, wall, 1),
+                            (1, mixc(wall, "#000000", 0.6), 1)]))
+        c.rectangle(0, 0, sw, sh)
+        c.fill()
+        # cabinet edge, a calendar and a light switch so it reads as Mom's kitchen: no door anywhere
+        setc(c, "#000000", 0.18)
+        c.rectangle(0, 0, sw * 0.16, sh * 0.62)
+        c.fill()
+        setc(c, "#efe8da" if flash else "#6b6356")
+        c.rectangle(sw * 0.74, sh * 0.16, sw * 0.17, sh * 0.15)
+        c.fill()
+        setc(c, "#b23a3a" if flash else "#4b2a26")
+        c.rectangle(sw * 0.74, sh * 0.16, sw * 0.17, sh * 0.035)
+        c.fill()
+        setc(c, "#000000", 0.25)
+        for r in range(3):
+            for q in range(4):
+                c.rectangle(sw * (0.755 + q * 0.037), sh * (0.21 + r * 0.03), sw * 0.025, sh * 0.018)
+                c.fill()
+        setc(c, "#f2ede2" if flash else "#6e675b")
+        rrect(c, sw * 0.08, sh * 0.40, sw * 0.06, sh * 0.06, 4)
+        c.fill()
+        # the narrator, thirty, no hat, no cake
+        self.fig = figure(c, sw * 0.5, sh * 0.20, sh * 0.42, "#0e0c0b")
+        # table edge
+        setc(c, "#3a2a1d" if flash else "#1d150f")
+        c.rectangle(0, sh * 0.86, sw, sh * 0.14)
+        c.fill()
+        if flash:
+            c.set_source(rgrad(sw * 0.5, sh * 0.45, sw * 0.3, sw * 1.0, [(0, "#000000", 0), (1, "#000000", 0.4)]))
+            c.rectangle(0, 0, sw, sh)
+            c.fill()
+        surf.flush()
+        return surf
+
+    def shoulder(self):
+        hx, hy, hrx, hry = self.fig["head"]
+        shy = self.fig["shoulder_y"]
+        sw_body = 0.17 * self.SH * 0.42
+        return self.SW * 0.5 + sw_body * 0.78, shy + 4
+
+    def hand_on_shoulder(self, c, sq, a=1.0):
+        """Long fingers coming over the top of the viewer-right shoulder from behind."""
+        sx, sy = self.shoulder()
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        n = 4
+        for i in range(n):
+            ox = sx - 34 + i * 20
+            reach = 1.0 + 0.25 * sq
+            pts = [(ox + 12, sy - 6), (ox + 6, sy - 26 - 3 * (i % 2)), (ox - 6, sy - 30 + 6 * sq),
+                   (ox - 14 * reach, sy + 10 + 14 * sq)]
+            for col, wdt in (("#6b6257", 10.5), ("#000000", 8.0)):
+                setc(c, col, (0.55 if col != "#000000" else 1.0) * a)
+                c.set_line_width(wdt)
+                c.move_to(*pts[0])
+                c.curve_to(*pts[1], *pts[2], *pts[3])
+                c.stroke()
+            # fingertip trailing down the front of the shoulder
+            setc(c, "#000000", a)
+            c.set_line_width(5.5)
+            c.move_to(*pts[3])
+            c.line_to(pts[3][0] - 3, pts[3][1] + 22 + 10 * sq)
+            c.stroke()
+        # back of the hand just visible behind the shoulder line
+        setc(c, "#000000", a)
+        oval(c, sx - 2, sy - 2, 40, 14)
+        c.fill()
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        wood_table(ctx, W, H, self.rng, base="#140d08", light=(540, 700), lr=950)
+        setc(ctx, "#000000", 0.55)
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        glow(ctx, 540, 860, 760, "#7f8fb0", 0.10)
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        shake = 1.0 - 0.7 * ramp(t, self.t_flash, self.t_flash + 1.0)
+        jx = shake * (3.0 * math.sin(t * 9.1) + 2.0 * math.sin(t * 15.7 + 1.0))
+        jy = shake * (2.5 * math.sin(t * 8.3 + 2.0) + 1.5 * math.sin(t * 13.1))
+        ctx.save()
+        ctx.translate(jx, jy)
+        PX, PY, PW, PH = self.PX, self.PY, self.PW, self.PH
+        setc(ctx, "#000000", 0.5)
+        rrect(ctx, PX + 10, PY + 16, PW, PH, 78)
+        ctx.fill()
+        setc(ctx, "#1b1c20")
+        rrect(ctx, PX, PY, PW, PH, 78)
+        ctx.fill()
+        SX, SY, SW, SH = self.SX, self.SY, self.SW, self.SH
+        ctx.save()
+        rrect(ctx, SX, SY, SW, SH, 60)
+        ctx.clip()
+        shot = t >= self.t_flash + 0.08
+        src = self.shot if shot else self.live
+        z = 1.0
+        fxp, fyp = SW * 0.5, SH * 0.5
+        if shot:
+            kz = ramp(t, self.t_zoom, self.t_zoom + 1.4)
+            sx, sy = self.shoulder()
+            z = 1.0 + 2.1 * kz
+            fxp = SW * 0.5 + (sx - SW * 0.5) * kz
+            fyp = SH * 0.5 + (sy - SH * 0.5) * kz
+        ctx.translate(SX + SW / 2, SY + SH / 2)
+        ctx.scale(z, z)
+        ctx.translate(-fxp, -fyp)
+        ctx.save()
+        ctx.scale(1 / self.UP, 1 / self.UP)
+        ctx.set_source_surface(src, 0, 0)
+        ctx.paint()
+        ctx.restore()
+        if shot:
+            ha = ramp(t, self.t_zoom + 0.7, self.t_zoom + 1.9)
+            if ha > 0:
+                self.hand_on_shoulder(ctx, ramp(t, self.t_sq, self.t_sq + 0.5), ha)
+        ctx.restore()
+        # camera UI on top of the screen
+        if not shot:
+            setc(ctx, "#ffffff", 0.9)
+            ctx.set_line_width(6)
+            ctx.arc(SX + SW / 2, SY + SH - 110, 46, 0, TAU)
+            ctx.stroke()
+            ctx.arc(SX + SW / 2, SY + SH - 110, 37, 0, TAU)
+            ctx.fill()
+            ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            ctx.set_font_size(26)
+            setc(ctx, "#f5c242")
+            e = extents(ctx, "PHOTO")
+            ctx.move_to(SX + SW / 2 - e.x_advance / 2, SY + SH - 190)
+            ctx.show_text("PHOTO")
+            setc(ctx, "#ffffff", 0.75)
+            ctx.set_line_width(2)
+            for gx in (1, 2):
+                ctx.move_to(SX + SW * gx / 3, SY + 40)
+                ctx.line_to(SX + SW * gx / 3, SY + SH - 240)
+                ctx.move_to(SX, SY + 40 + (SH - 280) * gx / 3)
+                ctx.line_to(SX + SW, SY + 40 + (SH - 280) * gx / 3)
+            ctx.stroke()
+        else:
+            setc(ctx, "#000000", 0.55)
+            ctx.rectangle(SX, SY, SW, 70)
+            ctx.fill()
+            ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            ctx.set_font_size(26)
+            setc(ctx, "#ffffff", 0.9)
+            ctx.move_to(SX + 60, SY + 48)
+            ctx.show_text("Today  12:07 AM")
+        # Mom's hands around the phone
+        for side in (-1, 1):
+            ex = PX if side < 0 else PX + PW
+            col = "#050403"
+            # forearm down out of frame, as wide as the hand
+            setc(ctx, col)
+            ctx.move_to(ex - side * 118, PY + PH * 0.93)
+            ctx.line_to(ex + side * 100, PY + PH * 0.91)
+            ctx.line_to(ex + side * 150, H + 40)
+            ctx.line_to(ex - side * 150, H + 40)
+            ctx.close_path()
+            ctx.fill()
+            # palm cupping the bottom corner
+            ctx.save()
+            ctx.translate(ex - side * 10, PY + PH * 0.93)
+            ctx.rotate(math.radians(side * 14))
+            oval(ctx, 0, 0, 112, 120)
+            ctx.restore()
+            ctx.fill()
+            # fingertips curling around the side of the phone from behind
+            for j in range(3):
+                fy = PY + PH * (0.60 + j * 0.07)
+                oval(ctx, ex + side * 6, fy, 30, 27)
+                ctx.fill()
+            # thumb across the lower bezel
+            limb(ctx, [(ex - side * 30, PY + PH * 0.88), (ex - side * 100, PY + PH * 0.86),
+                       (ex - side * 150, PY + PH * 0.845)], 54, col)
+        ctx.restore()
+        # the flash itself
+        f = ramp(t, self.t_flash - 0.02, self.t_flash + 0.04) * (1 - ramp(t, self.t_flash + 0.1, self.t_flash + 0.75))
+        if f > 0:
+            setc(ctx, "#ffffff", f)
+            ctx.rectangle(0, 0, W, H)
+            ctx.fill()
+
+    def camera(self, t):
+        base = 1.0 + 0.03 * smooth(t / max(self.dur, 0.1))
+        k = ramp(t, self.t_zoom, self.t_zoom + 2.0)
+        k2 = ramp(t, self.t_hand, self.t_hand + 3.0)
+        z = base + 0.18 * k + 0.12 * k2
+        return z, 0.5, 0.5 - 0.06 * k
+
+
 SCENES = {
+    "album_table": AlbumTable,
+    "birthday_prints": BirthdayPrints,
+    "doorway_photo": DoorwayPhoto,
+    "phone_flash": PhoneFlash,
     "highway_roofrider": HighwayRoofrider,
     "gas_canopy": GasCanopy,
     "carwash_tunnel": CarwashTunnel,

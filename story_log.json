@@ -62,5 +62,24 @@
     "buffer_post_id": null,
     "status": "rendered and checked, NOT posted: Buffer upload blocked (upload_client_file unsupported by this client; uploads.buffer.com refused by the session network allowlist)",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-29",
+    "title": "In Every Birthday Photo I Own, the Same Door Is Open Behind Me",
+    "subgenre": "childhood memory / family photos",
+    "premise": "Sorting birthday albums at Mom's kitchen table at 3 AM, the narrator finds the same white door open behind her in every birthday photo, in six different homes, a little wider every year; at 20, long fingers curl around its edge; at 29, something too tall for the frame bends its head down toward the back of her head.",
+    "twist": "Mom takes a new photo for her thirtieth: no door at all, nothing behind her for the first time. Zoomed in, there's a long-fingered hand resting on her shoulder, and now that she's seen it, she can feel it squeeze.",
+    "scenes": [
+      "album_table",
+      "birthday_prints",
+      "doorway_photo",
+      "phone_flash"
+    ],
+    "story_file": "file012_same_door_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b33f3af87c7f094fe86887e",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012 for the upload.",
+    "posted_for": null
   }
 ]
