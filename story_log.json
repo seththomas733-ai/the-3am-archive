@@ -81,5 +81,25 @@
     "buffer_asset_id": "6b33f3af87c7f094fe86887e",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012 for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-29",
+    "slot": "19:00 America/Chicago",
+    "title": "There's a Handprint Under the Ice at the Rink Where I Work Nights",
+    "subgenre": "night shift / job (ice rink resurfacer)",
+    "premise": "Resurfacing an empty indoor rink after midnight, the narrator sees a handprint pressed up under the ice, which is an inch thick over concrete; each lap adds more long, many-jointed handprints in a crawling line toward the gate where she parks.",
+    "twist": "With the engine off she hears tapping from below and a shadow longer than the machine slides past. She drives for the gate and looks back: a hole broken up through the ice near the far boards, and long wet footprints running after her that end on the machine's back step, right behind her seat. Something cold drips onto her neck.",
+    "scenes": [
+      "rink_night",
+      "ice_crawl",
+      "ice_shadow",
+      "gate_lookback"
+    ],
+    "story_file": "file012_rink_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b34488ea2a17f8d0a80b6d0",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-rink for the upload.",
+    "posted_for": null
   }
 ]

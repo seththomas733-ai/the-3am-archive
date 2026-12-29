@@ -3851,7 +3851,966 @@ class PhoneFlash(Scene):
         return z, 0.5, 0.5 - 0.06 * k
 
 
+# ================================================================ File 012: the ice rink
+def rink_proj(cx, yh, f, hc, xcam=0.0, zoff=0.0):
+    """Ground-plane projection (vertical lens shift): world X across, Z ahead (m), Y up."""
+    def P(X, Z, Y=0.0):
+        Z = max(Z - zoff, 0.08)
+        return (cx + f * (X - xcam) / Z, yh + f * (hc - Y) / Z)
+    return P
+
+
+def plane_poly(ctx, P, pts):
+    poly(ctx, [P(x, z) for x, z in pts])
+
+
+def ice_hand(ctx, P, X, Z, ang, size, col="#0b141b", a=0.75, joints=3, finger=1.0,
+             spread=1.0, halo=True, scale=1.0, bend=8.0):
+    """A hand pressed flat against the underside of the ice, drawn on the ice plane.
+    ang in degrees (0 = fingers point away from the camera); size = palm length (m)."""
+    r = math.radians(ang)
+    d = (math.sin(r), math.cos(r))
+    n = (math.cos(r), -math.sin(r))
+
+    def Wp(u, v):
+        return (X + n[0] * u + d[0] * v, Z + n[1] * u + d[1] * v)
+
+    passes = []
+    if halo:
+        passes.append((1.45, "#e6f0f6", a * 0.10))
+    passes += [(1.16, col, a * 0.20), (1.07, col, a * 0.30), (1.0, col, a * 0.62)]
+    fingers = [(-0.40, -0.02, -52, 0.55), (-0.25, 0.42, -11, 0.95), (-0.07, 0.48, -3, 1.06),
+               (0.11, 0.45, 5, 1.0), (0.28, 0.36, 15, 0.78)]
+    for sc, c, al in passes:
+        if al <= 0.003:
+            continue
+        setc(ctx, c, al)
+        s = size * sc * scale
+        pts = [Wp(math.cos(TAU * i / 26) * 0.40 * s, math.sin(TAU * i / 26) * 0.50 * s) for i in range(26)]
+        plane_poly(ctx, P, pts)
+        ctx.fill()
+        for k, (fu, fv, fa, fl) in enumerate(fingers):
+            u, v = fu * s, fv * s
+            th = math.radians(fa * spread)
+            seg = fl * finger * s * 0.66 / joints
+            wdt = s * (0.17 if k == 0 else 0.13)
+            for j in range(joints):
+                bj = (bend if j % 2 else -bend) * (1.0 if joints > 3 else 0.35)
+                th2 = th + math.radians(bj)
+                du, dv = math.sin(th2) * seg, math.cos(th2) * seg
+                nu, nv = math.cos(th2) * wdt / 2, -math.sin(th2) * wdt / 2
+                q = [Wp(u - nu, v - nv), Wp(u + nu, v + nv),
+                     Wp(u + du + nu * 0.88, v + dv + nv * 0.88), Wp(u + du - nu * 0.88, v + dv - nv * 0.88)]
+                plane_poly(ctx, P, q)
+                ctx.fill()
+                kr = wdt * (0.66 if joints > 3 else 0.56)
+                plane_poly(ctx, P, [Wp(u + du + math.cos(TAU * m / 10) * kr, v + dv + math.sin(TAU * m / 10) * kr)
+                                    for m in range(10)])
+                ctx.fill()
+                u, v = u + du * 1.05, v + dv * 1.05
+                th = th2
+                wdt *= 0.92
+
+
+def ice_foot(ctx, P, X, Z, ang, size, col="#06090c", a=0.8, gloss=0.25):
+    """A long wet bare footprint on the ice plane, toes pointing ang (0 = away from camera)."""
+    r = math.radians(ang)
+    d = (math.sin(r), math.cos(r))
+    n = (math.cos(r), -math.sin(r))
+
+    def Wp(u, v):
+        return (X + n[0] * u + d[0] * v, Z + n[1] * u + d[1] * v)
+
+    for sc, al in ((1.15, a * 0.2), (1.05, a * 0.32), (1.0, a * 0.6)):
+        setc(ctx, col, al)
+        s = size * sc
+        pts = []
+        for i in range(32):
+            th = TAU * i / 32
+            v = math.sin(th) * 0.40 * s
+            k = (v / (0.40 * s) + 1) / 2              # 0 heel .. 1 ball
+            w = (0.085 + 0.07 * k) * s
+            if math.cos(th) > 0 and 0.3 < k < 0.7:     # arch
+                w *= 0.55
+            pts.append(Wp(math.cos(th) * w, v))
+        plane_poly(ctx, P, pts)
+        ctx.fill()
+        for k2, (tu, tv, tr) in enumerate(((-0.11, 0.50, 0.050), (-0.04, 0.54, 0.042), (0.025, 0.535, 0.038),
+                                           (0.085, 0.51, 0.034), (0.135, 0.47, 0.03))):
+            plane_poly(ctx, P, [Wp(tu * s + math.cos(TAU * m / 10) * tr * s, tv * s + math.sin(TAU * m / 10) * tr * s * 1.5)
+                                for m in range(10)])
+            ctx.fill()
+    if gloss > 0:
+        setc(ctx, "#cfe2ee", gloss)
+        s = size
+        plane_poly(ctx, P, [Wp(math.cos(TAU * i / 16) * 0.03 * s - 0.04 * s, math.sin(TAU * i / 16) * 0.16 * s + 0.05 * s)
+                            for i in range(16)])
+        ctx.fill()
+
+
+def rink_scratches(rng, n, xr, zr):
+    out = []
+    for _ in range(n):
+        x0, z0 = rng.uniform(*xr), rng.uniform(*zr)
+        a0 = rng.uniform(0, TAU)
+        rad = rng.uniform(2.0, 9.0)
+        span = rng.uniform(0.15, 0.6)
+        out.append((x0, z0, a0, rad, span, rng.uniform(0.05, 0.13)))
+    return out
+
+
+def draw_scratches(ctx, P, marks, f, zmin=1.0):
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for x0, z0, a0, rad, span, al in marks:
+        pts = []
+        for i in range(9):
+            th = a0 + span * i / 8
+            pts.append((x0 + math.cos(th) * rad - math.cos(a0) * rad, z0 + math.sin(th) * rad - math.sin(a0) * rad))
+        if min(p[1] for p in pts) < zmin:
+            continue
+        setc(ctx, "#eef6fb", al)
+        q = [P(x, z) for x, z in pts]
+        ctx.set_line_width(max(0.6, 0.02 * f / max(z0, 1)))
+        ctx.move_to(*q[0])
+        for p in q[1:]:
+            ctx.line_to(*p)
+        ctx.stroke()
+
+
+def rink_ice_base(ctx, W, H, y0, top="#5d7283", bot="#aebfcc"):
+    ctx.set_source(vgrad(ctx, 0, y0, 0, H, [(0, top, 1), (0.35, mixc(top, bot, 0.6), 1), (1, bot, 1)]))
+    ctx.rectangle(0, y0, W, H - y0)
+    ctx.fill()
+
+
+def rink_lines(ctx, P, zs, xl=-12.5, xr=12.5):
+    """Painted lines seen through the ice: (z, col, width) bands across the rink."""
+    for z, col, wd, al in zs:
+        setc(ctx, col, al)
+        plane_poly(ctx, P, [(xl, z - wd / 2), (xr, z - wd / 2), (xr, z + wd / 2), (xl, z + wd / 2)])
+        ctx.fill()
+
+
+def rink_circle(ctx, P, X, Z, R, col, al, wd=0.12):
+    setc(ctx, col, al)
+    outer = [(X + math.cos(TAU * i / 60) * (R + wd), Z + math.sin(TAU * i / 60) * (R + wd)) for i in range(60)]
+    inner = [(X + math.cos(-TAU * i / 60) * R, Z + math.sin(-TAU * i / 60) * R) for i in range(60)]
+    plane_poly(ctx, P, outer)
+    ctx.close_path()
+    q = [P(x, z) for x, z in inner]
+    ctx.move_to(*q[0])
+    for p in q[1:]:
+        ctx.line_to(*p)
+    ctx.close_path()
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.fill()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+
+
+def rink_boards(ctx, P, zfar, xl, xr, gate=None, warm=0.0):
+    """Far boards + glass at depth zfar, side boards running toward the camera."""
+    # side boards
+    for xb in (xl, xr):
+        zs = [zfar - i * (zfar - 1.0) / 30 for i in range(31)]
+        bot = [P(xb, z, 0) for z in zs]
+        top = [P(xb, z, 1.07) for z in zs]
+        gl = [P(xb, z, 2.7) for z in zs]
+        ctx.set_source(vgrad(ctx, 0, top[0][1], 0, bot[-1][1], [(0, "#3d4650", 1), (1, "#5a6570", 1)]))
+        poly(ctx, bot + top[::-1])
+        ctx.fill()
+        setc(ctx, "#a88f2c", 0.55)
+        kick = [P(xb, z, 0.22) for z in zs]
+        poly(ctx, bot + kick[::-1])
+        ctx.fill()
+        setc(ctx, "#9fb4c4", 0.05)
+        poly(ctx, top + gl[::-1])
+        ctx.fill()
+        setc(ctx, "#cfe0ea", 0.16)
+        ctx.set_line_width(2)
+        ctx.move_to(*gl[0])
+        for p in gl[1:]:
+            ctx.line_to(*p)
+        ctx.stroke()
+    # far wall
+    bl, br = P(xl, zfar, 0), P(xr, zfar, 0)
+    tl, tr = P(xl, zfar, 1.07), P(xr, zfar, 1.07)
+    gtl, gtr = P(xl, zfar, 2.7), P(xr, zfar, 2.7)
+    setc(ctx, "#9fb4c4", 0.06)
+    poly(ctx, [tl, tr, gtr, gtl])
+    ctx.fill()
+    ctx.set_source(vgrad(ctx, 0, tl[1], 0, bl[1], [(0, "#56616c", 1), (1, "#6c7883", 1)]))
+    poly(ctx, [bl, br, tr, tl])
+    ctx.fill()
+    setc(ctx, "#a88f2c", 0.6)
+    k1, k2 = P(xl, zfar, 0.22), P(xr, zfar, 0.22)
+    poly(ctx, [bl, br, k2, k1])
+    ctx.fill()
+    # glass panel seams
+    setc(ctx, "#cfe0ea", 0.14)
+    ctx.set_line_width(1.5)
+    for i in range(int(xr - xl) // 2 + 1):
+        x = xl + i * 2.0
+        a, b = P(x, zfar, 1.07), P(x, zfar, 2.7)
+        ctx.move_to(*a)
+        ctx.line_to(*b)
+        ctx.stroke()
+    ctx.move_to(*gtl)
+    ctx.line_to(*gtr)
+    ctx.stroke()
+    if gate is not None:
+        g0, g1 = gate
+        a, b = P(g0, zfar, 0), P(g1, zfar, 0)
+        c, d = P(g1, zfar, 1.07), P(g0, zfar, 1.07)
+        e, f2 = P(g1, zfar, 2.3), P(g0, zfar, 2.3)
+        ctx.set_source(vgrad(ctx, 0, f2[1], 0, a[1], [(0, "#0d0905", 1), (0.6, "#2a1a0c", 1), (1, mixc("#5a3a1a", "#b07a3c", warm), 1)]))
+        poly(ctx, [a, b, e, f2])
+        ctx.fill()
+        # corridor floor and a door frame inside
+        setc(ctx, "#000000", 0.55)
+        ctx.set_line_width(3)
+        ctx.move_to(*P(g0 + 0.35, zfar + 0.01, 0))
+        ctx.line_to(*P(g0 + 0.35, zfar + 0.01, 2.0))
+        ctx.line_to(*P(g1 - 0.35, zfar + 0.01, 2.0))
+        ctx.line_to(*P(g1 - 0.35, zfar + 0.01, 0))
+        ctx.stroke()
+        glow(ctx, (a[0] + b[0]) / 2, a[1], (b[0] - a[0]) * 1.3, "#ffb45a", 0.07 + 0.18 * warm)
+        # door leaves swung open onto the ice
+        for gx, s in ((g0, -1), (g1, 1)):
+            q = [P(gx, zfar, 0), P(gx + s * 0.75, zfar - 0.95, 0), P(gx + s * 0.75, zfar - 0.95, 1.07), P(gx, zfar, 1.07)]
+            ctx.set_source(vgrad(ctx, 0, q[3][1], 0, q[0][1], [(0, "#3f4851", 1), (1, "#59646f", 1)]))
+            poly(ctx, q)
+            ctx.fill()
+            setc(ctx, "#a88f2c", 0.55)
+            poly(ctx, [q[0], q[1], P(gx + s * 0.75, zfar - 0.95, 0.22), P(gx, zfar, 0.22)])
+            ctx.fill()
+
+
+class RinkNight(Scene):
+    """Driver's seat of an ice resurfacer crossing an empty indoor rink after midnight.
+    Dim arena, empty bleachers, painted lines under the ice. A dark handprint under
+    the surface slowly comes closer in the headlights."""
+    has_dynamic = True
+    fog = 0.16
+    push = 0.0
+    grain = 1.0
+    CX, YH, F, HC, XC = 540, 520, 1000, 2.1, -2.0
+    SPEED = 0.12
+    HX, HZ = -1.75, 5.7
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_print = self.word_time("handprint", default=0.6)
+        self.t_below = self.word_time("below", default=self.line_start(1) + 2)
+        self.marks = rink_scratches(self.rng, 90, (-12, 12), (1.5, 27))
+        self.flick = self.rng.uniform(0, 10)
+
+    def P(self, t):
+        return rink_proj(self.CX, self.YH, self.F, self.HC, self.XC, self.SPEED * t)
+
+    def print_xy(self, t):
+        return self.P(t)(self.HX, self.HZ + 0.25)
+
+    def camera(self, t):
+        k = smooth(t / max(self.dur, 0.01))
+        px, py = self.print_xy(t)
+        a = ramp(t, self.t_print, self.t_print + 3.0)
+        z = 1.0 + 0.32 * k
+        fx = 0.5 + (px / self.W - 0.5) * 0.8 * a
+        fy = 0.5 + (py / self.H - 0.5) * 0.8 * a
+        sh = 0.0012 * math.sin(t * 31) + 0.0008 * math.sin(t * 17 + 1)
+        return z, fx + sh, fy + sh * 0.7
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#040508")
+        P = rink_proj(self.CX, self.YH, self.F, self.HC, self.XC)
+        # ceiling and trusses
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 520, [(0, "#020305", 1), (1, "#0a0d12", 1)]))
+        ctx.rectangle(0, 0, W, 520)
+        ctx.fill()
+        setc(ctx, "#1a2029", 0.55)
+        ctx.set_line_width(3)
+        for i in range(7):
+            z = 17 + i * 4.0
+            a, b = P(-16, z, 11), P(16, z, 11)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        for i in range(6):
+            x0 = -15 + i * 6
+            a, b = P(x0, 17, 11), P(x0 + 3, 40, 11)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        # bleachers behind the far glass
+        top_y, bot_y = 285, 505
+        for i in range(14):
+            y = top_y + (bot_y - top_y) * i / 13
+            setc(ctx, "#141a22", 0.9 - 0.04 * i)
+            ctx.rectangle(0, y, W, (bot_y - top_y) / 13 - 4)
+            ctx.fill()
+            setc(ctx, "#2a333e", 0.35)
+            ctx.rectangle(0, y, W, 2)
+            ctx.fill()
+        # aisle stairs
+        setc(ctx, "#07090c", 0.8)
+        for ax in (300, 760):
+            poly(ctx, [(ax - 14, top_y), (ax + 14, top_y), (ax + 22, bot_y), (ax - 22, bot_y)])
+            ctx.fill()
+        # exit sign
+        glow(ctx, 300, 330, 110, "#ff3b30", 0.16)
+        setc(ctx, "#2b0605")
+        rrect(ctx, 256, 312, 88, 36, 4)
+        ctx.fill()
+        setc(ctx, "#ff5a4a", 0.9)
+        ctx.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(24)
+        e = extents(ctx, "EXIT")
+        ctx.move_to(300 - e.width / 2 - e.x_bearing, 339)
+        ctx.show_text("EXIT")
+        # hanging lights: most switched off for the night
+        self.lamps = []
+        for (X, Z, on) in ((-8, 20, False), (0, 20, True), (8, 20, False), (-8, 27, True), (0, 27, False),
+                           (8, 27, False), (-8, 35, False), (0, 35, True), (8, 35, False)):
+            x, y = P(X, Z, 10.4)
+            r = 1000 * 0.9 / Z
+            setc(ctx, "#0f1318")
+            ctx.move_to(x, y)
+            ctx.line_to(x, max(0, y - 80))
+            ctx.set_line_width(2)
+            ctx.stroke()
+            if on:
+                glow(ctx, x, y + r * 0.2, r * 5.5, "#cfe6ff", 0.22)
+            setc(ctx, "#e8f3ff" if on else "#222830", 0.95 if on else 1)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(r * 1.1, r * 0.35)
+            ctx.arc(0, 0, 1, math.pi, TAU)
+            ctx.restore()
+            ctx.fill()
+            if on:
+                self.lamps.append((X, Z))
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        P = self.P(t)
+        zf = 28.0
+        y_far = P(0, zf)[1]
+        rink_ice_base(ctx, W, H, y_far - 2)
+        # headlights on the ice
+        for s in (-1, 1):
+            x, y = P(self.XC + s * 0.9, 5.2 + self.SPEED * t)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1.0, 0.42)
+            ctx.set_source(rgrad(0, 0, 0, 520, [(0, "#f4f8fb", 0.36), (0.5, "#dfe9f0", 0.13), (1, "#dfe9f0", 0)]))
+            ctx.arc(0, 0, 520, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        # painted lines and circle, softened by the ice
+        rink_lines(ctx, P, [(15.5, "#3b6fb8", 0.30, 0.55), (23.5, "#b33a3a", 0.30, 0.5),
+                            (27.2, "#b33a3a", 0.05, 0.4)])
+        rink_circle(ctx, P, 5.5, 10.5, 4.5, "#b33a3a", 0.35, 0.08)
+        draw_scratches(ctx, P, self.marks, self.F, zmin=1.2 + self.SPEED * t)
+        # reflections of the lit lamps on the polished ice
+        for X, Z in self.lamps:
+            x, y = P(X, Z, -10.4)
+            if y > H:
+                continue
+            al = 0.10 if 1080 < y < 1240 else 0.17
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(0.35, 1.6)
+            ctx.set_source(rgrad(0, 0, 0, 90, [(0, "#e8f3ff", al), (1, "#e8f3ff", 0)]))
+            ctx.arc(0, 0, 90, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        rink_boards(ctx, P, zf, -11.0, 13.0)
+        # the handprint under the ice
+        a = ramp(t, self.t_print - 0.2, self.t_print + 1.2)
+        a *= 0.8 + 0.2 * ramp(t, self.t_below - 0.3, self.t_below + 0.6)
+        if a > 0:
+            ice_hand(ctx, P, self.HX, self.HZ, -8, 0.30, a=0.88 * a, joints=3, finger=1.3)
+        # hood of the resurfacer
+        ctx.move_to(0, 1700)
+        ctx.curve_to(260, 1640, 820, 1640, W, 1700)
+        ctx.line_to(W, H)
+        ctx.line_to(0, H)
+        ctx.close_path()
+        ctx.set_source(vgrad(ctx, 0, 1640, 0, H, [(0, "#14171b", 1), (0.2, "#08090b", 1), (1, "#030304", 1)]))
+        ctx.fill()
+        setc(ctx, "#8aa2b4", 0.18)
+        ctx.set_line_width(3)
+        ctx.move_to(40, 1693)
+        ctx.curve_to(270, 1638, 810, 1638, W - 40, 1693)
+        ctx.stroke()
+        setc(ctx, "#020203")
+        ctx.set_line_width(44)
+        ctx.arc(540, 2080, 360, math.radians(228), math.radians(312))
+        ctx.stroke()
+
+
+class IceCrawl(Scene):
+    """Looking down the rink in the headlights toward the open gate in the far boards.
+    Long-fingered handprints appear under the ice in a crawling line toward the gate."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.0
+    CX, YH, F, HC = 540, 250, 1000, 2.1
+    ZF = 18.0
+    GATE = (-1.3, 1.3)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        L = self.line_start
+        self.t_two = self.word_time("two", default=L(1) + 1)
+        self.t_four = self.word_time("four", default=self.t_two + 2)
+        self.t_row = self.word_time("row", default=self.t_four + 1.5)
+        self.t_fing = self.word_time("fingers", line=2, default=L(2))
+        self.t_head = self.word_time("heading", default=L(3))
+        self.t_gate = self.word_time("gate", line=3, default=self.t_head + 1)
+        zs = [3.3, 4.1, 5.0, 6.0, 7.1, 8.3, 9.6, 11.0, 12.5, 14.1, 15.8]
+        self.prints = []
+        for i, z in enumerate(zs):
+            side = -1 if i % 2 == 0 else 1
+            x = 0.42 * side + 0.25 * math.sin(z * 0.45) - 0.1
+            if i == 0:
+                ta = -1.0
+            elif i <= 2:
+                ta = self.t_two + 0.35 * (i - 1)
+            elif i <= 6:
+                ta = self.t_four + 0.25 * (i - 3)
+            else:
+                ta = self.t_row + 0.22 * (i - 7)
+            self.prints.append((x, z, side * 6 + self.rng.uniform(-5, 5), ta))
+        self.marks = rink_scratches(self.rng, 110, (-12, 12), (1.6, 17.5))
+
+    def camera(self, t):
+        P = rink_proj(self.CX, self.YH, self.F, self.HC)
+        k_f = ramp(t, self.t_fing - 0.3, self.t_fing + 1.0) * (1 - ramp(t, self.t_head - 0.2, self.t_head + 1.2))
+        k_g = ramp(t, self.t_head, self.t_gate + 1.0)
+        px, py = P(self.prints[1][0], self.prints[1][1] + 0.3)
+        gx, gy = P(0, self.ZF)
+        base = 1.0 + 0.04 * smooth(t / max(self.dur, 0.01))
+        z = base + 1.25 * k_f + 0.42 * k_g
+        fx = 0.5 + (px / self.W - 0.5) * k_f + (gx / self.W - 0.5) * k_g
+        fy = 0.5 + (py / self.H - 0.5) * k_f + (gy / self.H - 0.5) * 0.85 * k_g
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#040508")
+        P = rink_proj(self.CX, self.YH, self.F, self.HC)
+        # dark arena above the far glass
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 260, [(0, "#020304", 1), (1, "#0b0f14", 1)]))
+        ctx.rectangle(0, 0, W, 262)
+        ctx.fill()
+        for i in range(9):
+            y = 40 + i * 24
+            setc(ctx, "#151b23", 0.7)
+            ctx.rectangle(0, y, W, 18)
+            ctx.fill()
+        y_far = P(0, self.ZF)[1]
+        rink_ice_base(ctx, W, H, y_far - 2, top="#62788a", bot="#9fb2c0")
+        for s in (-1, 1):
+            x, y = P(s * 1.0, 4.6)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1.0, 0.75)
+            ctx.set_source(rgrad(0, 0, 0, 560, [(0, "#f6fafc", 0.55), (0.5, "#e3ecf2", 0.2), (1, "#e3ecf2", 0)]))
+            ctx.arc(0, 0, 560, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        rink_lines(ctx, P, [(9.0, "#3b6fb8", 0.30, 0.5)])
+        rink_circle(ctx, P, -5.0, 13.0, 4.5, "#b33a3a", 0.3, 0.08)
+        draw_scratches(ctx, P, self.marks, self.F)
+        # glossy band of fresh water from the last lap
+        ctx.save()
+        plane_poly(ctx, P, [(2.0, 1.5), (4.2, 1.5), (4.2, self.ZF), (2.0, self.ZF)])
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, y_far, 0, H, [(0, "#dfeaf1", 0.05), (1, "#ffffff", 0.16)]))
+        ctx.paint()
+        ctx.restore()
+        rink_boards(ctx, P, self.ZF, -12.0, 12.0, gate=self.GATE, warm=0.0)
+
+    def dynamic(self, ctx, t):
+        P = rink_proj(self.CX, self.YH, self.F, self.HC)
+        warm = ramp(t, self.t_head, self.t_gate + 0.8)
+        if warm > 0:
+            a, b = P(self.GATE[0], self.ZF, 0), P(self.GATE[1], self.ZF, 0)
+            glow(ctx, (a[0] + b[0]) / 2, a[1] - 6, (b[0] - a[0]) * 2.2, "#ffb45a", 0.18 * warm)
+            e, f2 = P(self.GATE[1], self.ZF, 2.3), P(self.GATE[0], self.ZF, 2.3)
+            setc(ctx, "#e0a050", 0.10 * warm)
+            poly(ctx, [a, b, e, f2])
+            ctx.fill()
+        for x, z, ang, ta in self.prints:
+            a = 1.0 if ta < 0 else ramp(t, ta, ta + 0.7)
+            if a <= 0:
+                continue
+            ice_hand(ctx, P, x, z, ang, 0.25, a=0.84 * a, joints=5, finger=1.5, bend=15)
+
+
+class IceShadow(Scene):
+    """Straight down over the side of the stopped resurfacer at the ice. Fingertips tap
+    from underneath; then something far longer than the machine slides past below."""
+    has_dynamic = True
+    fog = 0.06
+    push = 0.05
+    focus = (0.55, 0.45)
+    TX, TY = 650, 800
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        L = self.line_start
+        self.t_off = self.word_time("shut", default=0.3)
+        self.t_tap = self.word_time("tapping", default=L(1))
+        self.t_below = self.word_time("below", default=self.t_tap + 1.5)
+        self.t_shadow = self.word_time("shadow", default=L(2) + 0.5)
+        self.t_stop = self.word_time("stops", default=self.t_shadow + 3)
+        self.taps = [self.t_tap + 0.2 * i for i in range(3)] + [self.t_below + 0.2 * i for i in range(3)] + \
+                    [self.t_below + 1.1 + 0.22 * i for i in range(3)] + [self.t_shadow - 0.6]
+        self.scr = []
+        for _ in range(120):
+            x0, y0 = self.rng.uniform(-100, 1180), self.rng.uniform(-100, 2020)
+            r = self.rng.uniform(300, 1400)
+            a0 = self.rng.uniform(0, TAU)
+            self.scr.append((x0, y0, r, a0, self.rng.uniform(0.08, 0.3), self.rng.uniform(0.05, 0.14),
+                             self.rng.uniform(0.8, 2.2)))
+        self.limbs = [(self.rng.uniform(0.12, 0.88), self.rng.choice([-1, 1]), self.rng.uniform(0.7, 1.3))
+                      for _ in range(10)]
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        k = sum(math.exp(-max(0.0, t - tp) * 18) * (1 if t >= tp else 0) for tp in self.taps)
+        return z + 0.004 * k, fx, fy + 0.0015 * k
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#a9bccb", 1), (0.5, "#8fa3b3", 1), (1, "#73879a", 1)]))
+        ctx.paint()
+        # red line painted under the ice, crossing the frame
+        ctx.save()
+        ctx.translate(640, 1480)
+        ctx.rotate(math.radians(-6))
+        setc(ctx, "#a53a3c", 0.32)
+        ctx.rectangle(-900, -40, 1800, 80)
+        ctx.fill()
+        setc(ctx, "#a53a3c", 0.12)
+        ctx.rectangle(-900, -56, 1800, 112)
+        ctx.fill()
+        ctx.restore()
+        # hairline cracks
+        setc(ctx, "#eef6fb", 0.22)
+        ctx.set_line_width(1.2)
+        for _ in range(9):
+            x, y = self.rng.uniform(280, 1040), self.rng.uniform(200, 1800)
+            ctx.move_to(x, y)
+            for _k in range(5):
+                x += self.rng.uniform(-40, 40)
+                y += self.rng.uniform(-40, 40)
+                ctx.line_to(x, y)
+            ctx.stroke()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for x0, y0, r, a0, span, al, w in self.scr:
+            setc(ctx, "#f2f8fc", al)
+            ctx.set_line_width(w)
+            ctx.arc(x0, y0, r, a0, a0 + span)
+            ctx.stroke()
+        # a few frozen-in air bubbles
+        for _ in range(40):
+            x, y = self.rng.uniform(220, 1060), self.rng.uniform(80, 1880)
+            rr = self.rng.uniform(1.5, 4)
+            setc(ctx, "#e8f2f8", 0.25)
+            ctx.arc(x, y, rr, 0, TAU)
+            ctx.fill()
+        # the side of the machine and its front tire
+        ctx.set_source(vgrad(ctx, 0, 0, 230, 0, [(0, "#030304", 1), (0.85, "#0d0f12", 1), (1, "#1b1f24", 1)]))
+        ctx.rectangle(0, 0, 230, H)
+        ctx.fill()
+        setc(ctx, "#050506")
+        rrect(ctx, 150, 1180, 150, 380, 40)
+        ctx.fill()
+        setc(ctx, "#1c2026", 0.9)
+        for i in range(12):
+            y = 1200 + i * 30
+            ctx.rectangle(268, y, 30, 12)
+            ctx.fill()
+        setc(ctx, "#9ab0c0", 0.12)
+        ctx.rectangle(226, 0, 4, H)
+        ctx.fill()
+        # shadow of the tire on the ice
+        setc(ctx, "#000000", 0.18)
+        rrect(ctx, 296, 1200, 50, 360, 25)
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        on = 1 - ramp(t, self.t_off, self.t_off + 0.5)
+        # headlight spill ahead while the engine runs; dimmer arena light after
+        if on > 0:
+            ctx.set_source(rgrad(700, 120, 0, 1100, [(0, "#ffffff", 0.35 * on), (1, "#ffffff", 0)]))
+            ctx.paint()
+        setc(ctx, "#02060c", 0.42 * (1 - on))
+        ctx.paint()
+        # fingertip taps from below
+        for tp in self.taps:
+            if t < tp or t > self.t_stop + 0.2:
+                continue
+            age = t - tp
+            if age > 1.4:
+                continue
+            k = math.exp(-age * 2.6)
+            rr = 30 + age * 170
+            setc(ctx, "#f4fafe", 0.42 * k)
+            ctx.set_line_width(4)
+            ctx.arc(self.TX, self.TY, rr, 0, TAU)
+            ctx.stroke()
+        tip_a = 0.0
+        if self.t_tap <= t < self.t_stop:
+            tip_a = 0.55 + 0.25 * max([math.exp(-(t - tp) * 6) for tp in self.taps if tp <= t] or [0])
+        if tip_a > 0:
+            for dx, dy, r, rot, ln in ((-78, 40, 15, -16, 150), (-28, -6, 17, -6, 190), (24, -10, 17, 4, 200),
+                                       (74, 26, 14, 14, 160)):
+                for m in range(7):
+                    f = m / 6.0                                  # 0 = tip, 1 = deep knuckle
+                    cx = self.TX + dx - math.sin(math.radians(rot)) * ln * f
+                    cy = self.TY + dy + math.cos(math.radians(rot)) * ln * f
+                    for sc, al in ((1.6, 0.10), (1.0, 0.5)):
+                        setc(ctx, "#0a1218", al * tip_a * (1 - 0.82 * f))
+                        oval(ctx, cx, cy, r * sc * (1 + 0.1 * f), r * sc * 1.25)
+                        ctx.fill()
+        # the long shadow sliding underneath (drawn small, blurred, scaled up)
+        k = (t - self.t_shadow) / 4.2
+        if -0.05 < k < 1.05:
+            kk = min(max(k, 0), 1)
+            yc = 2700 - 4500 * (0.6 * smooth(kk) + 0.4 * kk)
+            dim = math.sin(math.pi * kk)
+            setc(ctx, "#01040a", 0.30 * dim)
+            ctx.paint()
+            sw, sh = 270, 480
+            small = cairo.ImageSurface(cairo.FORMAT_ARGB32, sw, sh)
+            c2 = cairo.Context(small)
+            c2.scale(sw / W, sh / H)
+            c2.translate(620, yc)
+            c2.rotate(math.radians(-8))
+            L, Wd = 2000, 330
+            setc(c2, "#000000", 1.0)
+            c2.save()
+            c2.scale(Wd / 2, L / 2)
+            c2.arc(0, 0, 1, 0, TAU)
+            c2.restore()
+            c2.fill()
+            c2.set_line_cap(cairo.LINE_CAP_ROUND)
+            c2.set_line_join(cairo.LINE_JOIN_ROUND)
+            for (u, side, lk) in self.limbs:
+                y0 = -L / 2 + u * L
+                sw2 = math.sin(t * 2.6 + u * 9) * 0.3
+                pts = [(side * Wd * 0.3, y0)]
+                ang = math.radians(70 + 25 * sw2)
+                x, y = pts[0]
+                seg = 170 * lk
+                for j in range(4):
+                    x += side * math.sin(ang) * seg
+                    y += -math.cos(ang) * seg
+                    pts.append((x, y))
+                    ang += math.radians(38 + 10 * sw2)
+                    seg *= 0.8
+                for j in range(len(pts) - 1):
+                    c2.set_line_width(60 * (1 - j * 0.2))
+                    c2.move_to(*pts[j])
+                    c2.line_to(*pts[j + 1])
+                    c2.stroke()
+            small.flush()
+            arr = np.ndarray((sh, sw, 4), np.uint8, small.get_data()).copy()
+            arr = cv2.GaussianBlur(arr, (0, 0), 6)
+            sm2 = cairo.ImageSurface.create_for_data(memoryview(arr.reshape(-1)), cairo.FORMAT_ARGB32, sw, sh)
+            ctx.save()
+            ctx.scale(W / sw, H / sh)
+            ctx.set_source_surface(sm2, 0, 0)
+            ctx.get_source().set_filter(cairo.FILTER_BILINEAR)
+            ctx.paint_with_alpha(0.82)
+            ctx.restore()
+            del sm2, arr
+
+
+class GateLookback(Scene):
+    """From the resurfacer's seat at the gate, looking back over the shoulder at the rink:
+    a hole broken up through the ice near the far boards, long wet footprints running
+    to the machine, wet prints on the rear step, a drip forming on the canopy edge,
+    and finally long fingers curling over the canopy from above."""
+    has_dynamic = True
+    fog = 0.14
+    push = 0.0
+    CX, YH, F, HC = 540, 380, 1000, 3.0
+    ZF = 16.0
+    HOLE = (3.2, 11.0)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        L = self.line_start
+        self.t_back = self.word_time("back", line=1, default=L(1) + 1.5)
+        self.t_brake = self.word_time("brake", default=L(1) + 0.8)
+        self.t_hole = self.word_time("hole", default=L(2) + 1.5)
+        self.t_foot = self.word_time("footprints", default=L(3))
+        self.t_step = self.word_time("step", default=L(4) + 1.2)
+        self.t_seat = self.word_time("seat", default=L(4) + 2.5)
+        self.t_drip = self.word_time("drips", default=L(5) + 1)
+        self.t_neck = self.word_time("neck", default=L(5) + 1.8)
+        self.marks = rink_scratches(self.rng, 90, (-12, 12), (2.5, 15.5))
+        hx, hz = self.HOLE
+        self.feet = []
+        z = hz - 1.1
+        i = 0
+        while z > 2.4:
+            side = -1 if i % 2 == 0 else 1
+            x = hx + (0.3 - hx) * (hz - 1.1 - z) / (hz - 2.1) + side * 0.26
+            ang = math.degrees(math.atan2(hx - 0.3, hz - 2.1)) + 180
+            self.feet.append((x, z, ang, self.t_foot + 0.3 * i))
+            z -= 1.75
+            i += 1
+        rim = []
+        for k in range(22):
+            th = TAU * k / 22
+            rr = 1.15 + self.rng.uniform(-0.2, 0.25)
+            rim.append((hx + math.cos(th) * rr * 1.0, hz + math.sin(th) * rr * 0.75))
+        self.rim = rim
+        self.shards = [(TAU * k / 7 + self.rng.uniform(-0.3, 0.3), self.rng.uniform(0.5, 0.85),
+                        self.rng.uniform(0.06, 0.22), self.rng.uniform(0.2, 0.5), self.rng.uniform(0, 1))
+                       for k in range(7) if k != 3]
+        self.cracks = []
+        for k in range(11):
+            th = self.rng.uniform(0, TAU)
+            pts = []
+            rr = 1.2
+            x, z = hx + math.cos(th) * rr, hz + math.sin(th) * rr * 0.8
+            pts.append((x, z))
+            for _k in range(4):
+                th += self.rng.uniform(-0.4, 0.4)
+                st = self.rng.uniform(0.4, 0.9)
+                x, z = x + math.cos(th) * st, z + math.sin(th) * st
+                pts.append((x, z))
+            self.cracks.append(pts)
+
+    def zoff(self, t):
+        # the machine creeps away from the rink until she brakes
+        return -0.25 * min(t, self.t_brake) - 0.15 * smooth(min(max((t - self.t_brake) / 0.6, 0), 1))
+
+    def camera(self, t):
+        P = rink_proj(self.CX, self.YH, self.F, self.HC, 0.0, self.zoff(t))
+        hx, hy = P(*self.HOLE)
+        k_h = ramp(t, self.t_hole - 0.4, self.t_hole + 0.9) * (1 - ramp(t, self.t_foot, self.t_foot + 2.2))
+        k_n = ramp(t, self.t_drip - 0.2, self.t_neck + 0.5)
+        z = 1.0 + 0.55 * k_h + 0.06 * k_n
+        fx = 0.5 + (hx / self.W - 0.5) * k_h
+        fy = 0.5 + (hy / self.H - 0.5) * k_h - 0.06 * k_n
+        sh = 0.0015 * math.sin(t * 29) * (1 - ramp(t, self.t_brake, self.t_brake + 0.3))
+        jolt = 0.006 * math.exp(-max(0.0, t - self.t_brake) * 7) * (1 if t > self.t_brake else 0)
+        return z, fx + sh, fy + sh + jolt
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        fill_bg(ctx, W, H, "#030406")
+        for i in range(10):
+            y = 150 + i * 26
+            setc(ctx, "#131920", 0.75)
+            ctx.rectangle(0, y, W, 20)
+            ctx.fill()
+        glow(ctx, 610, 430, 300, "#b9d4ea", 0.16)
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        P = rink_proj(self.CX, self.YH, self.F, self.HC, 0.0, self.zoff(t))
+        y_far = P(0, self.ZF)[1]
+        rink_ice_base(ctx, W, H, y_far - 2, top="#475968", bot="#7f909d")
+        # warm light spilling from the corridor behind the machine
+        ctx.save()
+        ctx.translate(540, 1500)
+        ctx.scale(1.4, 0.55)
+        ctx.set_source(rgrad(0, 0, 0, 700, [(0, "#ffc27a", 0.22), (1, "#ffc27a", 0)]))
+        ctx.arc(0, 0, 700, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+        rink_lines(ctx, P, [(6.5, "#3b6fb8", 0.30, 0.5)])
+        rink_circle(ctx, P, -4.5, 11.0, 4.5, "#b33a3a", 0.3, 0.08)
+        draw_scratches(ctx, P, self.marks, self.F, zmin=2.0)
+        rink_boards(ctx, P, self.ZF, -12.0, 12.0)
+        # the hole, broken up from below
+        ha = ramp(t, self.t_back - 0.2, self.t_back + 1.0)
+        if ha > 0:
+            setc(ctx, "#e8f2f8", 0.16 * ha)
+            plane_poly(ctx, P, [(self.HOLE[0] + (x - self.HOLE[0]) * 1.5, self.HOLE[1] + (z - self.HOLE[1]) * 1.5)
+                                for x, z in self.rim])
+            ctx.fill()
+            setc(ctx, "#020608", 0.95 * ha)
+            plane_poly(ctx, P, self.rim)
+            ctx.fill()
+            setc(ctx, "#2a4152", 0.35 * ha)
+            plane_poly(ctx, P, [(self.HOLE[0] + (x - self.HOLE[0]) * 0.55, self.HOLE[1] + (z - self.HOLE[1]) * 0.55 - 0.1)
+                                for x, z in self.rim])
+            ctx.fill()
+            hx, hz = self.HOLE
+            setc(ctx, "#eef6fb", 0.35 * ha)
+            ctx.set_line_width(1.6)
+            for pts in self.cracks:
+                q = [P(x, z) for x, z in pts]
+                ctx.move_to(*q[0])
+                for pp in q[1:]:
+                    ctx.line_to(*pp)
+                ctx.stroke()
+            for th, wd, ht, ln, tone in sorted(self.shards, key=lambda s_: -math.sin(s_[0])):
+                ux, uz = math.cos(th), math.sin(th) * 0.8
+                tx, tz = -math.sin(th), math.cos(th)
+                bx, bz = hx + ux * 1.0, hz + uz * 1.0
+                q = [P(bx - tx * wd / 2, bz - tz * wd / 2, 0), P(bx + tx * wd / 2, bz + tz * wd / 2, 0),
+                     P(bx + tx * wd * 0.4 - ux * ln * 0.5, bz + tz * wd * 0.4 - uz * ln * 0.5, ht),
+                     P(bx - tx * wd * 0.45 - ux * ln * 0.5, bz - tz * wd * 0.45 - uz * ln * 0.5, ht * 0.8)]
+                setc(ctx, mixc("#7f95a6", "#c3d2dc", tone), 0.92 * ha)
+                poly(ctx, q)
+                ctx.fill()
+                setc(ctx, "#e4eef4", 0.5 * ha)
+                ctx.set_line_width(1.5)
+                ctx.move_to(*q[2])
+                ctx.line_to(*q[3])
+                ctx.stroke()
+            # dark water trail leaving the hole
+            setc(ctx, "#0b1218", 0.35 * ha)
+            plane_poly(ctx, P, [(hx - 0.5, hz - 0.7), (hx + 0.2, hz - 0.7), (hx - 0.1, hz - 1.6), (hx - 0.4, hz - 1.6)])
+            ctx.fill()
+        # long footprints, far apart, running at the machine
+        for x, z, ang, ta in self.feet:
+            a = ramp(t, ta, ta + 0.35)
+            if a > 0:
+                ice_foot(ctx, P, x, z, ang, 0.72, a=0.78 * a, gloss=0.25 * a)
+        # rear deck of the machine, the step, and the canopy above
+        ctx.set_source(vgrad(ctx, 0, 1470, 0, H, [(0, "#16191d", 1), (0.08, "#0b0c0e", 1), (1, "#030304", 1)]))
+        poly(ctx, [(0, 1560), (210, 1470), (870, 1470), (W, 1560), (W, H), (0, H)])
+        ctx.fill()
+        setc(ctx, "#2a2f35")
+        poly(ctx, [(230, 1440), (850, 1440), (880, 1478), (200, 1478)])
+        ctx.fill()
+        setc(ctx, "#8899a6", 0.25)
+        ctx.set_line_width(2)
+        for i in range(9):
+            x = 260 + i * 70
+            ctx.move_to(x, 1446)
+            ctx.line_to(x - 6, 1474)
+            ctx.stroke()
+        sa = ramp(t, self.t_step - 0.1, self.t_step + 0.5)
+        if sa > 0:
+            for x0, ang in ((462, -5), (618, 7)):
+                for sc, al in ((1.25, 0.25), (1.0, 0.8)):
+                    setc(ctx, "#030405", al * sa)
+                    ctx.save()
+                    ctx.translate(x0, 1462)
+                    ctx.rotate(math.radians(ang))
+                    ctx.scale(sc, sc)
+                    oval(ctx, 0, 2, 52, 12)
+                    ctx.fill()
+                    for k in range(4):
+                        oval(ctx, -36 + k * 22, -16, 6, 11)
+                        ctx.fill()
+                    ctx.restore()
+                setc(ctx, "#d6e6f0", 0.22 * sa)
+                oval(ctx, x0 - 10, 1458, 18, 3)
+                ctx.fill()
+            # water running off the step
+            setc(ctx, "#cfe2ee", 0.25 * sa)
+            ctx.rectangle(500, 1478, 3, 40 * sa)
+            ctx.fill()
+        # seat back at the bottom corner (she is turned around in it)
+        setc(ctx, "#020203")
+        rrect(ctx, -60, 1640, 420, 400, 60)
+        ctx.fill()
+        # canopy edge and posts
+        setc(ctx, "#050607")
+        ctx.rectangle(0, 0, W, 330)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 300, 0, 372, [(0, "#0b0d10", 1), (1, "#1a1e23", 1)]))
+        ctx.rectangle(0, 300, W, 72)
+        ctx.fill()
+        setc(ctx, "#a7b8c6", 0.15)
+        ctx.rectangle(0, 368, W, 3)
+        ctx.fill()
+        setc(ctx, "#040506")
+        poly(ctx, [(0, 330), (70, 330), (38, 1500), (0, 1500)])
+        ctx.fill()
+        poly(ctx, [(W, 330), (W - 70, 330), (W - 38, 1500), (W, 1500)])
+        ctx.fill()
+        # drip forming on the canopy edge, then falling
+        dx = 612
+        if t >= self.t_seat - 0.3:
+            if t < self.t_drip:
+                r = 5 + 11 * ramp(t, self.t_seat - 0.3, self.t_drip)
+                glow(ctx, dx, 372 + r, r * 4, "#cfe3f0", 0.10)
+                setc(ctx, "#cfe3f0", 0.85)
+                ctx.save()
+                ctx.translate(dx, 372 + r * 0.9)
+                ctx.scale(r * 0.8, r * 1.15)
+                ctx.arc(0, 0, 1, 0, TAU)
+                ctx.restore()
+                ctx.fill()
+            else:
+                age = t - self.t_drip
+                y = 380 + 2600 * age * age + 300 * age
+                if y < H + 60:
+                    setc(ctx, "#dcecf6", 0.8)
+                    ctx.save()
+                    ctx.translate(dx, y)
+                    ctx.scale(12, 22)
+                    ctx.arc(0, 0, 1, 0, TAU)
+                    ctx.restore()
+                    ctx.fill()
+                    setc(ctx, "#dcecf6", 0.22)
+                    ctx.rectangle(dx - 2, y - min(220, 2600 * age * age), 4, min(220, 2600 * age * age))
+                    ctx.fill()
+                r2 = 3 + 4 * ramp(t, self.t_drip + 0.4, self.t_drip + 2.5)
+                setc(ctx, "#cfe3f0", 0.6)
+                oval(ctx, dx, 372 + r2, r2 * 0.8, r2 * 1.1)
+                ctx.fill()
+        # fingers curling over the canopy edge, from above
+        fa = ramp(t, self.t_neck - 0.15, self.t_neck + 0.9)
+        if fa > 0:
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+            for k, (fx0, sc) in enumerate(((536, 0.85), (580, 1.0), (626, 1.04), (672, 0.9))):
+                segs = [(64 * sc, -4 + k * 2), (52 * sc, 16 - k * 6), (40 * sc, 34 - k * 14)]
+                x, y = fx0, 290.0
+                pts = [(x, y)]
+                for ln, bd in segs:
+                    ang = math.radians(bd)
+                    x += math.sin(ang) * ln * fa
+                    y += math.cos(ang) * ln * fa
+                    pts.append((x, y))
+                ws = (34, 28, 22)
+                for j in range(3):
+                    setc(ctx, "#000000", 0.98)
+                    ctx.set_line_width(ws[j] * sc)
+                    ctx.move_to(*pts[j])
+                    ctx.line_to(*pts[j + 1])
+                    ctx.stroke()
+                    ctx.arc(pts[j + 1][0], pts[j + 1][1], ws[j] * sc * 0.56, 0, TAU)
+                    ctx.fill()
+                # pale nail at the tip
+                tx, ty = pts[-1]
+                setc(ctx, "#4a4540", 0.85 * fa)
+                ctx.save()
+                ctx.translate(tx, ty - 4)
+                ctx.rotate(math.radians(-segs[-1][1]))
+                oval(ctx, 0, 0, 7 * sc, 11 * sc)
+                ctx.fill()
+                ctx.restore()
+                setc(ctx, "#ffc27a", 0.18 * fa)
+                ctx.set_line_width(2.5)
+                ctx.move_to(pts[1][0] + 14 * sc, pts[1][1] - 20)
+                ctx.line_to(pts[2][0] + 12 * sc, pts[2][1])
+                ctx.stroke()
+
+
 SCENES = {
+    "rink_night": RinkNight,
+    "ice_crawl": IceCrawl,
+    "ice_shadow": IceShadow,
+    "gate_lookback": GateLookback,
     "album_table": AlbumTable,
     "birthday_prints": BirthdayPrints,
     "doorway_photo": DoorwayPhoto,
