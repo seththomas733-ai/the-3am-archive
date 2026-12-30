@@ -101,5 +101,25 @@
     "buffer_asset_id": "6b34488ea2a17f8d0a80b6d0",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-rink for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-30",
+    "slot": "13:00 America/Chicago",
+    "title": "My Building's App Says I Ride the Elevator to B2 Every Night at 3:12",
+    "subgenre": "elevator (apartment tower)",
+    "premise": "The building's resident app logs the narrator's key fob riding Elevator A from 11 down to B2, the old storage level of chain-link cages, every night at 3:12 and back at 3:52 while she's asleep; lately everyone in the building smiles in the elevator. The doorman's footage shows her barefoot in her gray hoodie riding down smiling, coming back up with dust on her ankles.",
+    "twist": "She stays up with coffee, blinks at 3:12 and is in the elevator. On B2 every cage has an apartment number and a barefoot neighbor standing perfectly still, none of them smiling. Cage 11F is hers, open and swept clean. The doors close behind her and her phone buzzes: Fob 11F, Elevator A, B2 to eleven. She's still down there.",
+    "scenes": [
+      "fob_log",
+      "elevator_cctv",
+      "elevator_down",
+      "b2_cages"
+    ],
+    "story_file": "file012_elevator_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b3546092a84d7a2711fac7a",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-elevator for the upload.",
+    "posted_for": null
   }
 ]

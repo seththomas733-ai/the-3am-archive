@@ -4806,7 +4806,1137 @@ class GateLookback(Scene):
                 ctx.stroke()
 
 
+# ----------------------------------------------------------------- File 012 (elevator / B2) scenes
+def ui_font(ctx, size, bold=False, family="Inter"):
+    ctx.select_font_face(family, cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+
+
+def text_at(ctx, x, y, s, col, a=1.0, align="left"):
+    e = extents(ctx, s)
+    if align == "center":
+        x = x - e.width / 2 - e.x_bearing
+    elif align == "right":
+        x = x - e.x_advance
+    setc(ctx, col, a)
+    ctx.move_to(x, y)
+    ctx.show_text(s)
+    return e
+
+
+def elevator_glyph(ctx, x, y, s, col, a=1.0):
+    """Small elevator icon: a box with an up and a down triangle."""
+    setc(ctx, col, a)
+    ctx.set_line_width(max(2, s * 0.09))
+    rrect(ctx, x, y, s, s, s * 0.18)
+    ctx.stroke()
+    poly(ctx, [(x + s * 0.5, y + s * 0.16), (x + s * 0.74, y + s * 0.42), (x + s * 0.26, y + s * 0.42)])
+    ctx.fill()
+    poly(ctx, [(x + s * 0.5, y + s * 0.84), (x + s * 0.74, y + s * 0.58), (x + s * 0.26, y + s * 0.58)])
+    ctx.fill()
+
+
+FLOORS_DOWN = ["11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "L", "B1", "B2"]
+
+
+class FobLog(Scene):
+    """Dark entry hall at 3 AM. A hand holds a phone open on the building's resident app:
+    the key-fob log, every night Floor 11 to B2 at 3:12 and back at 3:52. Behind it, on the
+    wall by the door, the keys and the fob hang on their hook."""
+    has_dynamic = True
+    fog = 0.2
+    push = 0.05
+    vignette = 0.8
+    PX, PY, PW, PH = 250, 560, 580, 1180
+    RACK = (650, 360)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#07090d", 1), (0.5, "#0b0e14", 1), (1, "#050608", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # the front door at the left, a thin line of hallway light under it
+        setc(ctx, "#0e1219")
+        ctx.rectangle(0, 120, 230, 1700)
+        ctx.fill()
+        setc(ctx, "#151a23")
+        ctx.rectangle(230, 120, 18, 1700)
+        ctx.fill()
+        setc(ctx, "#1b212b")
+        oval(ctx, 196, 900, 14, 14)
+        ctx.fill()
+        setc(ctx, "#d9b56a", 0.5)
+        ctx.rectangle(0, 1812, 230, 5)
+        ctx.fill()
+        # peephole glint
+        glow(ctx, 118, 620, 30, "#d9c08a", 0.25)
+        setc(ctx, "#2a2f38")
+        oval(ctx, 118, 620, 7, 7)
+        ctx.fill()
+        # light switch plate
+        setc(ctx, "#161b24")
+        rrect(ctx, 300, 560, 54, 86, 6)
+        ctx.fill()
+        # the key rack: a small board with three hooks
+        rx, ry = self.RACK
+        glow(ctx, rx + 120, ry + 80, 260, "#3b5a86", 0.10)
+        setc(ctx, "#1d1712")
+        rrect(ctx, rx, ry, 250, 54, 8)
+        ctx.fill()
+        setc(ctx, "#2b231b")
+        rrect(ctx, rx + 6, ry + 6, 238, 10, 4)
+        ctx.fill()
+        for i, hx in enumerate((rx + 50, rx + 125, rx + 200)):
+            setc(ctx, "#3a3f47")
+            ctx.set_line_width(7)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(hx, ry + 44)
+            ctx.line_to(hx, ry + 78)
+            ctx.arc_negative(hx + 12, ry + 78, 12, math.pi, 0)
+            ctx.stroke()
+        # keys on the middle hook: ring, two keys, the fob
+        kx, ky = rx + 125, ry + 96
+        setc(ctx, "#59606b")
+        ctx.set_line_width(5)
+        oval(ctx, kx + 4, ky + 6, 22, 22)
+        ctx.stroke()
+        for ang, ln in ((-20, 92), (12, 80)):
+            ctx.save()
+            ctx.translate(kx + 4, ky + 26)
+            ctx.rotate(math.radians(ang))
+            setc(ctx, "#6a707a")
+            rrect(ctx, -13, 0, 26, 30, 8)
+            ctx.fill()
+            ctx.rectangle(-5, 28, 10, ln - 28)
+            ctx.fill()
+            for j in range(3):
+                ctx.rectangle(5, 44 + j * 12, 7, 6)
+                ctx.fill()
+            ctx.restore()
+        ctx.save()
+        ctx.translate(kx - 6, ky + 30)
+        ctx.rotate(math.radians(-6))
+        setc(ctx, "#121418")
+        ctx.move_to(0, 0)
+        ctx.curve_to(30, 0, 34, 20, 30, 70)
+        ctx.curve_to(26, 104, -26, 104, -30, 70)
+        ctx.curve_to(-34, 20, -30, 0, 0, 0)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, "#262a31")
+        ctx.set_line_width(3)
+        ctx.move_to(0, 0)
+        ctx.curve_to(30, 0, 34, 20, 30, 70)
+        ctx.curve_to(26, 104, -26, 104, -30, 70)
+        ctx.curve_to(-34, 20, -30, 0, 0, 0)
+        ctx.stroke()
+        self.fob_led = (kx - 6 + 0, ky + 30 + 56)
+        ctx.restore()
+        # the phone, held low in a silhouetted hand
+        self.phone(ctx)
+
+    def phone(self, ctx):
+        PX, PY, PW, PH = self.PX, self.PY, self.PW, self.PH
+        glow(ctx, PX + PW / 2, PY + 380, 760, "#6f8fc4", 0.16)
+        setc(ctx, "#0a0b0d")
+        rrect(ctx, PX - 14, PY - 14, PW + 28, PH + 28, 78)
+        ctx.fill()
+        setc(ctx, "#1b1d21")
+        ctx.set_line_width(3)
+        rrect(ctx, PX - 14, PY - 14, PW + 28, PH + 28, 78)
+        ctx.stroke()
+        sx, sy, sw, sh = PX + 8, PY + 8, PW - 16, PH - 16
+        self.screen = (sx, sy, sw, sh)
+        ctx.save()
+        rrect(ctx, sx, sy, sw, sh, 64)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, sy, 0, sy + sh, [(0, "#10141c", 1), (1, "#0b0e14", 1)]))
+        ctx.paint()
+        # status bar
+        ui_font(ctx, 26, True)
+        text_at(ctx, sx + 56, sy + 58, "3:12", "#e8ebf0")
+        setc(ctx, "#e8ebf0")
+        rrect(ctx, sx + sw - 108, sy + 38, 46, 22, 5)
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+        rrect(ctx, sx + sw - 104, sy + 42, 20, 14, 3)
+        ctx.fill()
+        setc(ctx, "#0a0a0c")
+        rrect(ctx, sx + sw / 2 - 70, sy + 22, 140, 38, 19)
+        ctx.fill()
+        # app header
+        ui_font(ctx, 24, True)
+        text_at(ctx, sx + 48, sy + 140, "RESIDENT ACCESS", "#7f8a9c")
+        ui_font(ctx, 64, True)
+        text_at(ctx, sx + 46, sy + 214, "Unit 11F", "#f1f3f6")
+        ui_font(ctx, 26)
+        text_at(ctx, sx + 48, sy + 262, "Key fob activity", "#9aa4b4")
+        setc(ctx, "#232a36")
+        ctx.rectangle(sx + 40, sy + 292, sw - 80, 2)
+        ctx.fill()
+        ctx.restore()
+        # thumb and fingers wrapping the phone edges
+        setc(ctx, "#020203")
+        ctx.move_to(PX - 40, PY + PH - 80)
+        ctx.curve_to(PX - 30, PY + 700, PX - 10, PY + 660, PX + 22, PY + 690)
+        ctx.curve_to(PX + 44, PY + 720, PX + 30, PY + 860, PX + 10, PY + 960)
+        ctx.line_to(PX + 120, PY + PH + 60)
+        ctx.line_to(PX - 80, PY + PH + 200)
+        ctx.close_path()
+        ctx.fill()
+        for i, fy in enumerate((PY + 600, PY + 720, PY + 840)):
+            ctx.save()
+            ctx.translate(PX + PW + 6, fy)
+            ctx.rotate(math.radians(-8 + i * 4))
+            oval(ctx, 0, 0, 34, 50)
+            ctx.fill()
+            ctx.restore()
+        ctx.rectangle(PX + PW - 10, PY + 560, 80, 700)
+        ctx.fill()
+
+    ROWS = [("Dec 29", "11", "B2", "3:12 AM"), ("Dec 29", "B2", "11", "3:52 AM"),
+            ("Dec 28", "11", "B2", "3:12 AM"), ("Dec 28", "B2", "11", "3:52 AM"),
+            ("Dec 27", "11", "B2", "3:12 AM"), ("Dec 27", "B2", "11", "3:52 AM"),
+            ("Dec 26", "11", "B2", "3:12 AM"), ("Dec 26", "B2", "11", "3:52 AM")]
+
+    def dynamic(self, ctx, t):
+        sx, sy, sw, sh = self.screen
+        ctx.save()
+        rrect(ctx, sx, sy, sw, sh, 64)
+        ctx.clip()
+        y0 = sy + 320
+        rh = 112
+        for i, (day, a, b, tm) in enumerate(self.ROWS):
+            k = ramp(t, 0.25 + i * 0.16, 0.5 + i * 0.16)
+            if k <= 0:
+                continue
+            y = y0 + i * rh + (1 - k) * 24
+            if i % 2 == 0:
+                setc(ctx, "#ff3b30", 0.07 * k)
+                ctx.rectangle(sx + 24, y - 6, sw - 48, rh - 10)
+                ctx.fill()
+            elevator_glyph(ctx, sx + 48, y + 18, 54, "#9fb0c8", 0.9 * k)
+            ui_font(ctx, 30, True)
+            text_at(ctx, sx + 128, y + 42, "Elevator A", "#eef1f5", k)
+            ui_font(ctx, 26)
+            text_at(ctx, sx + 128, y + 82, f"Floor {a}  \u2192  {b}", "#a7b0be", k)
+            ui_font(ctx, 30, True)
+            red = i % 2 == 0
+            pulse = 0.75 + 0.25 * math.sin(t * 4.0 + i)
+            text_at(ctx, sx + sw - 44, y + 42, tm, "#ff5a4f" if red else "#eef1f5", k * (pulse if red else 1.0), "right")
+            ui_font(ctx, 24)
+            text_at(ctx, sx + sw - 44, y + 80, day, "#7f8a9c", k, "right")
+            setc(ctx, "#1d232d", k)
+            ctx.rectangle(sx + 40, y + rh - 14, sw - 80, 2)
+            ctx.fill()
+        ctx.restore()
+        # the fob's little LED, blinking as if it were just used
+        lx, ly = self.fob_led
+        k = 0.5 + 0.5 * math.sin(t * 2.6)
+        if (t % 2.2) < 0.18:
+            k = 1.0
+        glow(ctx, lx, ly, 26, "#4f9dff", 0.35 * k)
+        setc(ctx, "#7cb6ff", 0.6 + 0.4 * k)
+        oval(ctx, lx, ly, 4, 4)
+        ctx.fill()
+
+    def camera(self, t):
+        # drift toward the key rack while the line about the hook plays, then settle back
+        a = self.line_start(2)
+        b = self.line_start(3)
+        k = ramp(t, a - 0.2, a + 1.4) * (1 - ramp(t, b + 0.4, b + 2.4))
+        base = 1.0 + self.push * smooth(t / max(self.dur, 0.01))
+        z = base + 0.22 * k
+        fx = 0.5 + (0.6 - 0.5) * k
+        fy = 0.52 + (0.42 - 0.52) * k
+        return z, fx, fy
+
+
+class ElevatorCCTV(Scene):
+    """The night doorman's monitor: the elevator camera, high in the corner, looking down
+    into the car. Timestamps, a floor readout, and a barefoot figure in a hoodie."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.12
+    focus = (0.5, 0.47)
+    vignette = 0.8
+    SX, SY, SW, SH = 110, 400, 860, 645
+    INK = "#c9d3c6"
+
+    # ------------------------------------------------ CCTV projection
+    CAM = (0.92, -2.25, 0.04)
+    YAW = -0.5
+    PITCH = 0.66
+    FOC = 380.0
+
+    def pj(self, X, Y, Z):
+        x, y, z = X - self.CAM[0], Y - self.CAM[1], Z - self.CAM[2]
+        ca, sa = math.cos(self.YAW), math.sin(self.YAW)
+        x, z = ca * x - sa * z, sa * x + ca * z
+        cp, sp = math.cos(self.PITCH), math.sin(self.PITCH)
+        y, z = cp * y - sp * z, sp * y + cp * z
+        z = max(z, 0.05)
+        return (self.SX + self.SW * 0.5 + self.FOC * x / z, self.SY + self.SH * 0.42 + self.FOC * y / z)
+
+    def q(self, ctx, pts):
+        poly(ctx, [self.pj(*p) for p in pts])
+
+    def feed_static(self, ctx):
+        """The elevator car as the camera sees it (drawn inside the screen clip)."""
+        SX, SY, SW, SH = self.SX, self.SY, self.SW, self.SH
+        setc(ctx, "#1a1f1b")
+        ctx.rectangle(SX, SY, SW, SH)
+        ctx.fill()
+        XL, XR, ZB, ZF, YC = -1.0, 1.0, 0.0, 1.5, -2.3
+        # floor
+        self.q(ctx, [(XL, 0, ZB), (XR, 0, ZB), (XR, 0, ZF), (XL, 0, ZF)])
+        setc(ctx, "#3a423c")
+        ctx.fill()
+        # floor tiles
+        setc(ctx, "#2c332e", 0.9)
+        ctx.set_line_width(2)
+        for i in range(1, 6):
+            x = XL + i * (XR - XL) / 6
+            ctx.move_to(*self.pj(x, 0, ZB))
+            ctx.line_to(*self.pj(x, 0, ZF))
+            ctx.stroke()
+        for i in range(1, 5):
+            z = ZB + i * (ZF - ZB) / 5
+            ctx.move_to(*self.pj(XL, 0, z))
+            ctx.line_to(*self.pj(XR, 0, z))
+            ctx.stroke()
+        # left side wall
+        self.q(ctx, [(XL, YC, ZB), (XL, YC, ZF), (XL, 0, ZF), (XL, 0, ZB)])
+        setc(ctx, "#59625a")
+        ctx.fill()
+        for i in range(1, 4):
+            z = ZB + i * (ZF - ZB) / 4
+            setc(ctx, "#454d46")
+            ctx.set_line_width(2.5)
+            ctx.move_to(*self.pj(XL, YC, z))
+            ctx.line_to(*self.pj(XL, 0, z))
+            ctx.stroke()
+        # handrail on the left wall
+        a, b = self.pj(XL + 0.06, -0.95, ZB + 0.1), self.pj(XL + 0.06, -0.95, ZF - 0.12)
+        setc(ctx, "#8d978c")
+        ctx.set_line_width(9)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(*a)
+        ctx.line_to(*b)
+        ctx.stroke()
+        # front wall with the doors
+        self.q(ctx, [(XL, YC, ZF), (XR, YC, ZF), (XR, 0, ZF), (XL, 0, ZF)])
+        setc(ctx, "#4c554e")
+        ctx.fill()
+        self.q(ctx, [(-0.62, -2.05, ZF), (0.62, -2.05, ZF), (0.62, 0, ZF), (-0.62, 0, ZF)])
+        setc(ctx, "#7c867b")
+        ctx.fill()
+        setc(ctx, "#5a6359")
+        ctx.set_line_width(3)
+        ctx.move_to(*self.pj(0, -2.05, ZF))
+        ctx.line_to(*self.pj(0, 0, ZF))
+        ctx.stroke()
+        # brushed streaks on the doors
+        for i in range(14):
+            x = -0.58 + i * 0.085
+            setc(ctx, "#8e988c", 0.25)
+            ctx.set_line_width(1.5)
+            ctx.move_to(*self.pj(x, -2.0, ZF))
+            ctx.line_to(*self.pj(x, -0.05, ZF))
+            ctx.stroke()
+        # button panel beside the doors
+        self.q(ctx, [(0.72, -1.45, ZF), (0.9, -1.45, ZF), (0.9, -0.75, ZF), (0.72, -0.75, ZF)])
+        setc(ctx, "#2f3630")
+        ctx.fill()
+        for j in range(6):
+            bx, by = self.pj(0.81, -1.37 + j * 0.11, ZF)
+            setc(ctx, "#a7b1a5", 0.8)
+            oval(ctx, bx, by, 4, 3)
+            ctx.fill()
+        # right wall (only the part in view)
+        self.q(ctx, [(XR, YC, 0.55), (XR, YC, ZF), (XR, 0, ZF), (XR, 0, 0.55)])
+        setc(ctx, "#4f5851")
+        ctx.fill()
+        # ceiling light falloff
+        lx, ly = self.pj(0, -0.3, 0.75)
+        glow(ctx, lx, ly, 420, "#dfe8dc", 0.16)
+        # scanlines and lens vignette
+        for y in range(int(SY), int(SY + SH), 4):
+            setc(ctx, "#000000", 0.16)
+            ctx.rectangle(SX, y, SW, 1.6)
+            ctx.fill()
+        ctx.set_source(rgrad(SX + SW / 2, SY + SH / 2, SW * 0.25, SW * 0.72,
+                             [(0, "#000000", 0), (1, "#000000", 0.75)]))
+        ctx.rectangle(SX, SY, SW, SH)
+        ctx.fill()
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#050607", 1), (0.6, "#0a0b0c", 1), (1, "#060504", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # lobby wall: marble-ish panels in the dark
+        for i in range(5):
+            setc(ctx, "#0e1012" if i % 2 else "#0c0d0f")
+            ctx.rectangle(i * 216, 0, 216, 1180)
+            ctx.fill()
+        # monitor
+        SX, SY, SW, SH = self.SX, self.SY, self.SW, self.SH
+        glow(ctx, SX + SW / 2, SY + SH / 2, 760, "#9fb8a2", 0.15)
+        setc(ctx, "#121314")
+        rrect(ctx, SX - 46, SY - 46, SW + 92, SH + 110, 24)
+        ctx.fill()
+        setc(ctx, "#1f2123")
+        ctx.set_line_width(3)
+        rrect(ctx, SX - 46, SY - 46, SW + 92, SH + 110, 24)
+        ctx.stroke()
+        ui_font(ctx, 20, True)
+        text_at(ctx, SX + SW / 2, SY + SH + 44, "SECURITY", "#3a3d40", 1, "center")
+        setc(ctx, "#4fd16b", 0.8)
+        oval(ctx, SX + SW + 10, SY + SH + 38, 5, 5)
+        ctx.fill()
+        # stand and desk
+        setc(ctx, "#0f1011")
+        poly(ctx, [(SX + SW / 2 - 60, SY + SH + 64), (SX + SW / 2 + 60, SY + SH + 64),
+                   (SX + SW / 2 + 110, 1192), (SX + SW / 2 - 110, 1192)])
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 1180, 0, H, [(0, "#2a2119", 1), (0.08, "#1a140f", 1), (1, "#0a0806", 1)]))
+        ctx.rectangle(0, 1180, W, H - 1180)
+        ctx.fill()
+        setc(ctx, "#3a2e22")
+        ctx.rectangle(0, 1176, W, 6)
+        ctx.fill()
+        # paper cup and a logbook on the desk
+        setc(ctx, "#0b0907")
+        poly(ctx, [(150, 1250), (232, 1250), (222, 1390), (160, 1390)])
+        ctx.fill()
+        setc(ctx, "#15110d")
+        rrect(ctx, 140, 1238, 102, 18, 4)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(330, 1420)
+        ctx.rotate(math.radians(-6))
+        setc(ctx, "#0d0b09")
+        ctx.rectangle(0, 0, 300, 200)
+        ctx.fill()
+        setc(ctx, "#1a1510")
+        for j in range(6):
+            ctx.rectangle(20, 30 + j * 26, 240, 3)
+            ctx.fill()
+        ctx.restore()
+        # the doorman's hand on the mouse
+        setc(ctx, "#020202")
+        oval(ctx, 820, 1330, 54, 36)
+        ctx.fill()
+        ctx.move_to(770, 1340)
+        ctx.curve_to(780, 1300, 860, 1290, 880, 1320)
+        ctx.line_to(1100, 1460)
+        ctx.line_to(1100, 1620)
+        ctx.line_to(820, 1420)
+        ctx.close_path()
+        ctx.fill()
+        for i in range(4):
+            ctx.save()
+            ctx.translate(782 + i * 22, 1300 - (i % 3) * 4)
+            ctx.rotate(math.radians(-18))
+            oval(ctx, 0, 0, 10, 26)
+            ctx.fill()
+            ctx.restore()
+        # feed
+        ctx.save()
+        ctx.rectangle(SX, SY, SW, SH)
+        ctx.clip()
+        self.feed_static(ctx)
+        ctx.restore()
+
+    def person(self, ctx, X, Z, col, a=1.0, dusty=0.0, head_up=0.0):
+        """Silhouette standing in the car, seen from the high corner camera."""
+        P = self.pj
+        sh = P(X, 0, Z)
+        ctx.save()
+        ctx.translate(sh[0], sh[1])
+        ctx.scale(1.0, 0.35)
+        glow(ctx, 0, 0, 70, "#000000", 0.55 * a)
+        ctx.restore()
+        hips = [P(X - 0.15, -0.9, Z), P(X + 0.15, -0.9, Z)]
+        knees = [P(X - 0.11, -0.47, Z + 0.02), P(X + 0.11, -0.47, Z + 0.02)]
+        feet = [P(X - 0.1, -0.04, Z + 0.05), P(X + 0.1, -0.04, Z + 0.05)]
+        for h, k, f in zip(hips, knees, feet):
+            limb(ctx, [h, k, f], 20, col, a)
+        # bare feet, pale in the camera
+        for f in feet:
+            setc(ctx, "#b8c2b5", 0.85 * a)
+            oval(ctx, f[0] - 2, f[1] + 3, 11, 6)
+            ctx.fill()
+            if dusty > 0:
+                setc(ctx, "#8f978d", 0.9 * a * dusty)
+                oval(ctx, f[0], f[1] - 4, 16, 11)
+                ctx.fill()
+                for j in range(5):
+                    setc(ctx, "#a3ab9f", 0.6 * a * dusty)
+                    oval(ctx, f[0] + (j - 2) * 6, f[1] - 14 - (j % 2) * 5, 3, 3)
+                    ctx.fill()
+        # hoodie torso
+        s = [P(X - 0.24, -1.42, Z), P(X + 0.24, -1.42, Z)]
+        setc(ctx, col, a)
+        poly(ctx, [s[0], s[1], P(X + 0.2, -0.82, Z), P(X - 0.2, -0.82, Z)])
+        ctx.fill()
+        for side, sp in ((-1, s[0]), (1, s[1])):
+            limb(ctx, [sp, P(X + side * 0.28, -1.05, Z + 0.03), P(X + side * 0.25, -0.72, Z + 0.06)], 17, col, a)
+        # head with the hood up
+        hc = P(X, -1.6, Z - 0.02 * head_up)
+        hl, hr = P(X - 0.12, -1.6, Z), P(X + 0.12, -1.6, Z)
+        r = max(10.0, math.hypot(hr[0] - hl[0], hr[1] - hl[1]) / 2)
+        setc(ctx, col, a)
+        oval(ctx, hc[0], hc[1], r * 0.95, r)
+        ctx.fill()
+        poly(ctx, [(hc[0] - r * 0.95, hc[1]), (hc[0] + r * 0.95, hc[1]), s[1], s[0]])
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        SX, SY, SW, SH = self.SX, self.SY, self.SW, self.SH
+        tl = self.tm["lines"]
+        t_load = self.word_time("loaded", 1, self.line_start(1) + 1.0)
+        t_me = self.word_time("me", 2, self.line_start(2) + 0.3)
+        t_down = self.line_start(3)
+        t_forty = self.line_start(4)
+        t_week = self.line_start(5)
+        rng = np.random.default_rng(int(t * 30) + 7)
+        ctx.save()
+        ctx.rectangle(SX, SY, SW, SH)
+        ctx.clip()
+        mono = "Anonymous Pro"
+        if t < t_load:
+            # frozen first frame, dimmed, with a loading bar
+            setc(ctx, "#000000", 0.55)
+            ctx.rectangle(SX, SY, SW, SH)
+            ctx.fill()
+            k = ramp(t, 0.3, t_load)
+            setc(ctx, "#2b322c")
+            ctx.rectangle(SX + 230, SY + SH / 2 - 8, 400, 16)
+            ctx.fill()
+            setc(ctx, self.INK)
+            ctx.rectangle(SX + 230, SY + SH / 2 - 8, 400 * k, 16)
+            ctx.fill()
+            ui_font(ctx, 26, True, mono)
+            text_at(ctx, SX + SW / 2, SY + SH / 2 - 30, "LOADING  CAM 02  12-29", self.INK, 0.9, "center")
+            ctx.restore()
+            return
+        # which night / which clip are we looking at
+        day, hh, mm = 29, 3, 12
+        seconds = t - t_load
+        present, dusty, X, Z = False, 0.0, 0.0, 1.12
+        floor = "11"
+        if t >= t_me:
+            present = True
+            k = ramp(t, t_me - 0.1, t_me + 1.2)
+            Z = 1.42 - 0.3 * k
+            X = 0.0
+        if t >= t_down:
+            idx = int(min(len(FLOORS_DOWN) - 1, (t - t_down) / max(t_forty - t_down, 0.1) * len(FLOORS_DOWN)))
+            floor = FLOORS_DOWN[idx]
+        if t >= t_forty:
+            mm = 52
+            seconds = t - t_forty
+            dusty = ramp(t, t_forty + 0.6, t_forty + 1.6)
+            X, Z = 0.0, 1.12
+            k = (t - t_forty) / max(t_week - t_forty, 0.1)
+            floor = list(reversed(FLOORS_DOWN))[int(min(12, k * 13))]
+        if t >= t_week:
+            # flick back through the week, one night per beat
+            span = max(self.dur - t_week - 0.4, 0.5)
+            n = int(min(13, (t - t_week) / span * 14))
+            day = 29 - n // 2
+            down = n % 2 == 0
+            mm = 12 if down else 52
+            dusty = 0.0 if down else 1.0
+            floor = "11" if down else "B2"
+            seconds = ((t - t_week) % (span / 14)) * 6
+        if present:
+            self.person(ctx, X, Z, "#050605", 0.96, dusty)
+        # video noise: a rolling band and sparse speckle
+        band = (t * 140) % (SH + 200) - 100
+        setc(ctx, "#dfe8dc", 0.05)
+        ctx.rectangle(SX, SY + band, SW, 60)
+        ctx.fill()
+        for _ in range(40):
+            setc(ctx, "#dfe8dc", rng.uniform(0.05, 0.22))
+            ctx.rectangle(SX + rng.uniform(0, SW), SY + rng.uniform(0, SH), rng.uniform(2, 9), 1.5)
+            ctx.fill()
+        # static bursts on the cuts
+        for tc in (t_load, t_forty):
+            if tc <= t < tc + 0.35:
+                for _ in range(320):
+                    setc(ctx, "#dfe8dc", rng.uniform(0.1, 0.6))
+                    ctx.rectangle(SX + rng.uniform(0, SW), SY + rng.uniform(0, SH), rng.uniform(4, 40), 2)
+                    ctx.fill()
+        # overlays
+        ui_font(ctx, 30, True, mono)
+        text_at(ctx, SX + 26, SY + 48, "CAM 02  ELEV A", self.INK, 0.95)
+        if int(t * 2) % 2 == 0:
+            setc(ctx, "#ff3b30", 0.9)
+            oval(ctx, SX + SW - 120, SY + 38, 9, 9)
+            ctx.fill()
+        text_at(ctx, SX + SW - 26, SY + 48, "REC", self.INK, 0.95, "right")
+        ss = int(seconds) % 60
+        text_at(ctx, SX + 26, SY + SH - 30, f"12-{day:02d}-2026  {hh:02d}:{mm:02d}:{ss:02d}", self.INK, 0.95)
+        ui_font(ctx, 44, True, mono)
+        text_at(ctx, SX + SW - 26, SY + SH - 30, f"FLR {floor}", "#ffd26a", 0.95, "right")
+        ctx.restore()
+        # monitor glass reflection
+        setc(ctx, "#ffffff", 0.025)
+        poly(ctx, [(SX, SY), (SX + 260, SY), (SX + 60, SY + SH), (SX, SY + SH)])
+        ctx.fill()
+
+
+class ElevatorDown(Scene):
+    """Inside the car, facing the doors. The floor readout falls 11 to B2; then the doors
+    slide apart on a dark concrete level of chain-link cages."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.1
+    focus = (0.5, 0.5)
+    vignette = 0.85
+    DX0, DX1, DY0, DY1 = 280, 800, 560, 1620
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#0b0c0d")
+        DX0, DX1, DY0, DY1 = self.DX0, self.DX1, self.DY0, self.DY1
+        # ceiling and light panel
+        poly(ctx, [(0, 0), (W, 0), (DX1 + 60, 300), (DX0 - 60, 300)])
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 300, [(0, "#d9dcd6", 1), (1, "#6f726d", 1)]))
+        ctx.fill()
+        # side walls, brushed steel, converging to the door wall
+        for side in (-1, 1):
+            if side < 0:
+                pts = [(0, 0), (DX0 - 60, 300), (DX0 - 60, DY1 + 60), (0, H)]
+                gx0, gx1 = 0, DX0 - 60
+            else:
+                pts = [(W, 0), (DX1 + 60, 300), (DX1 + 60, DY1 + 60), (W, H)]
+                gx0, gx1 = W, DX1 + 60
+            poly(ctx, pts)
+            g = cairo.LinearGradient(gx0, 0, gx1, 0)
+            g.add_color_stop_rgba(0, *hexc("#3d403f")[:3], 1)
+            g.add_color_stop_rgba(1, *hexc("#73767a")[:3], 1)
+            ctx.set_source(g)
+            ctx.fill()
+            # brushing
+            ctx.save()
+            poly(ctx, pts)
+            ctx.clip()
+            for i in range(80):
+                y = rng.uniform(0, H)
+                setc(ctx, "#a7aaae" if rng.random() < 0.5 else "#2a2c2e", rng.uniform(0.05, 0.14))
+                ctx.set_line_width(rng.uniform(1, 3))
+                x0 = 0 if side < 0 else W
+                x1 = DX0 - 60 if side < 0 else DX1 + 60
+                yy = 300 + (y - 300) * 1.0
+                ctx.move_to(x0, y)
+                ctx.line_to(x1, 300 + (y - 0) * (DY1 + 60 - 300) / H)
+                ctx.stroke()
+            ctx.restore()
+            # handrail
+            setc(ctx, "#b8bbbe")
+            ctx.set_line_width(22)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            if side < 0:
+                ctx.move_to(-20, 1420)
+                ctx.line_to(DX0 - 70, 1150)
+            else:
+                ctx.move_to(W + 20, 1420)
+                ctx.line_to(DX1 + 70, 1150)
+            ctx.stroke()
+            setc(ctx, "#5e6164")
+            ctx.set_line_width(6)
+            if side < 0:
+                ctx.move_to(-20, 1434)
+                ctx.line_to(DX0 - 70, 1160)
+            else:
+                ctx.move_to(W + 20, 1434)
+                ctx.line_to(DX1 + 70, 1160)
+            ctx.stroke()
+        # front wall around the doors
+        setc(ctx, "#565a5c")
+        ctx.rectangle(DX0 - 60, 300, DX1 - DX0 + 120, DY1 - 240)
+        ctx.fill()
+        # floor
+        poly(ctx, [(0, H), (DX0 - 60, DY1 + 60), (DX1 + 60, DY1 + 60), (W, H)])
+        setc(ctx, "#1b1c1d")
+        ctx.fill()
+        # button panel on the right of the doors
+        px, py = DX1 + 6, 860
+        setc(ctx, "#2b2e30")
+        rrect(ctx, px, py, 46, 300, 6)
+        ctx.fill()
+        for j in range(8):
+            setc(ctx, "#8a8e92")
+            oval(ctx, px + 23, py + 26 + j * 36, 11, 11)
+            ctx.fill()
+        self.b2_button = (px + 23, py + 26 + 7 * 36)
+        # floor readout above the doors
+        setc(ctx, "#050505")
+        rrect(ctx, 400, 360, 280, 150, 14)
+        ctx.fill()
+        setc(ctx, "#2a2c2e")
+        ctx.set_line_width(4)
+        rrect(ctx, 400, 360, 280, 150, 14)
+        ctx.stroke()
+        # door frame
+        setc(ctx, "#2d3032")
+        ctx.rectangle(DX0 - 18, DY0 - 18, DX1 - DX0 + 36, DY1 - DY0 + 18)
+        ctx.fill()
+
+    def beyond(self, ctx, gap):
+        """What the doors open on: B2, cold and dark, chain-link and one bulb."""
+        DX0, DX1, DY0, DY1 = self.DX0, self.DX1, self.DY0, self.DY1
+        cx = (DX0 + DX1) / 2
+        ctx.save()
+        ctx.rectangle(cx - gap / 2, DY0, gap, DY1 - DY0)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, DY0, 0, DY1, [(0, "#030405", 1), (0.6, "#080a0c", 1), (1, "#14161a", 1)]))
+        ctx.paint()
+        vx, vy = cx, 1000
+        glow(ctx, vx + 30, vy - 150, 220, "#c9a66a", 0.14)
+        setc(ctx, "#e8cf96", 0.7)
+        oval(ctx, vx + 30, vy - 150, 6, 8)
+        ctx.fill()
+        # aisle floor and cage fronts in perspective
+        poly(ctx, [(DX0, DY1), (DX1, DY1), (vx + 40, vy + 40), (vx - 40, vy + 40)])
+        setc(ctx, "#1d2024")
+        ctx.fill()
+        setc(ctx, "#566069", 0.35)
+        ctx.set_line_width(1.2)
+        for side in (-1, 1):
+            xe = DX0 if side < 0 else DX1
+            for i in range(26):
+                f = i / 25
+                x = xe + (vx + side * 40 - xe) * f
+                ctx.move_to(x, DY0 + (vy - 60 - DY0) * f)
+                ctx.line_to(x, DY1 + (vy + 40 - DY1) * f)
+                ctx.stroke()
+            for i in range(-12, 22):
+                y0 = DY0 + i * 46
+                ctx.move_to(xe, y0)
+                ctx.line_to(vx + side * 40, vy - 10 + i * 3)
+                ctx.stroke()
+            # posts
+            for f in (0.0, 0.35, 0.6, 0.78):
+                x = xe + (vx + side * 40 - xe) * f
+                setc(ctx, "#0b0c0e")
+                ctx.rectangle(x - 6 * (1 - f) - 1, DY0 + (vy - 60 - DY0) * f, 12 * (1 - f) + 2,
+                              (DY1 + (vy + 40 - DY1) * f) - (DY0 + (vy - 60 - DY0) * f))
+                ctx.fill()
+        # a still shape inside the nearest cage on each side
+        for side, f in ((-1, 0.2), (1, 0.5)):
+            xe = DX0 if side < 0 else DX1
+            x = xe + (vx + side * 40 - xe) * f - side * 30
+            top = DY0 + (vy - 60 - DY0) * f + 120 * (1 - f)
+            figure(ctx, x, top, 300 * (1 - f) + 60, "#000000", 0.92)
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        DX0, DX1, DY0, DY1 = self.DX0, self.DX1, self.DY0, self.DY1
+        cx = (DX0 + DX1) / 2
+        t_blink = self.word_time("blinked", 1, self.line_start(1) + 1.0)
+        t_watch = self.word_time("watching", 1, t_blink + 1.0)
+        t_open = self.word_time("opened", 2, self.line_start(2) + 0.5)
+        # doors
+        gap = 0.0
+        if t >= t_open:
+            gap = (DX1 - DX0) * smooth((t - t_open) / 1.6)
+        if gap > 1:
+            self.beyond(ctx, gap)
+        for side in (-1, 1):
+            w = (DX1 - DX0) / 2 - gap / 2
+            if w <= 0:
+                continue
+            x = DX0 if side < 0 else cx + gap / 2
+            if side < 0:
+                x = DX0
+                xr = DX0 + w
+            else:
+                x = cx + gap / 2
+                xr = x + w
+            g = cairo.LinearGradient(x, 0, xr, 0)
+            g.add_color_stop_rgba(0, *hexc("#7d8185")[:3], 1)
+            g.add_color_stop_rgba(0.5, *hexc("#a3a7ab")[:3], 1)
+            g.add_color_stop_rgba(1, *hexc("#73777b")[:3], 1)
+            ctx.set_source(g)
+            ctx.rectangle(x, DY0, w, DY1 - DY0)
+            ctx.fill()
+            for i in range(int(w / 14)):
+                setc(ctx, "#c4c8cc" if i % 3 else "#55595c", 0.12)
+                ctx.set_line_width(1.5)
+                ctx.move_to(x + 7 + i * 14, DY0)
+                ctx.line_to(x + 7 + i * 14, DY1)
+                ctx.stroke()
+        # the narrator's faint reflection in the steel, split by the opening doors
+        ctx.save()
+        ctx.rectangle(DX0, DY0, (DX1 - DX0) / 2 - gap / 2, DY1 - DY0)
+        ctx.rectangle(cx + gap / 2, DY0, (DX1 - DX0) / 2 - gap / 2, DY1 - DY0)
+        ctx.clip()
+        for side in (-1, 1):
+            ctx.save()
+            ctx.translate(side * gap / 2, 0)
+            figure(ctx, cx, 760, 380, "#1e2022", 0.42)
+            ctx.restore()
+        ctx.restore()
+        setc(ctx, "#3a3d40")
+        ctx.set_line_width(3)
+        if gap < 1:
+            ctx.move_to(cx, DY0)
+            ctx.line_to(cx, DY1)
+            ctx.stroke()
+        # floor readout
+        if t < t_watch:
+            fl, arrow = "11", ""
+        else:
+            span = max(t_open - t_watch - 0.2, 0.5)
+            i = int(min(len(FLOORS_DOWN) - 1, (t - t_watch) / span * len(FLOORS_DOWN)))
+            fl, arrow = FLOORS_DOWN[i], "\u25bc"
+        lit = 0.35 if t < t_blink else 1.0
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(112)
+        glow(ctx, 540, 435, 150, "#ff8a2a", 0.18 * lit)
+        e = extents(ctx, fl)
+        setc(ctx, "#ffae3d", 0.95 * lit)
+        ctx.move_to(560 - e.width / 2 - e.x_bearing, 490)
+        ctx.show_text(fl)
+        if arrow:
+            ctx.select_font_face("DejaVu Sans")
+            ctx.set_font_size(48)
+            setc(ctx, "#ffae3d", 0.9 * lit * (0.6 + 0.4 * math.sin(t * 8)))
+            ctx.move_to(424, 458)
+            ctx.show_text(arrow)
+        # the lit B2 button
+        if t >= t_blink:
+            bx, by = self.b2_button
+            glow(ctx, bx, by, 34, "#ffb347", 0.45)
+            setc(ctx, "#ffcf7a")
+            oval(ctx, bx, by, 11, 11)
+            ctx.fill()
+        # before the blink the car is nearly dark; the blink itself is a black frame
+        if t < t_blink:
+            setc(ctx, "#000000", 0.62)
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+        bk = 1 - abs((t - t_blink) / 0.18) if abs(t - t_blink) < 0.18 else 0.0
+        if bk > 0:
+            setc(ctx, "#000000", bk)
+            ctx.rectangle(0, 0, self.W, self.H)
+            ctx.fill()
+
+
+class B2Cages(Scene):
+    """B2: a low concrete aisle between chain-link storage cages, each with an apartment
+    number and a barefoot neighbor standing inside, perfectly still. Near right, cage 11F
+    stands open and swept clean. The elevator's light behind us narrows to nothing."""
+    has_dynamic = True
+    fog = 0.4
+    push = 0.12
+    focus = (0.55, 0.47)
+    vignette = 0.85
+    VP = (540, 790)
+    F = 640.0
+    XF, YF, YC = 1.3, 1.3, -1.25
+    BAYS = [2.2, 4.0, 5.8, 7.6, 9.4, 11.2, 13.0, 14.8]
+    LEFT = ["10C", "9A", "12B", "8D", "14A", "7C", "6B"]
+    RIGHT = ["11F", "11E", "13B", "6A", "10F", "9D", "5C"]
+
+    def pr(self, X, Y, Z):
+        return (self.VP[0] + self.F * X / Z, self.VP[1] + self.F * Y / Z)
+
+    def quad(self, ctx, pts):
+        poly(ctx, [self.pr(*p) for p in pts])
+
+    def mesh(self, ctx, X, z0, z1, a=0.5, col="#8a96a3", step=0.16):
+        """Chain-link on the plane x = X between z0 and z1."""
+        YF, YC = self.YF, self.YC
+        ctx.save()
+        self.quad(ctx, [(X, YC + 0.05, z0), (X, YC + 0.05, z1), (X, YF, z1), (X, YF, z0)])
+        ctx.clip()
+        setc(ctx, col, a)
+        ctx.set_line_width(1.1)
+        n = int((z1 - z0 + (YF - YC)) / step) + 2
+        for i in range(-n, n):
+            c = z0 + i * step
+            for sgn in (1, -1):
+                za, zb = c, c + sgn * (YF - YC)
+                ya, yb = YC, YF
+                zmin = 0.6
+                if za < zmin and zb < zmin:
+                    continue
+                if za < zmin or zb < zmin:
+                    f = (zmin - za) / (zb - za)
+                    zc_, yc_ = za + (zb - za) * f, ya + (yb - ya) * f
+                    if za < zmin:
+                        za, ya = zc_, yc_
+                    else:
+                        zb, yb = zc_, yc_
+                ctx.move_to(*self.pr(X, ya, za))
+                ctx.line_to(*self.pr(X, yb, zb))
+                ctx.stroke()
+        ctx.restore()
+
+    def plate(self, ctx, X, Z, label, big=False):
+        x, y = self.pr(X, -0.15, Z)
+        s = self.F / Z
+        w, h = 0.36 * s, 0.17 * s
+        setc(ctx, "#d8d2c2", 0.85)
+        ctx.rectangle(x - w / 2, y - h / 2, w, h)
+        ctx.fill()
+        setc(ctx, "#111111", 0.9)
+        ctx.set_line_width(max(1, s * 0.008))
+        ctx.rectangle(x - w / 2, y - h / 2, w, h)
+        ctx.stroke()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(h * 0.78)
+        e = extents(ctx, label)
+        setc(ctx, "#121212")
+        ctx.move_to(x - e.width / 2 - e.x_bearing, y + e.height / 2)
+        ctx.show_text(label)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        XF, YF, YC = self.XF, self.YF, self.YC
+        fill_bg(ctx, W, H, "#040506")
+        ZN, ZB = 0.9, 16.5
+        # floor of the aisle and beyond the cage fronts
+        self.quad(ctx, [(-5, YF, ZN), (5, YF, ZN), (5, YF, ZB), (-5, YF, ZB)])
+        ctx.set_source(vgrad(ctx, 0, 830, 0, H, [(0, "#0e1012", 1), (1, "#25272a", 1)]))
+        ctx.fill()
+        # dust on the floor
+        for _ in range(900):
+            X = rng.uniform(-1.5, 1.5)
+            Z = rng.uniform(1.0, 14)
+            x, y = self.pr(X, YF, Z)
+            setc(ctx, "#5c5e60", rng.uniform(0.05, 0.25))
+            ctx.rectangle(x, y, max(1, 4 / Z), max(1, 3 / Z))
+            ctx.fill()
+        # ceiling with a pipe run
+        self.quad(ctx, [(-5, YC, ZN), (5, YC, ZN), (5, YC, ZB), (-5, YC, ZB)])
+        setc(ctx, "#0a0b0c")
+        ctx.fill()
+        for X, r in ((-0.6, 0.09), (0.35, 0.06)):
+            self.quad(ctx, [(X - r, YC + 0.12, 1.0), (X + r, YC + 0.12, 1.0), (X + r, YC + 0.12, ZB), (X - r, YC + 0.12, ZB)])
+            setc(ctx, "#101113")
+            ctx.fill()
+            for z in (2.0, 4.5, 7.0, 9.5):
+                a, b = self.pr(X, YC, z), self.pr(X, YC + 0.12 + r, z)
+                setc(ctx, "#101113")
+                ctx.set_line_width(max(1.5, 0.04 * self.F / z))
+                ctx.move_to(*a)
+                ctx.line_to(*b)
+                ctx.stroke()
+        # end wall far away
+        self.quad(ctx, [(-5, YC, ZB), (5, YC, ZB), (5, YF, ZB), (-5, YF, ZB)])
+        setc(ctx, "#0c0d0e")
+        ctx.fill()
+        # cage interiors (dark) behind both fronts, then the occupants, then the mesh
+        for side, labels in ((-1, self.LEFT), (1, self.RIGHT)):
+            X = side * XF
+            for i in reversed(range(len(self.BAYS) - 1)):
+                z0, z1 = self.BAYS[i], self.BAYS[i + 1]
+                if side > 0 and i == 0:
+                    continue          # 11F is drawn separately (open)
+                # back wall of the cage
+                self.quad(ctx, [(side * 2.7, YC, z0), (side * 2.7, YC, z1), (side * 2.7, YF, z1), (side * 2.7, YF, z0)])
+                bxm, bym = self.pr(side * 2.7, -0.2, (z0 + z1) / 2)
+                ctx.set_source(rgrad(bxm, bym, 0, 2.2 * self.F / z0,
+                                     [(0, "#2a2d31", 1), (1, "#0d0e10", 1)]))
+                ctx.fill()
+                # floor inside the cage
+                self.quad(ctx, [(X, YF, z0), (side * 2.7, YF, z0), (side * 2.7, YF, z1), (X, YF, z1)])
+                setc(ctx, "#1c1e21")
+                ctx.fill()
+                # occupant: barefoot, perfectly still, facing the aisle
+                zc = (z0 + z1) / 2 + rng.uniform(-0.25, 0.25)
+                xin = side * rng.uniform(1.85, 2.15)
+                fx, fy_feet = self.pr(xin, YF, zc)
+                _, fy_head = self.pr(xin, YF - 1.72, zc)
+                hgt = fy_feet - fy_head
+                hide = side > 0 and i == 1   # 11E sits right behind 11F's open door: keep 11F reading empty
+                glow(ctx, fx, fy_head + hgt * 0.45, hgt * 0.75, "#4a4f56", 0.0 if hide else 0.30)
+                figure(ctx, fx, fy_head, hgt / 1.85, "#000000", 0.0 if hide else 0.97, thin=rng.uniform(0.9, 1.1),
+                       legs=False)
+                # legs down to the floor
+                for lx in (-0.1, 0.1):
+                    a = self.pr(xin + lx, YF - 0.95, zc)
+                    b = self.pr(xin + lx * 1.1, YF - 0.04, zc)
+                    limb(ctx, [a, b], max(2.0, 0.11 * self.F / zc), "#000000", 0.0 if hide else 0.97)
+                    setc(ctx, "#6d6a64", 0.0 if hide else 0.55)
+                    oval(ctx, b[0], b[1], max(1.5, 0.07 * self.F / zc), max(1.0, 0.03 * self.F / zc))
+                    ctx.fill()
+                # partition between bays
+                self.mesh(ctx, X, z0, z1, a=max(0.18, 0.55 - z0 * 0.03))
+                self.plate(ctx, X, (z0 + z1) / 2, labels[i])
+            # posts
+            for z in self.BAYS:
+                a, b = self.pr(X, YC, z), self.pr(X, YF, z)
+                setc(ctx, "#1b1d20")
+                ctx.set_line_width(max(2.5, 0.07 * self.F / z))
+                ctx.move_to(*a)
+                ctx.line_to(*b)
+                ctx.stroke()
+            # top rail
+            a, b = self.pr(X, YC + 0.05, self.BAYS[0]), self.pr(X, YC + 0.05, self.BAYS[-1])
+            setc(ctx, "#1b1d20")
+            ctx.set_line_width(5)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        # 11F: open, empty, swept
+        z0, z1 = self.BAYS[0], self.BAYS[1]
+        self.quad(ctx, [(2.7, YC, z0), (2.7, YC, z1), (2.7, YF, z1), (2.7, YF, z0)])
+        bxm, bym = self.pr(2.7, -0.2, (z0 + z1) / 2)
+        ctx.set_source(rgrad(bxm, bym, 0, 260, [(0, "#34373b", 1), (1, "#121315", 1)]))
+        ctx.fill()
+        self.quad(ctx, [(XF, YF, z0 + 0.05), (2.7, YF, z0 + 0.05), (2.7, YF, z1 - 0.05), (XF, YF, z1 - 0.05)])
+        setc(ctx, "#4a4b4c")
+        ctx.fill()
+        # broom leaning in the back corner
+        a, b = self.pr(2.62, YF - 1.45, z1 - 0.25), self.pr(2.35, YF - 0.12, z1 - 0.45)
+        limb(ctx, [a, b], 6, "#0a0a0a", 1)
+        bx, by = b
+        poly(ctx, [(bx - 26, by - 6), (bx + 24, by - 6), (bx + 34, by + 22), (bx - 34, by + 22)])
+        setc(ctx, "#0a0a0a")
+        ctx.fill()
+        # the open door swung into the aisle, hinged at the far post
+        hz = z1
+        ang = math.radians(26)
+        ex = XF - math.sin(ang) * (z1 - z0)
+        ez = hz - math.cos(ang) * (z1 - z0)
+        ctx.save()
+        self.quad(ctx, [(XF, YC + 0.05, hz), (ex, YC + 0.05, ez), (ex, YF - 0.02, ez), (XF, YF - 0.02, hz)])
+        ctx.clip()
+        setc(ctx, "#8a96a3", 0.42)
+        ctx.set_line_width(1.2)
+        for i in range(-30, 30):
+            f0 = i * 0.06
+            for sgn in (1, -1):
+                ctx.move_to(*self.pr(XF + (ex - XF) * f0, YC, hz + (ez - hz) * f0))
+                f1 = f0 + sgn * 1.2
+                ctx.line_to(*self.pr(XF + (ex - XF) * f1, YF, hz + (ez - hz) * f1))
+                ctx.stroke()
+        ctx.restore()
+        setc(ctx, "#1b1d20")
+        ctx.set_line_width(6)
+        self.quad(ctx, [(XF, YC + 0.05, hz), (ex, YC + 0.05, ez), (ex, YF - 0.02, ez), (XF, YF - 0.02, hz)])
+        ctx.stroke()
+        for z in (z0, z1):
+            a, b = self.pr(XF, YC, z), self.pr(XF, YF, z)
+            ctx.set_line_width(0.08 * self.F / z)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        # partition mesh between 11F and 11E
+        ctx.save()
+        poly(ctx, [self.pr(XF, YC + 0.05, z1), self.pr(2.7, YC + 0.05, z1), self.pr(2.7, YF, z1), self.pr(XF, YF, z1)])
+        ctx.clip()
+        setc(ctx, "#0b0c0e", 0.55)
+        ctx.paint()
+        x0p, _ = self.pr(XF, 0, z1)
+        x1p, _ = self.pr(2.7, 0, z1)
+        _, y0p = self.pr(0, YC, z1)
+        _, y1p = self.pr(0, YF, z1)
+        setc(ctx, "#8a96a3", 0.35)
+        ctx.set_line_width(1.1)
+        st = 0.16 * self.F / z1
+        k = 0
+        while k * st < (x1p - x0p) + (y1p - y0p):
+            ctx.move_to(x0p + k * st, y0p)
+            ctx.line_to(x0p + k * st - (y1p - y0p), y1p)
+            ctx.move_to(x0p + k * st - (y1p - y0p), y0p)
+            ctx.line_to(x0p + k * st, y1p)
+            ctx.stroke()
+            k += 1
+        ctx.restore()
+        # the 11F plate on the near post
+        x, y = self.pr(XF, -0.15, z0 + 0.12)
+        setc(ctx, "#ddd6c4", 0.95)
+        ctx.rectangle(x - 62, y - 30, 124, 60)
+        ctx.fill()
+        setc(ctx, "#121212")
+        ctx.set_line_width(2)
+        ctx.rectangle(x - 62, y - 30, 124, 60)
+        ctx.stroke()
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(46)
+        e = extents(ctx, "11F")
+        ctx.move_to(x - e.width / 2 - e.x_bearing, y + e.height / 2)
+        ctx.show_text("11F")
+        self.plate11 = (x, y)
+        # one caged bulb hanging mid-aisle
+        bx, by = self.pr(0.1, YC + 0.55, 6.5)
+        setc(ctx, "#121314")
+        ctx.set_line_width(2)
+        ctx.move_to(*self.pr(0.1, YC, 6.5))
+        ctx.line_to(bx, by)
+        ctx.stroke()
+        self.bulb = (bx, by)
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        t_closed = self.word_time("closed", 2, self.line_start(2) + 0.8)
+        t_buzz = self.word_time("buzzed", 2, t_closed + 1.0)
+        # weak bulb, unsteady
+        bx, by = self.bulb
+        fl = 0.8 + 0.2 * math.sin(t * 9.1) * math.sin(t * 3.3 + 1)
+        glow(ctx, bx, by + 60, 760, "#c9a66a", 0.20 * fl)
+        setc(ctx, "#f0d9a4", 0.85 * fl)
+        oval(ctx, bx, by + 6, 5, 7)
+        ctx.fill()
+        # the elevator's light spilling past us onto the floor, and our long shadow in it
+        k = 1.0 - smooth((t - t_closed) / 1.1) if t >= t_closed else 1.0
+        if k > 0.01:
+            hw = 0.9 * k
+            ctx.save()
+            self.quad(ctx, [(-hw, self.YF, 0.75), (hw, self.YF, 0.75), (hw * 1.25, self.YF, 5.2), (-hw * 1.25, self.YF, 5.2)])
+            ctx.clip()
+            ctx.set_source(vgrad(ctx, 0, H, 0, 880, [(0, "#d8c59a", 0.20), (0.7, "#d8c59a", 0.06), (1, "#d8c59a", 0.0)]))
+            ctx.paint()
+            # shadow of the narrator stretching up the aisle
+            setc(ctx, "#000000", 0.5)
+            poly(ctx, [self.pr(-0.16, self.YF, 0.8), self.pr(0.16, self.YF, 0.8),
+                       self.pr(0.2, self.YF, 2.2), self.pr(0.13, self.YF, 3.6),
+                       self.pr(-0.13, self.YF, 3.6), self.pr(-0.2, self.YF, 2.2)])
+            ctx.fill()
+            hx, hy = self.pr(0, self.YF, 3.85)
+            oval(ctx, hx, hy, 0.12 * self.F / 3.85, 0.05 * self.F / 3.85)
+            ctx.fill()
+            ctx.restore()
+        # the phone notification
+        if t >= t_buzz:
+            kk = ramp(t, t_buzz, t_buzz + 0.35)
+            jig = 6 * math.sin((t - t_buzz) * 70) * max(0.0, 1 - (t - t_buzz) / 0.6)
+            x0, y0, bw, bh = 90 + jig, 300 - 40 * (1 - kk), 900, 150
+            glow(ctx, x0 + bw / 2, y0 + bh / 2, 520, "#7fa6e0", 0.18 * kk)
+            setc(ctx, "#141820", 0.92 * kk)
+            rrect(ctx, x0, y0, bw, bh, 34)
+            ctx.fill()
+            setc(ctx, "#2a3240", kk)
+            ctx.set_line_width(2)
+            rrect(ctx, x0, y0, bw, bh, 34)
+            ctx.stroke()
+            setc(ctx, "#3d6fd1", kk)
+            rrect(ctx, x0 + 28, y0 + 33, 84, 84, 20)
+            ctx.fill()
+            elevator_glyph(ctx, x0 + 46, y0 + 51, 48, "#ffffff", kk)
+            ui_font(ctx, 26, True)
+            text_at(ctx, x0 + 136, y0 + 58, "RESIDENT ACCESS", "#9aa6b8", kk)
+            text_at(ctx, x0 + bw - 32, y0 + 58, "now", "#9aa6b8", kk, "right")
+            ui_font(ctx, 38, True)
+            text_at(ctx, x0 + 136, y0 + 112, "Fob 11F  \u00b7  Elevator A  \u00b7  B2 \u2192 11", "#f2f4f7", kk)
+
+
+
 SCENES = {
+    "fob_log": FobLog,
+    "elevator_cctv": ElevatorCCTV,
+    "elevator_down": ElevatorDown,
+    "b2_cages": B2Cages,
     "rink_night": RinkNight,
     "ice_crawl": IceCrawl,
     "ice_shadow": IceShadow,
