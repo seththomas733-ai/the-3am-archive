@@ -5932,7 +5932,932 @@ class B2Cages(Scene):
 
 
 
+# ============================================================ File 012: the third plate
+def place_setting(ctx, cx, cy, s, food=0.0, scraped=0.0, cutlery="v", napkin=False, glass=False):
+    """A plate seen from a low angle (ellipse rx=s, ry=0.36s) with fork and knife beside it."""
+    rx, ry = s, s * 0.36
+    setc(ctx, "#000000", 0.4)
+    oval(ctx, cx + 3, cy + 7, rx * 1.03, ry * 1.08)
+    ctx.fill()
+    ctx.set_source(rgrad(cx, cy - ry * 0.5, 0, rx * 1.15, [(0, "#efe5d1", 1), (1, "#9c907b", 1)]))
+    oval(ctx, cx, cy, rx, ry)
+    ctx.fill()
+    setc(ctx, "#d6cab3")
+    oval(ctx, cx, cy + ry * 0.05, rx * 0.66, ry * 0.64)
+    ctx.fill()
+    setc(ctx, "#7d725f", 0.55)
+    ctx.set_line_width(1.6)
+    oval(ctx, cx, cy + ry * 0.05, rx * 0.66, ry * 0.64)
+    ctx.stroke()
+    if food > 0.01:
+        a = food
+        setc(ctx, "#3a2414", a)
+        oval(ctx, cx - rx * 0.08, cy - ry * 0.05, rx * 0.42, ry * 0.42)
+        ctx.fill()
+        ctx.set_source(rgrad(cx - rx * 0.15, cy - ry * 0.25, 0, rx * 0.4,
+                             [(0, "#8a5a32", a), (1, "#4a2e18", a)]))
+        oval(ctx, cx - rx * 0.1, cy - ry * 0.16, rx * 0.34, ry * 0.42)
+        ctx.fill()
+        for dx, dy, r in ((0.26, 0.05, 0.12), (0.34, -0.12, 0.09), (0.18, 0.18, 0.08)):
+            setc(ctx, "#3d5a26", a)
+            oval(ctx, cx + dx * rx, cy + dy * ry, r * rx, r * rx * 0.45)
+            ctx.fill()
+        setc(ctx, "#f3d9a6", 0.35 * a)
+        oval(ctx, cx - rx * 0.2, cy - ry * 0.34, rx * 0.09, ry * 0.08)
+        ctx.fill()
+    if scraped > 0.01:
+        setc(ctx, "#8a7458", 0.45 * scraped)
+        ctx.set_line_width(2.2)
+        for k, (dx, dy, l) in enumerate(((-0.3, -0.1, 0.4), (-0.15, 0.08, 0.5), (0.0, -0.18, 0.35), (0.1, 0.12, 0.3))):
+            ctx.move_to(cx + dx * rx, cy + dy * ry)
+            ctx.curve_to(cx + (dx + l * 0.3) * rx, cy + (dy - 0.15) * ry,
+                         cx + (dx + l * 0.7) * rx, cy + (dy - 0.15) * ry, cx + (dx + l) * rx, cy + dy * ry)
+            ctx.stroke()
+    setc(ctx, "#c9c3b6")
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    if cutlery == "v":
+        fx, kx = cx - rx * 1.22, cx + rx * 1.22
+        ctx.set_line_width(max(2.0, s * 0.045))
+        ctx.move_to(fx, cy + ry * 0.9)
+        ctx.line_to(fx, cy - ry * 0.25)
+        ctx.stroke()
+        ctx.set_line_width(max(1.2, s * 0.02))
+        for d in (-1.5, -0.5, 0.5, 1.5):
+            ctx.move_to(fx + d * s * 0.03, cy - ry * 0.25)
+            ctx.line_to(fx + d * s * 0.03, cy - ry * 0.85)
+            ctx.stroke()
+        ctx.set_line_width(max(2.0, s * 0.05))
+        ctx.move_to(kx, cy + ry * 0.9)
+        ctx.line_to(kx, cy - ry * 0.9)
+        ctx.stroke()
+    else:
+        ctx.set_line_width(max(2.0, s * 0.045))
+        for yy in (cy - ry * 1.25, cy + ry * 1.3):
+            ctx.move_to(cx - rx * 0.7, yy)
+            ctx.line_to(cx + rx * 0.7, yy)
+            ctx.stroke()
+    if napkin:
+        nx, ny = cx - rx * 1.75, cy
+        poly(ctx, [(nx - s * 0.22, ny - ry * 0.7), (nx + s * 0.2, ny - ry * 0.75),
+                   (nx + s * 0.26, ny + ry * 0.75), (nx - s * 0.18, ny + ry * 0.8)])
+        ctx.set_source(vgrad(ctx, 0, ny - ry, 0, ny + ry, [(0, "#b9a98e", 1), (1, "#7c6d58", 1)]))
+        ctx.fill()
+        setc(ctx, "#5a4d3c", 0.8)
+        ctx.set_line_width(1.5)
+        ctx.move_to(nx - s * 0.2, ny - ry * 0.05)
+        ctx.line_to(nx + s * 0.23, ny - ry * 0.02)
+        ctx.stroke()
+    if glass:
+        gx, gy, gw, gh = cx + rx * 1.65, cy - ry * 1.9, s * 0.34, s * 0.7
+        setc(ctx, "#000000", 0.3)
+        oval(ctx, gx + 3, gy + gh + 4, gw * 0.55, gw * 0.18)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, gx - gw / 2, 0, gx + gw / 2, 0,
+                             [(0, "#9fb0b8", 0.35), (0.3, "#e8eef0", 0.55), (0.6, "#7d8d95", 0.25), (1, "#c9d4d8", 0.45)]))
+        ctx.rectangle(gx - gw / 2, gy, gw, gh)
+        ctx.fill()
+        setc(ctx, "#dfe8ea", 0.5)
+        oval(ctx, gx, gy + gh * 0.35, gw / 2, gw * 0.16)
+        ctx.fill()
+        setc(ctx, "#eef4f5", 0.7)
+        ctx.set_line_width(1.5)
+        oval(ctx, gx, gy, gw / 2, gw * 0.16)
+        ctx.stroke()
+
+
+class ThirdPlate(Scene):
+    """From the dark hallway into the kitchen: a table under a low pendant lamp, set for
+    three. The third plate sits at the far end, in front of the chair that faces the
+    hallway, full and untouched; by morning it is scraped clean. On the wall behind the
+    empty chair, its lamp shadow slowly stops being empty."""
+    has_dynamic = True
+    fog = 0.22
+    flicker = 0.025
+    push = 0.12
+    focus = (0.5, 0.46)
+    vignette = 0.85
+    OX0, OX1, OY0, OY1 = 150, 930, 290, 1640
+    WALL_Y = 1010
+    LAMP = (540, 455)
+    FAR = (320, 760, 870)          # far edge of the table: x0, x1, y
+    NEAR = (215, 865, 1065)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_clean = self.word_time("clean", 2, default=self.line_start(2) + 1.0)
+        self.t_ghost = self.word_time("whoever", 3, default=self.line_start(3) + 1.5)
+
+    def chair_side(self, ctx, xb, flip):
+        """Side chair in profile at the table side; xb = x of the back posts."""
+        s = 1 if flip else -1
+        setc(ctx, "#0f0b08")
+        ctx.rectangle(xb - 12, 760, 24, 300)
+        ctx.fill()
+        ctx.rectangle(xb - 12 + s * 26, 790, 18, 270)
+        ctx.fill()
+        for yy in (780, 850, 920):
+            ctx.rectangle(min(xb, xb + s * 40) - 4, yy, 50, 12)
+            ctx.fill()
+        poly(ctx, [(xb - 14, 1040), (xb + s * 130, 1046), (xb + s * 130, 1070), (xb - 14, 1072)])
+        ctx.fill()
+        for lx in (xb - 6, xb + s * 118):
+            ctx.rectangle(lx - 9, 1070, 18, 360 if lx == xb - 6 else 330)
+            ctx.fill()
+        setc(ctx, "#6b4a2c", 0.5)
+        ctx.rectangle(xb + (8 if flip else -12), 760, 4, 300)
+        ctx.fill()
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#060505")
+        x0, x1, y0, y1 = self.OX0, self.OX1, self.OY0, self.OY1
+        lx, ly = self.LAMP
+        WY = self.WALL_Y
+        ctx.save()
+        ctx.rectangle(x0, y0, x1 - x0, y1 - y0)
+        ctx.clip()
+        ctx.set_source(rgrad(lx, ly + 230, 40, 640, [(0, "#4d3927", 1), (0.5, "#2b2017", 1), (1, "#110d0a", 1)]))
+        ctx.rectangle(x0, y0, x1 - x0, WY - y0)
+        ctx.fill()
+        ctx.set_source(rgrad(lx, 1130, 40, 700, [(0, "#2e2117", 1), (1, "#0b0806", 1)]))
+        ctx.rectangle(x0, WY, x1 - x0, y1 - WY)
+        ctx.fill()
+        setc(ctx, "#000000", 0.28)
+        ctx.set_line_width(2)
+        for i in range(-9, 10):
+            ctx.move_to(540 + i * 30, WY)
+            ctx.line_to(540 + i * 175, y1)
+            ctx.stroke()
+        # window with blinds, left
+        wx, wy, ww, wh = 190, 450, 190, 260
+        ctx.set_source(vgrad(ctx, 0, wy, 0, wy + wh, [(0, "#1a2535", 1), (1, "#0b1018", 1)]))
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.fill()
+        for k in range(17):
+            setc(ctx, "#3e4a5a", 0.5)
+            ctx.rectangle(wx + 6, wy + 10 + k * 14.6, ww - 12, 6)
+            ctx.fill()
+        setc(ctx, "#1d150e")
+        ctx.set_line_width(12)
+        ctx.rectangle(wx, wy, ww, wh)
+        ctx.stroke()
+        # counter and sink under the window, cabinets on the right
+        cy0 = 800
+        for xa, xb_ in ((x0, 420), (680, x1)):
+            setc(ctx, "#18110c")
+            ctx.rectangle(xa, cy0 + 24, xb_ - xa, WY - 20 - cy0 - 24)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, cy0, 0, cy0 + 24, [(0, "#6a5541", 1), (1, "#33271c", 1)]))
+            ctx.rectangle(xa, cy0, xb_ - xa, 24)
+            ctx.fill()
+            setc(ctx, "#000000", 0.4)
+            ctx.set_line_width(2)
+            for xx in np.arange(xa + 105, xb_, 105):
+                ctx.move_to(xx, cy0 + 30)
+                ctx.line_to(xx, WY - 26)
+                ctx.stroke()
+        setc(ctx, "#8f9396", 0.6)
+        ctx.set_line_width(5)
+        ctx.move_to(285, cy0)
+        ctx.curve_to(285, cy0 - 50, 320, cy0 - 60, 330, cy0 - 30)
+        ctx.stroke()
+        for i in range(2):
+            cx_ = 700 + i * 118
+            ctx.set_source(vgrad(ctx, 0, 370, 0, 610, [(0, "#22190f", 1), (1, "#2e2216", 1)]))
+            ctx.rectangle(cx_, 370, 110, 240)
+            ctx.fill()
+            setc(ctx, "#000000", 0.45)
+            ctx.set_line_width(3)
+            ctx.rectangle(cx_ + 10, 382, 90, 216)
+            ctx.stroke()
+            setc(ctx, "#9a8a72", 0.5)
+            ctx.rectangle(cx_ + (92 if i == 0 else 10), 560, 6, 30)
+            ctx.fill()
+        setc(ctx, "#1b140e")
+        ctx.rectangle(x0, WY - 22, x1 - x0, 22)
+        ctx.fill()
+        # light cone from the lamp
+        poly(ctx, [(lx - 70, ly + 40), (lx + 70, ly + 40), (lx + 420, 1080), (lx - 420, 1080)])
+        ctx.set_source(vgrad(ctx, 0, ly + 40, 0, 1080, [(0, "#ffcc80", 0.12), (1, "#ffcc80", 0.0)]))
+        ctx.fill()
+        # side chairs, table, legs
+        self.chair_side(ctx, 228, True)
+        self.chair_side(ctx, 852, False)
+        fx0, fx1, fy = self.FAR
+        nx0, nx1, ny = self.NEAR
+        setc(ctx, "#120d09")
+        for xx, top, bot in ((345, 1090, 1190), (735, 1090, 1190), (238, 1095, 1430), (842, 1095, 1430)):
+            ctx.rectangle(xx - 12, top, 24, bot - top)
+            ctx.fill()
+        poly(ctx, [(nx0, ny), (nx1, ny), (nx1 - 4, ny + 34), (nx0 + 4, ny + 34)])
+        setc(ctx, "#1a120b")
+        ctx.fill()
+        poly(ctx, [(fx0, fy), (fx1, fy), (nx1, ny), (nx0, ny)])
+        ctx.set_source(rgrad(540, 950, 30, 420, [(0, "#6a4b30", 1), (0.6, "#3d2b1b", 1), (1, "#1c140d", 1)]))
+        ctx.fill()
+        setc(ctx, "#000000", 0.18)
+        ctx.set_line_width(1.5)
+        for k in range(1, 9):
+            f = k / 9
+            ctx.move_to(fx0 + (nx0 - fx0) * 0 + (fx1 - fx0) * f, fy)
+            ctx.line_to(nx0 + (nx1 - nx0) * f, ny)
+            ctx.stroke()
+        setc(ctx, "#a0784c", 0.35)
+        ctx.set_line_width(2)
+        ctx.move_to(nx0, ny)
+        ctx.line_to(nx1, ny)
+        ctx.stroke()
+        place_setting(ctx, 400, 975, 74, food=0.0, scraped=0.6, cutlery="h")
+        place_setting(ctx, 680, 975, 74, food=0.0, scraped=0.6, cutlery="h")
+        # pendant lamp
+        setc(ctx, "#050403")
+        ctx.set_line_width(4)
+        ctx.move_to(lx, y0)
+        ctx.line_to(lx, ly - 40)
+        ctx.stroke()
+        glow(ctx, lx, ly + 40, 520, "#ffb35c", 0.22)
+        ctx.move_to(lx - 20, ly - 44)
+        ctx.curve_to(lx - 90, ly - 30, lx - 95, ly + 20, lx - 98, ly + 40)
+        ctx.line_to(lx + 98, ly + 40)
+        ctx.curve_to(lx + 95, ly + 20, lx + 90, ly - 30, lx + 20, ly - 44)
+        ctx.close_path()
+        setc(ctx, "#0d120e")
+        ctx.fill()
+        setc(ctx, "#ffe2a8", 0.9)
+        oval(ctx, lx, ly + 40, 92, 12)
+        ctx.fill()
+        glow(ctx, lx, ly + 46, 120, "#fff0c8", 0.5)
+        ctx.restore()
+        # hallway around the doorway: dark walls, frame with a warm inner edge
+        setc(ctx, "#0b0908")
+        ctx.rectangle(0, 0, W, y0)
+        ctx.fill()
+        ctx.rectangle(0, 0, x0, H)
+        ctx.fill()
+        ctx.rectangle(x1, 0, W - x1, H)
+        ctx.fill()
+        setc(ctx, "#171210")
+        ctx.rectangle(x0 - 34, y0 - 34, 34, y1 - y0 + 34)
+        ctx.fill()
+        ctx.rectangle(x1, y0 - 34, 34, y1 - y0 + 34)
+        ctx.fill()
+        ctx.rectangle(x0 - 34, y0 - 34, x1 - x0 + 68, 34)
+        ctx.fill()
+        setc(ctx, "#7a5a3a", 0.45)
+        ctx.rectangle(x0 - 4, y0, 4, y1 - y0)
+        ctx.fill()
+        ctx.rectangle(x1, y0, 4, y1 - y0)
+        ctx.fill()
+        # hallway floor runner
+        ctx.set_source(vgrad(ctx, 0, y1, 0, H, [(0, "#120d0a", 1), (1, "#050404", 1)]))
+        ctx.rectangle(0, y1, W, H - y1)
+        ctx.fill()
+        poly(ctx, [(300, y1), (780, y1), (900, H), (180, H)])
+        setc(ctx, "#1c0f0c", 0.9)
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        lx, ly = self.LAMP
+        fx0, fx1, fy = self.FAR
+        # the empty chair's shadow on the back wall, with someone sitting in it
+        g = 0.62 * ramp(t, self.t_ghost - 0.2, self.t_ghost + 2.4)
+        cxs = 548
+        setc(ctx, "#0a0705", 0.38)
+        ctx.move_to(cxs - 116, 672)
+        ctx.curve_to(cxs - 40, 650, cxs + 40, 650, cxs + 116, 672)
+        ctx.line_to(cxs + 116, fy)
+        ctx.line_to(cxs - 116, fy)
+        ctx.close_path()
+        ctx.fill()
+        if g > 0.005:
+            setc(ctx, "#070504", g)
+            oval(ctx, cxs + 6, 588, 46, 58)
+            ctx.fill()
+            ctx.move_to(cxs - 30, 630)
+            ctx.line_to(cxs - 150, 680)
+            ctx.curve_to(cxs - 175, 700, cxs - 175, 760, cxs - 168, fy)
+            ctx.line_to(cxs + 172, fy)
+            ctx.curve_to(cxs + 180, 760, cxs + 178, 700, cxs + 152, 680)
+            ctx.line_to(cxs + 36, 630)
+            ctx.close_path()
+            ctx.fill()
+        # the far chair, facing the hallway
+        cx = 540
+        setc(ctx, "#140e09")
+        ctx.rectangle(cx - 96, 680, 22, fy - 680)
+        ctx.fill()
+        ctx.rectangle(cx + 74, 680, 22, fy - 680)
+        ctx.fill()
+        ctx.move_to(cx - 104, 676)
+        ctx.curve_to(cx - 40, 660, cx + 40, 660, cx + 104, 676)
+        ctx.line_to(cx + 104, 712)
+        ctx.curve_to(cx + 40, 698, cx - 40, 698, cx - 104, 712)
+        ctx.close_path()
+        ctx.fill()
+        for dx in (-38, 0, 38):
+            ctx.rectangle(cx + dx - 7, 705, 14, fy - 705)
+            ctx.fill()
+        setc(ctx, "#8a6440", 0.4)
+        ctx.move_to(cx - 100, 678)
+        ctx.curve_to(cx - 40, 663, cx + 40, 663, cx + 100, 678)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        # the third place setting
+        food = 1.0 - ramp(t, self.t_clean - 0.1, self.t_clean + 0.7)
+        place_setting(ctx, 540, 906, 66, food=food, scraped=1.0 - food, cutlery="v", napkin=True, glass=True)
+
+
+def cardboard_box(ctx, x, y, w, h, d, label=None, rot=0.0, lit=1.0):
+    """Moving box nearly front-on: front face w x h with its top-left at (x, y), top face skewed up-right."""
+    ctx.save()
+    ctx.translate(x + w / 2, y + h / 2)
+    ctx.rotate(rot)
+    ctx.translate(-w / 2, -h / 2)
+    dk = lambda c: mixc("#040404", c, lit)
+    poly(ctx, [(0, 0), (w, 0), (w + d * 0.6, -d * 0.45), (d * 0.6, -d * 0.45)])
+    setc(ctx, dk("#9a7748"))
+    ctx.fill()
+    poly(ctx, [(w, 0), (w + d * 0.6, -d * 0.45), (w + d * 0.6, h - d * 0.45), (w, h)])
+    setc(ctx, dk("#3e2d1b"))
+    ctx.fill()
+    ctx.set_source(vgrad(ctx, 0, 0, 0, h, [(0, dk("#7d5e39"), 1), (1, dk("#523c23"), 1)]))
+    ctx.rectangle(0, 0, w, h)
+    ctx.fill()
+    setc(ctx, dk("#b49c6c"), 0.85)
+    poly(ctx, [(w * 0.44, 0), (w * 0.56, 0), (w * 0.56 + d * 0.6, -d * 0.45), (w * 0.44 + d * 0.6, -d * 0.45)])
+    ctx.fill()
+    ctx.rectangle(w * 0.44, 0, w * 0.12, h * 0.22)
+    ctx.fill()
+    setc(ctx, "#000000", 0.35)
+    ctx.set_line_width(1.5)
+    ctx.move_to(0, 0)
+    ctx.line_to(w, 0)
+    ctx.stroke()
+    if label:
+        ctx.select_font_face("Anton")
+        ctx.set_font_size(h * 0.2)
+        e = extents(ctx, label)
+        ctx.save()
+        ctx.translate(w * 0.5, h * 0.62)
+        ctx.rotate(-0.05)
+        setc(ctx, "#120d08", 0.8 * lit + 0.1)
+        ctx.move_to(-e.width / 2 - e.x_bearing, e.height / 2)
+        ctx.show_text(label)
+        ctx.restore()
+    ctx.restore()
+
+
+class BoxStairs(Scene):
+    """A narrow staircase seen side-on, moving boxes still stacked at the bottom. One box is
+    halfway up the stairs, rising a step at a time with nobody carrying it. On the wall,
+    in the streetlight from the front door, its shadow is being carried."""
+    has_dynamic = True
+    fog = 0.3
+    push = 0.1
+    focus = (0.5, 0.42)
+    vignette = 0.85
+    N, X0, Y0, RUN, RISE = 10, 110, 1500, 86, 96
+    LIGHT = (1100, 1300)
+    K = 1.2
+    PATCH = [(250, 285), (800, 250), (822, 1000), (270, 1062)]
+    BW, BH, BD = 170, 128, 70
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.t_carry = self.word_time("carry", 1, default=self.line_start(1) + 3.0)
+        pts = [(self.X0, self.Y0)]
+        for i in range(self.N):
+            xa = self.X0 + i * self.RUN
+            pts.append((xa, self.Y0 - (i + 1) * self.RISE))
+            pts.append((xa + self.RUN, self.Y0 - (i + 1) * self.RISE))
+        self.profile = pts
+
+    def stair_y(self, x):
+        i = int((x - self.X0) // self.RUN)
+        i = max(0, min(self.N - 1, i))
+        return self.Y0 - (i + 1) * self.RISE
+
+    def box_pos(self, t):
+        u = 5.25 + 1.15 * smooth(t / max(self.dur, 0.01))
+        step = math.floor(u)
+        frac = u - step
+        lift = math.sin(min(frac / 0.35, 1.0) * math.pi) * 10 if frac < 0.35 else 0.0
+        x = self.X0 + u * self.RUN - self.BW * 0.55
+        ybase = self.Y0 - (step + 1) * self.RISE - frac * self.RISE * 0.25
+        return x, ybase - 150 - self.BH - lift
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#0c0d10", 1), (0.6, "#14161a", 1), (1, "#0a0a0b", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # streetlight through the front door glass, thrown up the wall
+        patch = self.PATCH
+        poly(ctx, patch)
+        ctx.set_source(rgrad(560, 650, 60, 560, [(0, "#9fb2c6", 0.24), (1, "#9fb2c6", 0.1)]))
+        ctx.fill()
+        setc(ctx, "#0c0d10", 0.85)
+        poly(ctx, [(516, 270), (538, 268), (556, 1032), (534, 1034)])
+        ctx.fill()
+        poly(ctx, [(258, 690), (808, 640), (809, 662), (259, 712)])
+        ctx.fill()
+        # picture hook and a pale square where a frame used to hang
+        setc(ctx, "#20232a", 0.8)
+        ctx.rectangle(820, 300, 120, 150)
+        ctx.fill()
+        # landing doorway at the top right
+        setc(ctx, "#050506")
+        ctx.rectangle(985, 230, 95, self.Y0 - self.N * self.RISE - 230)
+        ctx.fill()
+        self.draw_stairs(ctx)
+        # boxes waiting at the bottom
+        for (bx, by, bw, bh, lab, rot) in ((40, 1388, 210, 112, "KITCHEN", 0.0), (60, 1262, 180, 118, "BOOKS", 0.03),
+                                            (640, 1366, 220, 134, "BEDROOM", -0.01), (880, 1390, 170, 110, "FRAGILE", 0.0)):
+            cardboard_box(ctx, bx, by, bw, bh, 60, lab, rot, lit=0.55)
+        setc(ctx, "#060606")
+        ctx.rectangle(0, self.Y0, W, H - self.Y0)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, self.Y0, 0, self.Y0 + 60, [(0, "#1d1b19", 1), (1, "#060606", 1)]))
+        ctx.rectangle(0, self.Y0, W, 60)
+        ctx.fill()
+
+    def draw_stairs(self, ctx):
+        N, X0, Y0, RUN, RISE = self.N, self.X0, self.Y0, self.RUN, self.RISE
+        top = Y0 - N * RISE
+        # closed staircase: solid body down to the floor
+        poly(ctx, self.profile + [(1080, top), (1080, Y0)])
+        setc(ctx, "#0c0a09")
+        ctx.fill()
+        # stringer board along the inner corners
+        poly(ctx, [(X0, Y0), (X0 + N * RUN, top), (1080, top), (1080, top + 70), (X0 + N * RUN, top + 70), (X0, Y0 + 70)])
+        setc(ctx, "#16110d")
+        ctx.fill()
+        limb(ctx, [(X0, Y0 + 70), (X0 + N * RUN, top + 70)], 3, "#2c221a", 0.8)
+        for i in range(N):
+            xa = X0 + i * RUN
+            ty = Y0 - (i + 1) * RISE
+            poly(ctx, [(xa, Y0 - i * RISE), (xa, ty), (xa + RUN, ty)])
+            setc(ctx, "#1f1812")
+            ctx.fill()
+            setc(ctx, "#2a2119")
+            ctx.rectangle(xa, ty, 5, RISE)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, ty - 8, 0, ty + 6, [(0, "#5f4934", 1), (1, "#2a2018", 1)]))
+            ctx.rectangle(xa - 6, ty - 6, RUN + 8, 12)
+            ctx.fill()
+        setc(ctx, "#1d1611")
+        ctx.rectangle(X0 + N * RUN, top, 1080, 40)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, top - 8, 0, top + 6, [(0, "#5f4934", 1), (1, "#2a2018", 1)]))
+        ctx.rectangle(X0 + N * RUN - 6, top - 6, 1080, 12)
+        ctx.fill()
+
+    def carrier_shadow(self, ctx, cx, cy, k, a):
+        """The shadow of something tall and thin carrying the box up the stairs, around (cx, cy)."""
+        bw, bh = self.BW * k, self.BH * k
+        L, R, T, B = cx - bw / 2, cx + bw / 2, cy - bh / 2, cy + bh / 2
+        col = "#020203"
+        setc(ctx, col, a)
+        ctx.rectangle(L, T, bw, bh)
+        ctx.fill()
+        tx, sh_y, hip_y = L - 6, T - 46, B + 70
+        ctx.move_to(tx - 40, hip_y)
+        ctx.curve_to(tx - 54, cy, tx - 48, sh_y + 30, tx - 18, sh_y)
+        ctx.curve_to(tx + 10, sh_y - 16, tx + 50, sh_y - 10, tx + 66, sh_y + 14)
+        ctx.line_to(tx + 60, hip_y)
+        ctx.close_path()
+        ctx.fill()
+        limb(ctx, [(tx + 18, sh_y + 6), (tx + 34, sh_y - 40), (tx + 66, sh_y - 66), (tx + 94, sh_y - 58)], 22, col, a)
+        ctx.save()
+        ctx.translate(tx + 108, sh_y - 52)
+        ctx.rotate(math.radians(38))
+        oval(ctx, 0, 0, 29, 41)
+        ctx.restore()
+        setc(ctx, col, a)
+        ctx.fill()
+        # near arm: down the near side and under the box, long fingers curling up the far corner
+        limb(ctx, [(tx + 36, sh_y + 20), (tx + 6, cy), (tx - 2, B + 4), (tx + 40, B + 16)], 18, col, a)
+        limb(ctx, [(tx + 30, B + 14), (R - 24, B + 18)], 13, col, a)
+        for i in range(4):
+            limb(ctx, [(R - 30 + i * 6, B + 16), (R + 6 + i * 3, B + 4 - i * 4), (R + 12 + i, B - 34 - i * 12)], 6, col, a)
+        # far arm: over the top, fingers hooked over the far top corner
+        limb(ctx, [(tx + 58, sh_y + 8), (cx - 20, T - 30), (R - 34, T - 12)], 13, col, a)
+        for i in range(4):
+            limb(ctx, [(R - 40 + i * 9, T - 10), (R + 6 + i * 3, T - 4 + i * 5), (R + 14, T + 34 + i * 14)], 6, col, a)
+        # legs, climbing: front knee lifted onto the next step
+        limb(ctx, [(tx + 24, hip_y - 12), (tx + 120, hip_y + 18)], 28, col, a)
+        limb(ctx, [(tx + 120, hip_y + 18), (tx + 128, hip_y + 170)], 20, col, a)
+        limb(ctx, [(tx - 6, hip_y - 12), (tx - 34, hip_y + 150), (tx - 72, hip_y + 300)], 24, col, a)
+
+    def dynamic(self, ctx, t):
+        bx, by = self.box_pos(t)
+        Lx, Ly = self.LIGHT
+        k = self.K
+        pcx, pcy = bx + self.BW / 2, by + self.BH / 2
+        scx, scy = Lx + (pcx - Lx) * k, Ly + (pcy - Ly) * k
+        a = 0.4 + 0.5 * ramp(t, self.t_carry - 1.2, self.t_carry + 0.6)
+        ctx.save()
+        poly(ctx, [(0, 0), (1080, 0), (1080, self.Y0 - self.N * self.RISE - 6)] +
+             [(x, y - 6) for (x, y) in reversed(self.profile)] + [(0, self.Y0)])
+        ctx.clip()
+        poly(ctx, self.PATCH)
+        ctx.clip()
+        ctx.push_group()
+        self.carrier_shadow(ctx, scx, scy, k, 1.0)
+        ctx.pop_group_to_source()
+        ctx.paint_with_alpha(a)
+        ctx.restore()
+        # the box itself, with nobody holding it
+        setc(ctx, "#000000", 0.25)
+        oval(ctx, pcx, self.stair_y(pcx) - 2, self.BW * 0.5, 7)
+        ctx.fill()
+        cardboard_box(ctx, bx, by, self.BW, self.BH, self.BD, "MY ROOM", rot=-0.06, lit=0.8)
+        # banister in front
+        rail = [(x - 30, y - 230) for (x, y) in ((self.X0, self.Y0), (self.X0 + self.N * self.RUN, self.Y0 - self.N * self.RISE))]
+        for i in range(self.N):
+            xa = self.X0 + i * self.RUN + self.RUN * 0.5
+            ty = self.Y0 - (i + 1) * self.RISE
+            f = (xa - rail[0][0]) / (rail[1][0] - rail[0][0])
+            ry = rail[0][1] + (rail[1][1] - rail[0][1]) * f
+            setc(ctx, "#0a0807")
+            ctx.rectangle(xa - 6, ry, 12, ty - ry)
+            ctx.fill()
+        limb(ctx, rail, 22, "#0d0a08")
+        limb(ctx, [(rail[0][0], rail[0][1] - 9), (rail[1][0], rail[1][1] - 9)], 4, "#5d4733", 0.6)
+        setc(ctx, "#0d0a08")
+        ctx.rectangle(rail[0][0] - 18, rail[0][1] - 30, 36, self.Y0 - rail[0][1] + 30)
+        ctx.fill()
+
+
+class PlateTexts(Scene):
+    """Close on the narrator's phone in a dark bedroom: the thread with Priya. Old texts
+    about the plate, then at 2:40 AM: 'Did you set the plate?', and after a long typing
+    bubble: 'Set it now.' / 'Then lock your door...'"""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.05
+    focus = (0.5, 0.5)
+    vignette = 0.8
+    PX, PY, PW, PH = 215, 270, 650, 1330
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        t1 = max(0.2, self.line_start(1) - 0.15)
+        t2 = self.line_start(3) - 0.1
+        t3 = self.word_time("then", 3, default=t2 + 1.1) - 0.1
+        self.typing = (self.line_start(2) + 0.5, t2)
+        self.msgs = [
+            ("stamp", "Sunday 6:14 PM", -9),
+            ("in", "Don't forget the plate tonight.", -9),
+            ("out", "lol ok", -9),
+            ("in", "I mean it.", -9),
+            ("stamp", "Today 2:40 AM", t1),
+            ("in", "Did you set the plate?", t1),
+            ("in", "Set it now.", t2),
+            ("in", "Then lock your door and don't come out until it's light.", t3),
+        ]
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#05060a", 1), (1, "#020203", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # blanket folds lit by the screen
+        for (ax, ay, bx, by, cx, cy) in ((-50, 1500, 400, 1350, 1150, 1560), (-50, 1720, 500, 1580, 1150, 1800),
+                                         (-50, 380, 300, 520, 1150, 300)):
+            ctx.move_to(ax, ay)
+            ctx.curve_to(bx, by, bx + 300, by + 60, cx, cy)
+            setc(ctx, "#1b2333", 0.35)
+            ctx.set_line_width(26)
+            ctx.stroke()
+        x, y, w, h = self.PX, self.PY, self.PW, self.PH
+        glow(ctx, x + w / 2, y + h * 0.4, 950, "#7f9fdc", 0.14)
+        rrect(ctx, x - 14, y - 14, w + 28, h + 28, 86)
+        setc(ctx, "#16181c")
+        ctx.fill()
+        rrect(ctx, x, y, w, h, 72)
+        setc(ctx, "#08080a")
+        ctx.fill()
+        ui_font(ctx, 30, True)
+        text_at(ctx, x + 70, y + 74, "2:40", "#f2f2f2")
+        rrect(ctx, x + w / 2 - 80, y + 30, 160, 46, 23)
+        setc(ctx, "#000000")
+        ctx.fill()
+        setc(ctx, "#f2f2f2", 0.9)
+        rrect(ctx, x + w - 120, y + 52, 50, 24, 6)
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+        ctx.rectangle(x + w - 116, y + 56, 14, 16)
+        ctx.fill()
+        # thread header
+        setc(ctx, "#4f8ef7")
+        ctx.set_line_width(5)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(x + 58, y + 140)
+        ctx.line_to(x + 40, y + 160)
+        ctx.line_to(x + 58, y + 180)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 0, y + 110, 0, y + 200, [(0, "#a7a9b0", 1), (1, "#6e7078", 1)]))
+        ctx.arc(x + w / 2, y + 150, 42, 0, TAU)
+        ctx.fill()
+        ui_font(ctx, 40, True)
+        text_at(ctx, x + w / 2, y + 165, "P", "#ffffff", align="center")
+        ui_font(ctx, 26)
+        text_at(ctx, x + w / 2, y + 226, "Priya", "#f2f2f2", align="center")
+        setc(ctx, "#2a2a2e")
+        ctx.rectangle(x, y + 250, w, 2)
+        ctx.fill()
+        # message field at the bottom
+        rrect(ctx, x + 40, y + h - 150, w - 80, 66, 33)
+        setc(ctx, "#3a3a3e")
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+        ui_font(ctx, 28)
+        text_at(ctx, x + 72, y + h - 107, "Text message", "#6d6d72")
+        # hand: thumb on the right edge, fingertips on the left
+        setc(ctx, "#000000", 0.97)
+        for i in range(4):
+            oval(ctx, x + 2, y + 900 + i * 110, 32, 46)
+            ctx.fill()
+        ctx.save()
+        ctx.translate(x + w + 20, y + 980)
+        ctx.rotate(math.radians(28))
+        ctx.move_to(-40, 0)
+        ctx.curve_to(-40, -60, 40, -60, 40, 0)
+        ctx.line_to(60, 520)
+        ctx.line_to(-90, 540)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+        oval(ctx, x + w * 0.62, y + h + 180, 420, 260)
+        ctx.fill()
+
+    def wrap(self, ctx, text, maxw):
+        lines, cur = [], ""
+        for wd in text.split():
+            trial = (cur + " " + wd).strip()
+            if extents(ctx, trial).x_advance > maxw and cur:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = trial
+        lines.append(cur)
+        return lines
+
+    def layout(self, ctx, t):
+        FS, LH, PADX, PADY, MAXW = 33, 44, 26, 16, 420
+        out, cy = [], 0.0
+        for kind, text, t0 in self.msgs:
+            if t0 > t:
+                continue
+            if kind == "stamp":
+                out.append((kind, [text], 0, 52, t0, cy))
+                cy += 52
+                continue
+            ui_font(ctx, FS)
+            lines = self.wrap(ctx, text, MAXW)
+            bw = max(extents(ctx, ln).x_advance for ln in lines) + PADX * 2
+            bh = LH * len(lines) + PADY * 2 - 6
+            out.append((kind, lines, bw, bh, t0, cy))
+            cy += bh + 12
+        if self.typing[0] <= t < self.typing[1]:
+            out.append(("typing", [], 112, 62, self.typing[0], cy))
+            cy += 74
+        return out, cy
+
+    def dynamic(self, ctx, t):
+        x, y, w = self.PX, self.PY, self.PW
+        top, limit = y + 280, 1045
+        items, total = self.layout(ctx, t)
+        shift = max(0.0, top + total - limit)
+        newest = max([it[4] for it in items if it[4] > 0] or [-9])
+        age_new = t - newest
+        if 0 <= age_new < 0.3:
+            _, prev_total = self.layout(ctx, newest - 0.001)
+            prev = max(0.0, top + prev_total - limit)
+            shift = prev + (shift - prev) * smooth(age_new / 0.3)
+        ctx.save()
+        ctx.rectangle(x, y + 254, w, limit + 40 - (y + 254))
+        ctx.clip()
+        LH, PADX, PADY = 44, 26, 16
+        for kind, lines, bw, bh, t0, oy in items:
+            cy = top + oy - shift
+            age = t - t0
+            a = min(1.0, age / 0.18) if t0 > 0 else 1.0
+            if kind == "stamp":
+                ui_font(ctx, 22, True)
+                text_at(ctx, x + w / 2, cy + 26, lines[0], "#8a8a8f", a, align="center")
+                continue
+            if kind == "typing":
+                rrect(ctx, x + 30, cy, bw, bh, 31)
+                setc(ctx, "#2c2c30")
+                ctx.fill()
+                for i in range(3):
+                    ph = 0.5 + 0.5 * math.sin(t * 7.0 - i * 0.9)
+                    setc(ctx, "#8e8e93", 0.45 + 0.5 * ph)
+                    ctx.arc(x + 58 + i * 28, cy + 31 - 4 * ph, 8, 0, TAU)
+                    ctx.fill()
+                continue
+            ui_font(ctx, 33)
+            bx = x + 30 if kind == "in" else x + w - 30 - bw
+            pop = 0.92 + 0.08 * min(1.0, age / 0.12) if t0 > 0 else 1.0
+            ax = bx if kind == "in" else bx + bw
+            ctx.save()
+            ctx.translate(ax, cy + bh / 2)
+            ctx.scale(pop, pop)
+            ctx.translate(-ax, -(cy + bh / 2))
+            rrect(ctx, bx, cy, bw, bh, 30)
+            setc(ctx, "#2c2c30" if kind == "in" else "#3478f0", a)
+            ctx.fill()
+            for i, ln in enumerate(lines):
+                text_at(ctx, bx + PADX, cy + PADY + 32 + i * LH, ln, "#f4f4f6", a)
+            ctx.restore()
+        ctx.restore()
+
+
+class DoorGap(Scene):
+    """Lying in bed in the dark, looking at the bedroom door. The kitchen light down the
+    hall clicks on and lays a thin line of light under the door. Shadows pass through it
+    while something sets the table, then two feet stop right outside. Three soft knocks.
+    At the end the light is blocked low and wide, and then it goes out."""
+    has_dynamic = True
+    fog = 0.28
+    push = 0.12
+    focus = (0.5, 0.55)
+    vignette = 0.9
+    DX0, DX1, DY0, DY1 = 330, 750, 360, 1424
+    FLOOR = 1440
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        ls = self.line_start
+        self.t_on = self.word_time("clicks", 0, default=ls(0) + 1.5)
+        self.t_scrape = self.word_time("scrapes", 1, default=ls(1) + 0.4)
+        self.t_lock = self.word_time("lock", 2, default=ls(2) + 0.2)
+        self.t_pass = [self.word_time(wd, 2, default=ls(2) + 2 + i) for i, wd in enumerate(("setting", "plate", "fork", "knife"))]
+        self.t_knock = self.word_time("knocks", 3, default=ls(3) + 0.6)
+        self.t_dinner = self.word_time("dinner", 4, default=ls(4) + 0.5)
+        self.t_name = self.word_time("name", 5, default=ls(5) + 3.0)
+        self.t_feet = self.t_knock - 1.1
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        for i in range(3):
+            tk = self.t_knock + i * 0.26
+            if tk <= t < tk + 0.09:
+                fy += 0.0016 * (1 - (t - tk) / 0.09)
+        return z, fx, fy
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#090a0d", 1), (1, "#06070a", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # moonlight across the left wall, blinds-striped
+        for k in range(9):
+            yy = 470 + k * 58
+            poly(ctx, [(0, yy + 40), (250, yy), (250, yy + 26), (0, yy + 72)])
+            setc(ctx, "#7f93ad", 0.07)
+            ctx.fill()
+        # floor
+        ctx.set_source(vgrad(ctx, 0, self.FLOOR, 0, H, [(0, "#0d0d0f", 1), (1, "#141416", 1)]))
+        ctx.rectangle(0, self.FLOOR, W, H - self.FLOOR)
+        ctx.fill()
+        setc(ctx, "#000000", 0.5)
+        ctx.set_line_width(2)
+        for i in range(-10, 11):
+            ctx.move_to(540 + i * 60, self.FLOOR)
+            ctx.line_to(540 + i * 260, H)
+            ctx.stroke()
+        setc(ctx, "#121317")
+        ctx.rectangle(0, self.FLOOR - 26, W, 26)
+        ctx.fill()
+        # door frame and slab
+        x0, x1, y0, y1 = self.DX0, self.DX1, self.DY0, self.DY1
+        setc(ctx, "#15171b")
+        ctx.rectangle(x0 - 38, y0 - 38, x1 - x0 + 76, y1 - y0 + 52)
+        ctx.fill()
+        setc(ctx, "#040405")
+        ctx.rectangle(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 22)
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, x0, 0, x1, 0, [(0, "#1d2026", 1), (1, "#16181d", 1)]))
+        ctx.rectangle(x0, y0, x1 - x0, y1 - y0)
+        ctx.fill()
+        for (px, py, pw, ph) in ((x0 + 46, y0 + 50, 140, 300), (x1 - 186, y0 + 50, 140, 300),
+                                 (x0 + 46, y0 + 400, 140, 260), (x1 - 186, y0 + 400, 140, 260),
+                                 (x0 + 46, y0 + 710, 140, 300), (x1 - 186, y0 + 710, 140, 300)):
+            setc(ctx, "#0e1013")
+            ctx.rectangle(px, py, pw, ph)
+            ctx.fill()
+            setc(ctx, "#262a31", 0.9)
+            ctx.rectangle(px + 10, py + 10, pw - 20, ph - 20)
+            ctx.fill()
+            setc(ctx, "#6f7f95", 0.12)
+            ctx.rectangle(px, py, 3, ph)
+            ctx.fill()
+        # knob and lock plate
+        kx = x1 - 52
+        setc(ctx, "#2b2e33")
+        rrect(ctx, kx - 18, 860, 36, 150, 10)
+        ctx.fill()
+        ctx.set_source(rgrad(kx - 8, 965, 2, 30, [(0, "#8d96a3", 1), (1, "#2b3038", 1)]))
+        ctx.arc(kx, 975, 26, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#3a3e45")
+        ctx.arc(kx, 895, 20, 0, TAU)
+        ctx.fill()
+        # dresser on the left, bed footboard in the foreground
+        setc(ctx, "#050506")
+        ctx.rectangle(20, 1040, 230, 400)
+        ctx.fill()
+        setc(ctx, "#2a2e36", 0.5)
+        for yy in (1110, 1210, 1310):
+            ctx.rectangle(110, yy, 50, 6)
+            ctx.fill()
+        setc(ctx, "#020203")
+        ctx.move_to(-20, 1700)
+        ctx.curve_to(300, 1640, 780, 1640, 1100, 1700)
+        ctx.line_to(1100, H)
+        ctx.line_to(-20, H)
+        ctx.close_path()
+        ctx.fill()
+        ctx.rectangle(60, 1600, 46, 400)
+        ctx.fill()
+        ctx.rectangle(974, 1600, 46, 400)
+        ctx.fill()
+
+    def occluders(self, t):
+        """Dark spans along the gap under the door, as (x_center, half_width, strength)."""
+        cx = (self.DX0 + self.DX1) / 2
+        out = []
+        for tp in self.t_pass:
+            k = (t - tp) / 0.7
+            if 0 <= k <= 1:
+                out.append((self.DX0 - 60 + (self.DX1 - self.DX0 + 120) * k, 70, 0.55 * math.sin(k * math.pi)))
+        if t >= self.t_feet:
+            arrive = ramp(t, self.t_feet, self.t_feet + 0.9)
+            leave = ramp(t, self.t_dinner + 0.9, self.t_dinner + 1.8)
+            off = (1 - arrive) * 260
+            for d in (-48, 48):
+                out.append((cx + off + d, 26, 0.95 * (1 - leave)))
+            low = ramp(t, self.t_dinner + 1.0, self.t_dinner + 2.4)
+            if low > 0:
+                out.append((cx, 150 * low, 0.92 * low))
+        return out
+
+    def dynamic(self, ctx, t):
+        x0, x1, y1 = self.DX0, self.DX1, self.DY1
+        on = ramp(t, self.t_on, self.t_on + 0.05) * (1 - ramp(t, self.t_name + 0.25, self.t_name + 0.3))
+        if t > self.t_on and t < self.t_on + 0.5:
+            on *= 0.75 + 0.25 * (math.sin(t * 90) > -0.3)
+        if self.t_scrape <= t < self.t_scrape + 0.6:
+            on *= 0.85 + 0.15 * math.sin((t - self.t_scrape) * 40)
+        # the lock: thumb-turn swings from vertical to horizontal
+        lk = ramp(t, self.t_lock, self.t_lock + 0.15)
+        kx = x1 - 52
+        ctx.save()
+        ctx.translate(kx, 895)
+        ctx.rotate(lk * math.pi / 2)
+        setc(ctx, "#8a929d")
+        rrect(ctx, -6, -18, 12, 36, 5)
+        ctx.fill()
+        ctx.restore()
+        if on <= 0.002:
+            return
+        occ = self.occluders(t)
+        # light spilling into the room from under the door
+        n = 48
+        for i in range(n):
+            xa = x0 + 6 + (x1 - x0 - 12) * i / n
+            xb = x0 + 6 + (x1 - x0 - 12) * (i + 1) / n
+            xm = (xa + xb) / 2
+            dark = 0.0
+            for (ox, hw, s) in occ:
+                if abs(xm - ox) < hw:
+                    dark = max(dark, s)
+            lv = on * (1 - dark)
+            if lv <= 0.01:
+                continue
+            fa = (xa - 540) * 0.55
+            fb = (xb - 540) * 0.55
+            poly(ctx, [(xa, self.FLOOR), (xb, self.FLOOR), (xb + fb, self.FLOOR + 230), (xa + fa, self.FLOOR + 230)])
+            ctx.set_source(vgrad(ctx, 0, self.FLOOR, 0, self.FLOOR + 230,
+                                 [(0, "#ffc47a", 0.32 * lv), (1, "#ffc47a", 0.0)]))
+            ctx.fill()
+            setc(ctx, "#ffd9a0", 0.95 * lv)
+            ctx.rectangle(xa, y1 + 2, xb - xa + 0.5, 12)
+            ctx.fill()
+        # faint leak along the latch-side edge of the door
+        setc(ctx, "#ffcf8f", 0.12 * on)
+        ctx.rectangle(x1 + 1, self.DY0 + 10, 2, y1 - self.DY0 - 10)
+        ctx.fill()
+
+
 SCENES = {
+    "third_plate": ThirdPlate,
+    "box_stairs": BoxStairs,
+    "plate_texts": PlateTexts,
+    "door_gap": DoorGap,
     "fob_log": FobLog,
     "elevator_cctv": ElevatorCCTV,
     "elevator_down": ElevatorDown,

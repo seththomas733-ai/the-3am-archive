@@ -121,5 +121,25 @@
     "buffer_asset_id": "6b3546092a84d7a2711fac7a",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-elevator for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-30",
+    "slot": "19:00 America/Chicago",
+    "title": "My Roommate Sets a Third Plate Every Night. There Are Only Two of Us.",
+    "subgenre": "roommate (shared rental house)",
+    "premise": "The narrator's roommate Priya sets a full third plate every night at the chair facing the hallway, for 'whoever you brought home'; it came in with the narrator's moving boxes and carried one up the stairs, and feeding it keeps it polite. By morning the plate is scraped clean.",
+    "twist": "With Priya away, the narrator doesn't set the plate. At 2:40 AM the kitchen light clicks on, a chair scrapes back, and it sets the table itself: one plate, one fork, one knife. Three soft knocks on her locked door and a voice still learning to be one says 'Dinner.' Not 'dinner's ready.' The way you'd call someone by name.",
+    "scenes": [
+      "third_plate",
+      "box_stairs",
+      "plate_texts",
+      "door_gap"
+    ],
+    "story_file": "file012_third_plate_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b359a55a48f01aa3e221889",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-plate for the upload.",
+    "posted_for": null
   }
 ]
