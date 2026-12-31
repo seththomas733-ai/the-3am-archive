@@ -7632,3 +7632,933 @@ SCENES = {
     "radio_dark": RadioDark,
     "end_card": EndCard,
 }
+
+
+# ================================================================ File 012: wet shoes on the dock
+def cam_keys(t, keys, W=1080, H=1920):
+    """Smoothly interpolated camera through keyframes [(time, zoom, fx, fy)], kept in frame."""
+    if t <= keys[0][0]:
+        z, fx, fy = keys[0][1:]
+    elif t >= keys[-1][0]:
+        z, fx, fy = keys[-1][1:]
+    else:
+        for (t0, z0, x0, y0), (t1, z1, x1, y1) in zip(keys, keys[1:]):
+            if t0 <= t <= t1:
+                k = smooth((t - t0) / max(t1 - t0, 1e-3))
+                z, fx, fy = z0 + (z1 - z0) * k, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k
+                break
+    m = 0.5 / max(z, 1.0)
+    return z, min(max(fx, m), 1 - m), min(max(fy, m), 1 - m)
+
+
+def mist_band(ctx, W, y, h, a, col="#c9d3dc"):
+    ctx.set_source(vgrad(ctx, 0, y - h, 0, y + h, [(0, col, 0), (0.5, col, a), (1, col, 0)]))
+    ctx.rectangle(0, y - h, W, 2 * h)
+    ctx.fill()
+
+
+SHOE_PAL = {"work": ("#3d2b19", "#634528", "#140d07", "#c9b48a"),
+            "slipper": ("#5e5953", "#8b857c", "#221f1c", None),
+            "hiker": ("#2c322d", "#4d564d", "#0f120f", "#b8352c"),
+            "rubber": ("#18261e", "#2f4838", "#070b09", None),
+            "mine": ("#6a4a26", "#94693a", "#21150a", "#e0d2aa")}
+
+
+def shoe_top(ctx, x, y, L, kind="work", split=0.0, side=1, sy=1.0, a=1.0, wet=0.6, rot=0.0):
+    """One shoe seen from above, toe toward +y (the viewer / the house)."""
+    base, hi, dark, lace = SHOE_PAL[kind]
+    w = L * (0.44 if kind != "slipper" else 0.48) * (1 + 0.28 * split)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(1.0, sy)
+    ctx.rotate(math.radians(side * 7 + rot))
+    setc(ctx, "#000000", 0.5 * a)
+    oval(ctx, L * 0.03, L * 0.05, w * 0.62, L * 0.56)
+    ctx.fill()
+
+    def outline(sc=1.0):
+        ctx.move_to(0, -L / 2 * sc)
+        ctx.curve_to(w * 0.42 * sc, -L / 2 * sc, w * 0.46 * sc, -L * 0.15 * sc, w * 0.5 * sc, L * 0.1 * sc)
+        ctx.curve_to(w * 0.56 * sc, L * 0.38 * sc, w * 0.3 * sc, L / 2 * sc, 0, L / 2 * sc)
+        ctx.curve_to(-w * 0.3 * sc, L / 2 * sc, -w * 0.56 * sc, L * 0.38 * sc, -w * 0.5 * sc, L * 0.1 * sc)
+        ctx.curve_to(-w * 0.46 * sc, -L * 0.15 * sc, -w * 0.42 * sc, -L / 2 * sc, 0, -L / 2 * sc)
+        ctx.close_path()
+    # sole rim
+    outline(1.06)
+    setc(ctx, dark, a)
+    ctx.fill()
+    outline()
+    ctx.set_source(rgrad(-w * 0.15, L * 0.12, 0, L * 0.62, [(0, hi, a), (1, base, a)]))
+    ctx.fill()
+    if kind == "slipper":
+        rng = np.random.default_rng(int(abs(x) * 7 + abs(y)))
+        setc(ctx, hi, a * 0.55)
+        ctx.set_line_width(max(L * 0.012, 0.8))
+        for _ in range(90):
+            ang = rng.uniform(0, TAU)
+            rr = rng.uniform(0.2, 0.95)
+            px, py = math.cos(ang) * w * 0.48 * rr, math.sin(ang) * L * 0.48 * rr
+            ctx.move_to(px, py)
+            ctx.line_to(px + rng.uniform(-1, 1) * L * 0.03, py + rng.uniform(-1, 1) * L * 0.03)
+            ctx.stroke()
+        setc(ctx, dark, a)
+        oval(ctx, 0, -L * 0.18, w * 0.34, L * 0.24)
+        ctx.fill()
+    else:
+        setc(ctx, dark, a)
+        oval(ctx, 0, -L * 0.25, w * 0.3, L * 0.17)
+        ctx.fill()
+        if lace:
+            setc(ctx, hi, a * 0.9)
+            oval(ctx, 0, -L * 0.03, w * 0.17, L * 0.17)
+            ctx.fill()
+            setc(ctx, lace, a * 0.9)
+            ctx.set_line_width(max(L * 0.022, 1.0))
+            for i in range(4):
+                yy = -L * 0.14 + i * L * 0.075
+                ctx.move_to(-w * 0.21, yy)
+                ctx.line_to(w * 0.21, yy + L * 0.03)
+                ctx.stroke()
+            setc(ctx, dark, a * 0.8)
+            ctx.set_line_width(max(L * 0.025, 1.0))
+            ctx.arc(0, L * 0.27, w * 0.4, 0.12 * math.pi, 0.88 * math.pi)
+            ctx.stroke()
+        else:  # rubber boot: tall shaft seen from above, glossy
+            setc(ctx, "#9fb7aa", a * 0.25)
+            ctx.set_line_width(max(L * 0.035, 1.0))
+            ctx.arc(0, -L * 0.25, w * 0.36, math.pi * 1.1, math.pi * 1.7)
+            ctx.stroke()
+    # wet sheen
+    setc(ctx, "#d2e2ec", 0.16 * wet * a)
+    oval(ctx, -w * 0.16, L * 0.18, w * 0.1, L * 0.2)
+    ctx.fill()
+    if split > 0:
+        setc(ctx, "#030202", a)
+        for sgn in (-1, 1):
+            x0, y0 = sgn * w * 0.5, -L * 0.02
+            ln = L * 0.42 * split
+            ctx.move_to(x0, y0)
+            n = 6
+            for i in range(1, n + 1):
+                f = i / n
+                jag = (L * 0.035 if i % 2 else -L * 0.01) * split
+                ctx.line_to(x0 - sgn * (jag + f * w * 0.06), y0 + f * ln)
+            for i in range(n, -1, -1):
+                f = i / n
+                ctx.line_to(x0 + sgn * L * 0.025 * split * (1 - f * 0.6), y0 + f * ln * 0.96)
+            ctx.close_path()
+            ctx.fill()
+        # stretched seams: pale strain marks
+        setc(ctx, "#cdbfa8", 0.25 * a * split)
+        ctx.set_line_width(max(L * 0.01, 0.7))
+        for i in range(5):
+            yy = L * (0.02 + i * 0.07)
+            ctx.move_to(-w * 0.44, yy)
+            ctx.line_to(-w * 0.3, yy + L * 0.02)
+            ctx.move_to(w * 0.44, yy)
+            ctx.line_to(w * 0.3, yy + L * 0.02)
+            ctx.stroke()
+    ctx.restore()
+
+
+def shoe_pair(ctx, cx, y, L, kind, split=0.0, sy=1.0, a=1.0, gap=0.3):
+    for side in (-1, 1):
+        shoe_top(ctx, cx + side * L * gap, y, L, kind, split, side, sy, a)
+
+
+def web_foot(ctx, x, y, s, ang_deg=0.0, col="#0a0d10", a=0.8, gloss=0.3, sy=1.0, mirror=1):
+    """Wet bare footprint, wide and flat, webbed between long toes. Toes point up at ang 0."""
+    if a <= 0.002:
+        return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(1.0, sy)
+    ctx.rotate(math.radians(ang_deg))
+    if mirror < 0:
+        ctx.scale(-1, 1)
+    setc(ctx, col, a)
+    oval(ctx, 0, s * 0.33, s * 0.19, s * 0.2)
+    ctx.fill()
+    ctx.move_to(-s * 0.17, s * 0.33)
+    ctx.curve_to(-s * 0.3, s * 0.05, -s * 0.37, -s * 0.18, -s * 0.33, -s * 0.31)
+    ctx.line_to(s * 0.35, -s * 0.33)
+    ctx.curve_to(s * 0.37, -s * 0.12, s * 0.27, s * 0.08, s * 0.18, s * 0.33)
+    ctx.close_path()
+    ctx.fill()
+    tips = []
+    for i, ta in enumerate([-30, -10, 9, 28]):
+        r = math.radians(ta) - math.pi / 2
+        bx, by = -s * 0.25 + i * s * 0.165, -s * 0.29
+        ln = s * (0.44 if i in (1, 2) else 0.37)
+        tips.append((bx, by, bx + math.cos(r) * ln, by + math.sin(r) * ln))
+    setc(ctx, col, a * 0.62)
+    ctx.move_to(tips[0][0] - s * 0.07, tips[0][1])
+    for i, (bx, by, tx, ty) in enumerate(tips):
+        ctx.line_to(tx, ty)
+        if i < 3:
+            nx, ny = tips[i + 1][2], tips[i + 1][3]
+            mx, my = (tx + nx) / 2, (ty + ny) / 2
+            ctx.curve_to(mx, my + s * 0.13, mx, my + s * 0.13, nx, ny)
+    ctx.line_to(tips[3][0] + s * 0.07, tips[3][1])
+    ctx.close_path()
+    ctx.fill()
+    setc(ctx, col, a)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for bx, by, tx, ty in tips:
+        ctx.set_line_width(s * 0.08)
+        ctx.move_to(bx, by)
+        ctx.line_to(tx, ty)
+        ctx.stroke()
+        oval(ctx, tx, ty, s * 0.05, s * 0.05)
+        ctx.fill()
+    if gloss > 0:
+        setc(ctx, "#bcd2de", gloss * a * 0.4)
+        oval(ctx, -s * 0.08, -s * 0.06, s * 0.07, s * 0.15)
+        ctx.fill()
+        oval(ctx, s * 0.02, s * 0.32, s * 0.06, s * 0.05)
+        ctx.fill()
+    ctx.restore()
+
+
+def dock_P(X, Z, yh=620.0, F=900.0, hc=1.6, cx=540.0):
+    return cx + F * X / Z, yh + F * hc / Z
+
+
+def lake_water(ctx, W, y0, y1, top, bot, rng, streak_col, n=140, a=0.25):
+    ctx.set_source(vgrad(ctx, 0, y0, 0, y1, [(0, top, 1), (1, bot, 1)]))
+    ctx.rectangle(0, y0, W, y1 - y0)
+    ctx.fill()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for _ in range(n):
+        f = rng.uniform(0, 1) ** 1.7
+        y = y0 + 4 + f * (y1 - y0)
+        ln = 10 + f * 110 * rng.uniform(0.4, 1.0)
+        x = rng.uniform(-40, W)
+        setc(ctx, streak_col, a * rng.uniform(0.3, 1.0) * (1 - 0.5 * f))
+        ctx.set_line_width(1 + f * 3)
+        ctx.move_to(x, y)
+        ctx.line_to(x + ln, y)
+        ctx.stroke()
+
+
+class DockShoes(Scene):
+    """Pre-dawn on my dock, looking along it at the lake. A pair of wet shoes sits at the
+    far end, toes toward the house. The pair changes as each one is named."""
+    has_dynamic = True
+    fog = 0.35
+    grain = 1.0
+    vignette = 0.8
+    YH = 560.0
+    HC = 1.2
+    ZEND = 3.3
+    ZSHOE = 3.0
+
+    def P(self, X, Z):
+        return dock_P(X, Z, self.YH, 900.0, self.HC)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t_slip = self.word_time("slippers", default=1e9) if n > 2 else 1e9
+        self.t_hike = self.word_time("hiking", default=1e9) if n > 2 else 1e9
+        self.t_split = self.line_start(3) if n > 3 else 1e9
+        self.ripples = [(self.rng.uniform(0, 1080), self.rng.uniform(590, 800), self.rng.uniform(0, 6))
+                        for _ in range(10)]
+        sx, sy = self.P(0, self.ZSHOE)
+        self.shoe_xy = (sx, sy)
+
+    def camera(self, t):
+        sx, sy = self.shoe_xy
+        ts = self.t_split
+        keys = [(0.0, 1.0, 0.5, 0.5), (min(ts, self.dur) - 0.4, 1.22, sx / 1080, (sy - 40) / 1920),
+                (min(ts + 2.2, self.dur), 1.6, sx / 1080, sy / 1920), (self.dur, 1.68, sx / 1080, sy / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng, yh = self.W, self.H, self.rng, self.YH
+        ctx.set_source(vgrad(ctx, 0, 0, 0, yh, [(0, "#121a26", 1), (0.55, "#3a4656", 1),
+                                                (0.86, "#7a7f86", 1), (1, "#a39484", 1)]))
+        ctx.rectangle(0, 0, W, yh + 2)
+        ctx.fill()
+        glow(ctx, 760, yh - 10, 420, "#c9a98a", 0.18)
+        # far shore
+        treeline(ctx, yh - 78, 70, "#39424c", rng, W, step=14)
+        setc(ctx, "#2c343d")
+        for i in range(14):
+            x = rng.uniform(0, W)
+            conifer(ctx, x, yh - 4, rng.uniform(40, 95), "#2c343d")
+        lake_water(ctx, W, yh, H, "#6c747b", "#1b2229", rng, "#b9c2c8", n=170, a=0.22)
+        mist_band(ctx, W, yh + 6, 40, 0.5, "#a9b1b8")
+        # dock deck
+        xl, xr = -1.25, 1.25
+        zs = [0.6]
+        while zs[-1] < self.ZEND:
+            zs.append(min(self.ZEND, zs[-1] + 0.2 * (zs[-1] ** 0.35)))
+        for z0, z1 in zip(zs, zs[1:]):
+            tone = mixc("#3d3c38", "#5b5d5b", max(0.0, (z0 - 1) / (self.ZEND - 1)))
+            tone = mixc(tone, "#2a2926", rng.uniform(0, 0.35))
+            a0, b0 = self.P(xl, z0), self.P(xr, z0)
+            a1, b1 = self.P(xl, z1), self.P(xr, z1)
+            setc(ctx, tone)
+            poly(ctx, [a0, b0, b1, a1])
+            ctx.fill()
+            setc(ctx, "#141311", 0.9)
+            ctx.set_line_width(max(1.0, 7.0 / z1))
+            ctx.move_to(*a1)
+            ctx.line_to(*b1)
+            ctx.stroke()
+            # wood grain
+            setc(ctx, "#77756e", 0.08)
+            ctx.set_line_width(max(0.6, 2.0 / z0))
+            for _ in range(3):
+                xx = rng.uniform(xl, xr)
+                p0 = self.P(xx, z0 + 0.03)
+                p1 = self.P(xx + rng.uniform(0.1, 0.5), z0 + 0.03)
+                ctx.move_to(*p0)
+                ctx.line_to(*p1)
+                ctx.stroke()
+        # end face (edge thickness) and stringers
+        e0, e1 = self.P(xl, self.ZEND), self.P(xr, self.ZEND)
+        setc(ctx, "#8f979d", 0.25)
+        ctx.set_line_width(2)
+        ctx.move_to(*e0)
+        ctx.line_to(*e1)
+        ctx.stroke()
+        # wet darkening near the end
+        sx, sy = self.shoe_xy
+        ctx.save()
+        ctx.translate(sx, sy)
+        ctx.scale(1.0, 0.28)
+        glow(ctx, 0, 0, 260, "#0b0c0d", 0.55)
+        ctx.restore()
+        # pilings
+        for X in (xl - 0.05, xr + 0.05):
+            for Z in (1.9, self.ZEND):
+                bx, by = self.P(X, Z)
+                top = by - 900 * 0.75 / Z
+                ww = 900 * 0.16 / Z
+                ctx.set_source(vgrad(ctx, bx - ww, 0, bx + ww, 0, [(0, "#1a1918", 1), (0.6, "#3b3936", 1), (1, "#121110", 1)]))
+                ctx.rectangle(bx - ww / 2, top, ww, by - top + 900 * 0.3 / Z)
+                ctx.fill()
+                setc(ctx, "#4a4844")
+                oval(ctx, bx, top, ww / 2, ww * 0.15)
+                ctx.fill()
+        # swim ladder rails over the end, right of centre
+        for X in (0.55, 0.95):
+            bx, by = self.P(X, self.ZEND - 0.05)
+            s = 900 / self.ZEND
+            limb(ctx, [(bx, by), (bx, by - s * 0.55), (bx + s * 0.04, by - s * 0.78), (bx + s * 0.06, by - s * 0.32)],
+                 s * 0.045, "#7d878e")
+            limb(ctx, [(bx - s * 0.01, by - s * 0.02), (bx - s * 0.01, by - s * 0.55), (bx + s * 0.03, by - s * 0.76), (bx + s * 0.05, by - s * 0.3)],
+                 s * 0.015, "#c2ccd2", 0.6)
+        # wet prints from the ladder to the shoes
+        s = 900 / self.ZSHOE
+        for i, (X, Z) in enumerate([(0.72, 3.25), (0.52, 3.17), (0.34, 3.09)]):
+            px, py = self.P(X, Z)
+            ctx.save()
+            ctx.translate(px, py)
+            ctx.scale(1.0, 0.3)
+            setc(ctx, "#101112", 0.55)
+            ctx.arc(0, 0, s * 0.11, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#a8b4bc", 0.18)
+            ctx.arc(-s * 0.03, -s * 0.03, s * 0.04, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        mist_band(ctx, W, 1700, 260, 0.08, "#9aa4ad")
+
+    def dynamic(self, ctx, t):
+        sx, sy = self.shoe_xy
+        L = 900 / self.ZSHOE * 0.36
+        kind = "work"
+        if t >= self.t_slip - 0.05:
+            kind = "slipper"
+        if t >= self.t_hike - 0.05:
+            kind = "hiker"
+        split = ramp(t, self.t_split + 0.3, self.t_split + 2.6) if kind == "hiker" else 0.0
+        # quick dissolve on a change
+        tc = max([tt for tt in (0.0, self.t_slip - 0.05, self.t_hike - 0.05) if tt <= t] or [0.0])
+        a = ramp(t, tc, tc + 0.35) if tc > 0 else 1.0
+        shoe_pair(ctx, sx, sy, L, kind, split, sy=0.52, a=a, gap=0.33)
+        # ripples on the water, a drip under the dock end
+        for x, y, ph in self.ripples:
+            k = ((t * 0.35 + ph) % 3.0) / 3.0
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1.0, 0.16)
+            setc(ctx, "#cfd6db", 0.18 * (1 - k))
+            ctx.set_line_width(2.5)
+            ctx.arc(0, 0, 20 + k * 120, 0, TAU)
+            ctx.stroke()
+            ctx.restore()
+        drift = (t * 22) % 1080
+        mist_band(ctx, 1080, 600 + 8 * math.sin(t * 0.4), 30, 0.12, "#b6bec4")
+        glow(ctx, drift, 620, 260, "#aeb6bd", 0.06)
+
+
+class DockPrints(Scene):
+    """Close, looking straight down at the wet planks: webbed footprints come up over the
+    end of the dock between the ladder rails and stop at a pair of split hiking boots."""
+    has_dynamic = True
+    fog = 0.3
+    vignette = 0.85
+    EDGE = 360
+    PRINTS = [(470, 470, 8, -1), (600, 615, -6, 1), (478, 770, 5, -1), (602, 925, -4, 1),
+              (482, 1075, 3, -1), (598, 1218, -2, 1)]
+    SHOES = (540, 1385)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t1 = self.line_start(1) if n > 1 else 1e9
+        self.t2 = self.line_start(2) if n > 2 else 1e9
+        self.t3 = self.line_start(3) if n > 3 else 1e9
+        self.drips = [(self.rng.uniform(380, 700), self.rng.uniform(380, 470), self.rng.uniform(0, 2)) for _ in range(5)]
+
+    def camera(self, t):
+        px, py = self.PRINTS[2][0], self.PRINTS[2][1]
+        keys = [(0.0, 1.04, 0.5, 0.45), (self.t1 - 0.2, 1.1, 0.5, 0.42),
+                (self.t1 + 1.6, 1.75, px / 1080, py / 1920), (self.t2, 1.75, px / 1080, (py + 20) / 1920),
+                (self.t2 + 1.6, 1.12, 0.5, 0.5), (self.t3 + 0.4, 1.12, 0.5, 0.52),
+                (self.dur, 1.4, self.SHOES[0] / 1080, (self.SHOES[1] - 40) / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng, E = self.W, self.H, self.rng, self.EDGE
+        # water beyond the end of the dock
+        lake_water(ctx, W, 0, E, "#10171d", "#1d262e", rng, "#8f9ba5", n=60, a=0.2)
+        # planks running across, top-down
+        y = E
+        while y < H + 10:
+            hgt = rng.uniform(128, 150)
+            tone = mixc("#3e3a34", "#24211d", rng.uniform(0, 0.6))
+            ctx.set_source(vgrad(ctx, 0, y, 0, y + hgt, [(0, mixc(tone, "#5a554d", 0.25), 1), (1, tone, 1)]))
+            ctx.rectangle(0, y, W, hgt)
+            ctx.fill()
+            setc(ctx, "#7a7368", 0.08)
+            ctx.set_line_width(1.6)
+            for _ in range(9):
+                gy = y + rng.uniform(8, hgt - 8)
+                gx = rng.uniform(-200, W)
+                ctx.move_to(gx, gy)
+                ctx.curve_to(gx + 150, gy + rng.uniform(-4, 4), gx + 300, gy + rng.uniform(-5, 5), gx + rng.uniform(380, 700), gy)
+                ctx.stroke()
+            for nx in (60, 1020):
+                setc(ctx, "#15120f", 0.9)
+                oval(ctx, nx, y + hgt / 2 - 26, 6, 6)
+                ctx.fill()
+                oval(ctx, nx, y + hgt / 2 + 26, 6, 6)
+                ctx.fill()
+            setc(ctx, "#0a0908")
+            ctx.rectangle(0, y + hgt - 5, W, 7)
+            ctx.fill()
+            y += hgt
+        setc(ctx, "#070809")
+        ctx.rectangle(0, E - 8, W, 14)
+        ctx.fill()
+        # darker wet trail where the water ran off it
+        ctx.save()
+        ctx.translate(540, 820)
+        ctx.scale(0.42, 1.0)
+        glow(ctx, 0, 0, 640, "#090a0b", 0.55)
+        ctx.restore()
+        # puddle at the top of the ladder
+        ctx.save()
+        ctx.translate(540, E + 60)
+        ctx.scale(1.0, 0.35)
+        setc(ctx, "#0b1014", 0.85)
+        ctx.arc(0, 0, 190, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#9fb2bf", 0.12)
+        ctx.arc(-40, -40, 70, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+        # ladder rails curling over the edge, seen from above
+        for x0 in (372, 708):
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for wdt, col, a in ((44, "#2b3034", 1.0), (30, "#7f8a92", 1.0), (8, "#d3dce1", 0.7)):
+                setc(ctx, col, a)
+                ctx.set_line_width(wdt)
+                ctx.move_to(x0, E - 160)
+                ctx.curve_to(x0, E - 40, x0 + (14 if x0 < 540 else -14), E + 40, x0, E + 112)
+                ctx.stroke()
+            setc(ctx, "#1d2226")
+            rrect(ctx, x0 - 38, E + 98, 76, 40, 8)
+            ctx.fill()
+            setc(ctx, "#5e676d")
+            for bx in (-20, 20):
+                oval(ctx, x0 + bx, E + 118, 6, 6)
+                ctx.fill()
+        # the boots the prints stop at
+        shoe_pair(ctx, self.SHOES[0], self.SHOES[1], 230, "hiker", split=1.0, sy=1.0, gap=0.34)
+
+    def dynamic(self, ctx, t):
+        reveal_end = max(min(self.t1 - 0.3, 3.8), 1.2)
+        for i, (x, y, ang, m) in enumerate(self.PRINTS):
+            k = ramp(t, 0.2 + i * reveal_end / len(self.PRINTS), 0.6 + i * reveal_end / len(self.PRINTS))
+            if k <= 0:
+                continue
+            web_foot(ctx, x, y, 150, ang, "#07090b", 0.82 * k, 0.45, mirror=m)
+        for x, y, ph in self.drips:
+            k = ((t * 0.6 + ph) % 2.0) / 2.0
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1.0, 0.4)
+            setc(ctx, "#a9bcc8", 0.25 * (1 - k))
+            ctx.set_line_width(2)
+            ctx.arc(0, 0, 6 + k * 46, 0, TAU)
+            ctx.stroke()
+            ctx.restore()
+
+
+def pale_thing(ctx, x, y, s, pose="sit", k=1.0, pull=0.0, turn=0.0, a=1.0, lit="#d9ddd6", shade="#7f877f"):
+    """Pale hunched thing in profile, facing right. (x, y) is where it sits on the dock;
+    s is pixels per metre. pose 'climb' rises out of the water with k 0..1."""
+    ctx.save()
+    ctx.translate(x, y)
+    col = mixc(shade, lit, 0.55)
+    if pose == "climb":
+        rise = (1 - k) * 1.25 * s
+        ctx.translate(0, rise)
+        # body: hunched, arms reaching forward onto the dock
+        limb(ctx, [(0, 0), (-0.05 * s, -0.4 * s), (0.05 * s, -0.95 * s), (0.25 * s, -1.05 * s)], 0.26 * s, col, a)
+        setc(ctx, col, a)
+        oval(ctx, 0.36 * s, -1.02 * s, 0.13 * s, 0.11 * s)
+        ctx.fill()
+        for dx in (0.0, 0.12):
+            limb(ctx, [(0.15 * s + dx * s, -0.9 * s), (0.5 * s + dx * s, -0.7 * s), (0.62 * s + dx * s, -0.25 * s - rise * 0.8)],
+                 0.07 * s, col, a)
+        ctx.restore()
+        return
+    # seated: hips at origin, knees up, hunched far over its feet
+    limb(ctx, [(0, -0.05 * s), (0.25 * s, -0.42 * s), (0.5 * s, -0.4 * s)], 0.13 * s, shade, a)   # far leg
+    limb(ctx, [(0.5 * s, -0.4 * s), (0.62 * s, -0.02 * s)], 0.1 * s, shade, a)
+    limb(ctx, [(0, -0.1 * s), (-0.06 * s, -0.5 * s), (0.08 * s, -0.86 * s), (0.36 * s, -0.84 * s)], 0.27 * s, col, a)  # spine
+    # near leg
+    limb(ctx, [(0.04 * s, -0.04 * s), (0.32 * s, -0.48 * s), (0.56 * s, -0.46 * s)], 0.14 * s, col, a)
+    limb(ctx, [(0.56 * s, -0.46 * s), (0.7 * s, -0.02 * s)], 0.11 * s, col, a)
+    # long feet, webbed, flat on the boards
+    setc(ctx, col, a)
+    for fx in (0.62, 0.72):
+        ctx.move_to(fx * s - 0.05 * s, -0.02 * s)
+        ctx.line_to(fx * s + 0.3 * s, 0.0)
+        ctx.line_to(fx * s + 0.28 * s, 0.04 * s)
+        ctx.line_to(fx * s - 0.06 * s, 0.03 * s)
+        ctx.close_path()
+        ctx.fill()
+    # arms working at the feet
+    ph = math.sin(pull * TAU) * 0.06 * s
+    for i, dx in enumerate((0.0, 0.08)):
+        limb(ctx, [(0.28 * s, -0.78 * s), (0.5 * s + dx * s, -0.58 * s + ph * (1 if i else -1)),
+                   (0.66 * s + dx * s, -0.12 * s + ph * (1 if i else -1))], 0.065 * s, col, a)
+    # head, low and forward; turns toward the window with turn 0..1
+    hx, hy = 0.46 * s - 0.08 * s * turn, -0.86 * s - 0.06 * s * turn
+    setc(ctx, col, a)
+    oval(ctx, hx, hy, 0.12 * s * (1 - 0.15 * turn), 0.11 * s)
+    ctx.fill()
+    setc(ctx, lit, a * 0.6)
+    oval(ctx, hx + 0.03 * s, hy - 0.03 * s, 0.06 * s, 0.05 * s)
+    ctx.fill()
+    if turn > 0.02:
+        for ex in (-0.045, 0.035):
+            glow(ctx, hx + ex * s, hy + 0.0 * s, 0.07 * s, "#f3f0d0", 0.65 * turn * a)
+            setc(ctx, "#fbf8e6", turn * a)
+            oval(ctx, hx + ex * s, hy, 0.016 * s, 0.013 * s)
+            ctx.fill()
+    ctx.restore()
+
+
+class WindowDock(Scene):
+    """Night, from my dark upstairs window: the lawn, the dock, the lake under the moon.
+    Something pale climbs the ladder, sits at the end trying on boots, then looks at me."""
+    has_dynamic = True
+    fog = 0.5
+    push = 0.0
+    YH = 650.0
+    HC = 4.0
+    ZEND = 9.5
+    XC = 0.9
+    WIN = (150, 380, 780, 1100)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t1 = self.line_start(1) if n > 1 else 1e9
+        self.t2 = self.line_start(2) if n > 2 else 1e9
+        self.t3 = self.line_start(3) if n > 3 else 1e9
+        self.t4 = self.line_start(4) if n > 4 else 1e9
+        self.t_win = self.word_time("window", line=4 if n > 4 else None, default=self.t4 + 2.0)
+        self.end = self.P(self.XC, self.ZEND)
+        self.s_end = 900.0 / self.ZEND
+
+    def P(self, X, Z):
+        return dock_P(X, Z, self.YH, 900.0, self.HC)
+
+    def camera(self, t):
+        ex, ey = self.end
+        keys = [(0.0, 1.0, 0.5, 0.5), (self.t1, 1.12, 0.52, 0.52), (self.t1 + 2.5, 1.45, ex / 1080, (ey - 50) / 1920),
+                (self.t4, 1.55, ex / 1080, (ey - 50) / 1920), (self.t_win + 0.2, 1.95, (ex + 10) / 1080, (ey - 60) / 1920),
+                (self.dur, 2.0, (ex + 10) / 1080, (ey - 60) / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng, yh = self.W, self.H, self.rng, self.YH
+        ctx.set_source(vgrad(ctx, 0, 300, 0, yh, [(0, "#060a12", 1), (0.7, "#101a28", 1), (1, "#1c2838", 1)]))
+        ctx.rectangle(0, 0, W, yh + 2)
+        ctx.fill()
+        for _ in range(70):
+            setc(ctx, "#cfd8e6", rng.uniform(0.15, 0.6))
+            ctx.arc(rng.uniform(0, W), rng.uniform(380, yh - 70), rng.uniform(0.8, 1.8), 0, TAU)
+            ctx.fill()
+        moon(ctx, 800, 470, 34)
+        treeline(ctx, yh - 70, 64, "#070b10", rng, W, step=13)
+        for _ in range(16):
+            conifer(ctx, rng.uniform(0, W), yh - 2, rng.uniform(40, 110), "#070b10")
+        lake_water(ctx, W, yh, 1500, "#18222f", "#0b1119", rng, "#7f90a6", n=120, a=0.18)
+        # moon glitter
+        for i in range(70):
+            f = rng.uniform(0, 1)
+            yy = yh + 6 + f ** 1.4 * 520
+            ww = rng.uniform(8, 40) * (1 + f)
+            setc(ctx, "#dfe8f2", rng.uniform(0.15, 0.55) * (1 - f * 0.6))
+            ctx.rectangle(800 + rng.normal(0, 18 + f * 50) - ww / 2, yy, ww, 2 + f * 2)
+            ctx.fill()
+        # lawn sloping down to the shore
+        shore = self.P(0, 5.6)[1]
+        setc(ctx, "#05080a")
+        ctx.move_to(0, shore - 40)
+        ctx.curve_to(300, shore - 10, 700, shore + 10, W, shore - 30)
+        ctx.line_to(W, H)
+        ctx.line_to(0, H)
+        ctx.close_path()
+        ctx.fill()
+        # dock in perspective
+        xl, xr = self.XC - 1.1, self.XC + 1.1
+        a0, b0 = self.P(xl, 5.0), self.P(xr, 5.0)
+        a1, b1 = self.P(xl, self.ZEND), self.P(xr, self.ZEND)
+        setc(ctx, "#2a2f35")
+        poly(ctx, [a0, b0, b1, a1])
+        ctx.fill()
+        z = 5.0
+        while z < self.ZEND:
+            p, q = self.P(xl, z), self.P(xr, z)
+            setc(ctx, "#12161a", 0.8)
+            ctx.set_line_width(max(0.8, 5.0 / z))
+            ctx.move_to(*p)
+            ctx.line_to(*q)
+            ctx.stroke()
+            z += 0.35
+        setc(ctx, "#8fa0b2", 0.18)
+        ctx.set_line_width(2)
+        ctx.move_to(*b0)
+        ctx.line_to(*b1)
+        ctx.stroke()
+        setc(ctx, "#05070a")
+        ctx.rectangle(a1[0], a1[1], b1[0] - a1[0], 900 * 0.25 / self.ZEND)
+        ctx.fill()
+        for X in (xl - 0.05, xr + 0.05):
+            for Z in (6.5, 9.0, self.ZEND):
+                bx, by = self.P(X, Z)
+                hh = 900 * 0.6 / Z
+                setc(ctx, "#0b0e12")
+                ctx.rectangle(bx - 900 * 0.07 / Z, by - hh, 900 * 0.14 / Z, hh + 900 * 0.4 / Z)
+                ctx.fill()
+        # ladder rails at the far end
+        s = self.s_end
+        for X in (self.XC + 0.35, self.XC + 0.7):
+            bx, by = self.P(X, self.ZEND - 0.05)
+            limb(ctx, [(bx, by), (bx, by - s * 0.5), (bx + s * 0.02, by - s * 0.66), (bx + s * 0.03, by - s * 0.2)],
+                 max(2.0, s * 0.045), "#7a8796", 0.8)
+        # the dark room around the window
+        x, y, w, h = self.WIN
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#05060a", 1), (0.5, "#090b10", 1), (1, "#030405", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.rectangle(x, y, w, h)
+        ctx.fill()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        setc(ctx, "#0b0d11")
+        ctx.rectangle(x, y, w, 28)
+        ctx.rectangle(x, y + h - 28, w, 28)
+        ctx.rectangle(x, y, 28, h)
+        ctx.rectangle(x + w - 28, y, 28, h)
+        ctx.rectangle(x, 540, w, 20)
+        ctx.rectangle(300, y, 20, h)
+        ctx.fill()
+        setc(ctx, "#6d7c90", 0.12)
+        ctx.set_line_width(3)
+        ctx.rectangle(x + 28, y + 28, w - 56, h - 56)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 0, y + h, 0, y + h + 60, [(0, "#232b38", 1), (1, "#06070a", 1)]))
+        ctx.rectangle(x - 30, y + h, w + 60, 60)
+        ctx.fill()
+        for side in (-1, 1):
+            x0 = x if side < 0 else x + w
+            setc(ctx, "#020203")
+            ctx.move_to(x0 - side * 50, y - 40)
+            ctx.curve_to(x0 + side * 60, y + 300, x0 + side * 30, y + 700, x0 + side * 80, y + h + 40)
+            ctx.line_to(x0 - side * 160, y + h + 40)
+            ctx.line_to(x0 - side * 160, y - 40)
+            ctx.close_path()
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        x, y, w, h = self.WIN
+        ctx.save()
+        ctx.rectangle(x + 28, y + 28, w - 56, h - 56)
+        ctx.clip()
+        s = self.s_end
+        ex, ey = self.end
+        seat_x, seat_y = ex - 0.2 * s, ey - 0.02 * s
+        # water line just beyond the end, where it climbs out
+        wl = self.P(self.XC + 0.5, self.ZEND + 0.25)
+        if self.t1 <= t < self.t2:
+            k = ramp(t, self.t1 + 0.6, self.t1 + 3.2)
+            ctx.save()
+            ctx.rectangle(0, 0, 1080, wl[1])
+            ctx.clip()
+            pale_thing(ctx, wl[0] - 0.3 * s, wl[1], s, "climb", k=k, a=0.95)
+            ctx.restore()
+            rk = (t * 0.8) % 1.0
+            ctx.save()
+            ctx.translate(wl[0], wl[1])
+            ctx.scale(1.0, 0.2)
+            setc(ctx, "#cfd9e6", 0.35 * (1 - rk))
+            ctx.set_line_width(2)
+            ctx.arc(0, 0, 0.3 * s + rk * 1.2 * s, 0, TAU)
+            ctx.stroke()
+            ctx.restore()
+        elif t >= self.t2:
+            pull = (t - self.t2) * 0.9 if t < self.t3 + 0.8 else 0.0
+            turn = ramp(t, self.t4 + 0.6, self.t_win)
+            pale_thing(ctx, seat_x, seat_y, s, "sit", pull=pull, turn=turn, a=0.95)
+            Lb = 0.42 * s
+            if t < self.t3 + 0.8:
+                for dx in (0.72, 0.84):
+                    shoe_top(ctx, seat_x + dx * s, seat_y - 0.05 * s, Lb, "rubber", 0.0, 1, sy=0.45, a=0.95, rot=-80)
+            else:
+                k = ramp(t, self.t3 + 0.8, self.t3 + 1.6)
+                for i, dx in enumerate((-0.55, -0.35)):
+                    shoe_top(ctx, seat_x + dx * s, seat_y + 0.06 * s, Lb, "rubber", 0.6, 1 if i else -1, sy=0.45, a=0.95 * k)
+        ctx.restore()
+
+
+class WetStairs(Scene):
+    """Grey morning at the bottom of my stairs: the empty spot on the boot mat, a trail of
+    lake water across the floor and up every step. Something walks the landing above."""
+    has_dynamic = True
+    fog = 0.3
+    vignette = 0.85
+    flicker = 0.0
+    N = 10
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t1 = self.line_start(1) if n > 1 else 1e9
+        self.t2 = self.line_start(2) if n > 2 else 1e9
+        self.t3 = self.line_start(3) if n > 3 else 1e9
+        self.t4 = self.line_start(4) if n > 4 else 1e9
+        self.t_walk = self.word_time("walking", line=3 if n > 3 else None, default=self.t3 + 2.0)
+        self.t_fit = self.word_time("fit", line=4 if n > 4 else None, default=self.t4 + 0.4)
+        # stairs geometry: list of (y_bottom, height, half_width, tread)
+        self.steps = []
+        yb, hgt, hw = 1290.0, 80.0, 300.0
+        for i in range(self.N):
+            tread = max(0.0, hgt * (0.42 - i * 0.05))
+            self.steps.append((yb, hgt, hw, tread))
+            yb -= hgt + tread
+            hgt *= 0.95
+            hw *= 0.965
+        self.top_y = yb
+
+    def camera(self, t):
+        keys = [(0.0, 1.04, 0.5, 0.52), (self.t1 - 0.3, 1.08, 0.48, 0.55), (self.t1 + 1.2, 1.75, 270 / 1080, 1345 / 1920),
+                (self.t2, 1.75, 300 / 1080, 1335 / 1920), (self.t2 + 2.0, 1.12, 0.5, 0.47),
+                (self.t3 + 0.5, 1.2, 0.5, (self.top_y + 260) / 1920), (self.t_fit, 1.5, 0.5, (self.top_y + 120) / 1920),
+                (self.dur, 1.62, 0.5, (self.top_y + 110) / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#0d0f12")
+        # walls of the stairwell
+        top = self.top_y
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#14171b", 1), (0.5, "#262a2f", 1), (1, "#16181b", 1)]))
+        poly(ctx, [(0, 0), (W, 0), (W, H), (0, H)])
+        ctx.fill()
+        # morning light from the front door at left
+        glow(ctx, -60, 1150, 700, "#8d99a5", 0.22)
+        # floor
+        ctx.set_source(vgrad(ctx, 0, 1290, 0, H, [(0, "#2a241e", 1), (1, "#17130f", 1)]))
+        ctx.rectangle(0, 1290, W, H - 1290)
+        ctx.fill()
+        setc(ctx, "#0c0a08", 0.8)
+        ctx.set_line_width(2)
+        for i in range(-8, 12):
+            ctx.move_to(540 + i * 40, 1290)
+            ctx.line_to(540 + i * 200, H)
+            ctx.stroke()
+        # landing at the top, faint window light
+        st = self.steps[-1]
+        lx0, lx1 = 540 - st[2] - 30, 540 + st[2] + 30
+        setc(ctx, "#08090b")
+        ctx.rectangle(lx0, 300, lx1 - lx0, top - 300 + 4)
+        ctx.fill()
+        glow(ctx, 640, top - 130, 300, "#8794a0", 0.5)
+        setc(ctx, "#03040a")
+        ctx.rectangle(470, 330, 140, top - 330)
+        ctx.fill()
+        # side walls converging up the stair
+        for side in (-1, 1):
+            pts = [(540 + side * (self.steps[0][2] + 40), 1295)]
+            for yb, hgt, hw, tread in self.steps:
+                pts.append((540 + side * (hw + 40), yb - hgt - tread))
+            pts += [(540 + side * 620, pts[-1][1]), (540 + side * 620, 1295)]
+            setc(ctx, "#1d2025")
+            poly(ctx, pts)
+            ctx.fill()
+            # banister / handrail on the right
+        setc(ctx, "#0e0f11")
+        ctx.set_line_width(14)
+        ctx.move_to(540 + self.steps[0][2] + 10, 1180)
+        ctx.line_to(540 + self.steps[-1][2] + 10, self.top_y - 70)
+        ctx.stroke()
+        for yb, hgt, hw, tread in self.steps[::2]:
+            ctx.set_line_width(6)
+            ctx.move_to(540 + hw + 10, yb - hgt)
+            ctx.line_to(540 + hw + 10, yb - hgt - 105)
+            ctx.stroke()
+        # the steps
+        for i, (yb, hgt, hw, tread) in enumerate(self.steps):
+            lightk = 0.55 - i * 0.035
+            ctx.set_source(vgrad(ctx, 0, yb - hgt, 0, yb, [(0, mixc("#2c2620", "#4d4338", lightk), 1), (1, "#1f1a15", 1)]))
+            ctx.rectangle(540 - hw, yb - hgt, 2 * hw, hgt)
+            ctx.fill()
+            if tread > 0:
+                setc(ctx, mixc("#3a322a", "#5d5244", lightk))
+                ctx.rectangle(540 - hw * 1.01, yb - hgt - tread, 2 * hw * 1.01, tread)
+                ctx.fill()
+            setc(ctx, "#6b5f50", 0.35)
+            ctx.rectangle(540 - hw * 1.02, yb - hgt - 3, 2 * hw * 1.02, 4)
+            ctx.fill()
+        # the boot mat by the door, two clean shapes where my boots stood
+        setc(ctx, "#2f261b")
+        ctx.save()
+        ctx.translate(250, 1345)
+        ctx.scale(1.0, 0.42)
+        rrect(ctx, -170, -120, 340, 240, 18)
+        ctx.restore()
+        ctx.fill()
+        for i in range(500):
+            setc(ctx, "#5a4a35", rng.uniform(0.1, 0.4))
+            px, py = rng.uniform(85, 415), rng.uniform(1297, 1393)
+            ctx.rectangle(px, py, 3, 1.5)
+            ctx.fill()
+        for dx in (-48, 48):
+            setc(ctx, "#5a4a34", 0.95)
+            bx, by = 250 + dx, 1345
+            ctx.move_to(bx - 22, by + 36)
+            ctx.curve_to(bx - 34, by + 8, bx - 30, by - 30, bx - 4, by - 38)
+            ctx.curve_to(bx + 24, by - 40, bx + 34, by - 12, bx + 26, by + 10)
+            ctx.curve_to(bx + 20, by + 30, bx + 14, by + 40, bx - 22, by + 36)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#1d160e", 0.6)
+            ctx.set_line_width(2)
+            ctx.move_to(bx - 22, by + 36)
+            ctx.curve_to(bx - 34, by + 8, bx - 30, by - 30, bx - 4, by - 38)
+            ctx.stroke()
+        # lake water: trail across the floor and up the steps
+        for i, (x, y, ang, m) in enumerate([(150, 1520, 60, -1), (260, 1470, 50, 1), (360, 1410, 35, -1), (450, 1360, 20, 1)]):
+            web_foot(ctx, x, y, 120, ang, "#0a0c0e", 0.75, 0.5, sy=0.45, mirror=m)
+        for i, (yb, hgt, hw, tread) in enumerate(self.steps):
+            if tread > 3:
+                fx = 540 + (-1 if i % 2 else 1) * hw * 0.2
+                ctx.save()
+                ctx.translate(fx, yb - hgt - tread * 0.5)
+                ctx.scale(1.0, max(tread, 4) / (hw * 0.34))
+                setc(ctx, "#0b0d0f", 0.75)
+                ctx.arc(0, 0, hw * 0.17, 0, TAU)
+                ctx.fill()
+                setc(ctx, "#a9bcc8", 0.22)
+                ctx.arc(-hw * 0.05, -hw * 0.06, hw * 0.06, 0, TAU)
+                ctx.fill()
+                ctx.restore()
+                setc(ctx, "#0b0d0f", 0.6)
+                ctx.set_line_width(3)
+                ctx.move_to(fx, yb - hgt)
+                ctx.line_to(fx + rng.uniform(-3, 3), yb - hgt * 0.35)
+                ctx.stroke()
+            # drips running down each riser
+            for _ in range(2):
+                dx = 540 + rng.uniform(-0.4, 0.4) * hw
+                setc(ctx, "#a7b6c0", 0.18)
+                ctx.set_line_width(2.2)
+                ctx.move_to(dx, yb - hgt + 2)
+                ctx.line_to(dx + rng.uniform(-2, 2), yb - hgt + hgt * rng.uniform(0.3, 0.8))
+                ctx.stroke()
+        # puddle at the bottom step
+        ctx.save()
+        ctx.translate(540, 1330)
+        ctx.scale(1.0, 0.18)
+        setc(ctx, "#0a0d10", 0.8)
+        ctx.arc(0, 0, 220, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#93a6b3", 0.12)
+        ctx.arc(-50, -30, 90, 0, TAU)
+        ctx.fill()
+        ctx.restore()
+
+    def dynamic(self, ctx, t):
+        top = self.top_y
+        st = self.steps[-1]
+        # something crossing the landing: blocks the window light, back and forth
+        if t >= self.t_walk - 0.2:
+            ph = (t - self.t_walk + 0.2) * 0.55
+            xpos = 540 + 210 * math.sin(ph * math.pi)
+            ctx.save()
+            ctx.rectangle(540 - st[2] - 30, 300, 2 * st[2] + 60, top - 300 + 2)
+            ctx.clip()
+            ctx.save()
+            ctx.translate(xpos, top - 150)
+            ctx.scale(0.55, 1.0)
+            glow(ctx, 0, 0, 230, "#000000", 0.85)
+            ctx.restore()
+            ctx.restore()
+        # my boots step onto the top stair, pale thin ankles rising out of them
+        if t >= self.t_fit - 0.15:
+            k = ramp(t, self.t_fit - 0.15, self.t_fit + 0.35)
+            yb, hgt, hw, tread = st
+            by = yb - hgt - tread * 0.4 - 4
+            for dx, lift in ((-46, 0.0), (46, 1.0)):
+                lk = lift * (1 - k) * 18
+                bx = 540 + dx
+                ctx.set_source(vgrad(ctx, 0, by - 150, 0, by, [(0, "#a7aca6", 0.0), (0.45, "#a7aca6", 0.9 * k), (1, "#c7ccc5", k)]))
+                ctx.rectangle(bx - 9, by - 150 - lk, 18, 110)
+                ctx.fill()
+                # boot: front view, laces, toe toward me
+                setc(ctx, "#1c130a", k)
+                rrect(ctx, bx - 30, by - 60 - lk, 60, 62, 16)
+                ctx.fill()
+                ctx.set_source(vgrad(ctx, bx - 30, 0, bx + 30, 0, [(0, "#5a3f20", k), (0.5, "#93693a", k), (1, "#4c351b", k)]))
+                rrect(ctx, bx - 26, by - 58 - lk, 52, 56, 14)
+                ctx.fill()
+                setc(ctx, "#e0d2aa", 0.8 * k)
+                ctx.set_line_width(2.5)
+                for j in range(3):
+                    yy = by - 50 + j * 11 - lk
+                    ctx.move_to(bx - 11, yy)
+                    ctx.line_to(bx + 11, yy + 4)
+                    ctx.stroke()
+                setc(ctx, "#2a1b0d", k)
+                oval(ctx, bx, by - 6 - lk, 30, 9)
+                ctx.fill()
+
+
+SCENES.update({
+    "dock_shoes": DockShoes,
+    "dock_prints": DockPrints,
+    "window_dock": WindowDock,
+    "wet_stairs": WetStairs,
+})

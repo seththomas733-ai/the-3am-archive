@@ -161,5 +161,25 @@
     "buffer_asset_id": "6b3696a935c3e84956573569",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-ny for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-31",
+    "slot": "19:00 America/Chicago",
+    "title": "Every Morning, There's a Different Pair of Wet Shoes on My Dock",
+    "subgenre": "lake / water (lakefront house and dock)",
+    "premise": "Every morning a different pair of wet shoes sits at the end of the narrator's dock, side by side, toes toward her house, stretched and split; webbed bare footprints come up the swim ladder to them. Something climbs out of the lake at night to try on shoes taken from the porches along the lake road, and hers is the last house.",
+    "twist": "She watches at 3 AM: a pale hunched thing climbs the ladder, works a pair of rubber boots onto its feet, sets them down when they don't fit, and looks at her window. In the morning the dock is empty, her boots are gone from the front door, lake water runs up the stairs, and she can hear her boots walking above her. They fit.",
+    "scenes": [
+      "dock_shoes",
+      "dock_prints",
+      "window_dock",
+      "wet_stairs"
+    ],
+    "story_file": "file012_dock_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b36ea80ab26feef8bb32b37",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-dock for the upload.",
+    "posted_for": null
   }
 ]

@@ -1,0 +1,68 @@
+{
+  "file_no": 12,
+  "slug": "wet-shoes-dock",
+  "title": "Every Morning, There's a Different Pair of Wet Shoes on My Dock",
+  "description": "Archive File 012. Every morning, there's a different pair of wet shoes at the end of my dock, lined up neatly, stretched and split like something forced its feet inside. Last night I stayed up to see what climbs out of the lake to try them on.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #lakehouse",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "lake horror",
+    "lake house scary story",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:00 AM",
+  "scenes": [
+    {
+      "kind": "dock_shoes",
+      "params": {"seed": 81},
+      "lines": [
+        {"text": "Every morning, there's a different pair of wet shoes at the end of my dock.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "Side by side. Toes pointing at my house.", "pause": 0.6},
+        {"text": "Work boots. Slippers. My neighbor's hiking boots, the ones from her porch.", "pause": 0.5},
+        {"text": "Every pair is stretched and split, like something forced its feet inside.", "pause": 0.8}
+      ]
+    },
+    {
+      "kind": "dock_prints",
+      "params": {"seed": 82},
+      "lines": [
+        {"text": "Wet footprints come up the swim ladder and stop at the shoes.", "pause": 0.6},
+        {"text": "Bare feet. Wide and flat. Webbed between the toes.", "pause": 0.7},
+        {"text": "Something climbs out of the lake at night to try them on.", "pause": 0.8, "sfx": ["boom"]},
+        {"text": "Every house on this road has lost a pair. Mine is the last house.", "pause": 0.9}
+      ]
+    },
+    {
+      "kind": "window_dock",
+      "params": {"seed": 83},
+      "lines": [
+        {"text": "So last night I turned off every light and watched the dock.", "pause": 0.6, "sfx": ["heartbeat_start"]},
+        {"text": "At three, something pale pulled itself up the ladder.", "pause": 0.7},
+        {"text": "It sat down and worked a pair of rubber boots onto its feet. Slowly.", "pause": 0.6},
+        {"text": "They didn't fit. It set them down, side by side.", "pause": 0.7},
+        {"text": "Then it turned its head and looked straight at my window.", "pause": 1.0, "sfx": ["heartbeat_stop", "hit@window"]}
+      ]
+    },
+    {
+      "kind": "wet_stairs",
+      "params": {"seed": 84},
+      "lines": [
+        {"text": "I must have fallen asleep. This morning, the dock is empty.", "pause": 0.6},
+        {"text": "My boots aren't by the front door.", "pause": 0.6},
+        {"text": "There's lake water across my floor, and up the stairs.", "pause": 0.7},
+        {"text": "And right now, above me, I can hear my boots walking.", "pause": 0.9, "sfx": ["palm_thud@walking"]},
+        {"text": "They fit.", "pause": 1.6, "sfx": ["boom"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}
