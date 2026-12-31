@@ -6853,7 +6853,752 @@ class DoorGap(Scene):
         ctx.fill()
 
 
+
+# ----------------------------------------------------------------- File 012 (New Year's roof) scenes
+FW_COLS = ["#ffd27a", "#ff5a4f", "#f4f1ff", "#6fe0d0", "#ffb347", "#c38bff", "#ff8fc8"]
+CONF_COLS = ["#e8c25a", "#d9dde6", "#e0483e", "#56c7b8", "#f0a43a", "#b9a2ff"]
+FROST = "#a9c3e0"
+WARM_RIM = "#ffcf9a"
+
+
+def fireworks_plan(rng, dur, xr, yr, every=(0.65, 1.25), rr=(140, 230)):
+    out, t = [], -1.6
+    while t < dur + 1.0:
+        t += rng.uniform(*every)
+        out.append({"t": t, "x": rng.uniform(*xr), "y": rng.uniform(*yr), "r": rng.uniform(*rr),
+                    "col": FW_COLS[int(rng.integers(len(FW_COLS)))], "n": int(rng.integers(26, 38)),
+                    "rot": rng.uniform(0, TAU), "ring": bool(rng.random() < 0.3)})
+    return out
+
+
+def draw_fireworks(ctx, plan, t, sky_glow=True, alpha=1.0):
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for b in plan:
+        age = t - b["t"]
+        if age < -0.55 or age > 2.6:
+            continue
+        bx, by = b["x"], b["y"]
+        if age < 0:
+            k = (age + 0.55) / 0.55
+            y = by + (1 - k) * 420
+            setc(ctx, "#ffe4b0", 0.75 * alpha)
+            ctx.arc(bx, y, 3.2, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#ffd59a", 0.25 * alpha)
+            ctx.set_line_width(2)
+            ctx.move_to(bx, y)
+            ctx.line_to(bx + math.sin(y * 0.05) * 2, y + 70)
+            ctx.stroke()
+            continue
+        flash = max(0.0, 1 - age / 0.45)
+        if sky_glow and flash > 0:
+            glow(ctx, bx, by, b["r"] * 3.2, b["col"], 0.16 * flash * alpha)
+            glow(ctx, bx, by, b["r"] * 0.8, "#ffffff", 0.3 * flash * alpha)
+        if fade_glow := max(0.0, 1 - age / 1.6):
+            glow(ctx, bx, by + 30, b["r"] * 1.4, b["col"], 0.09 * fade_glow * alpha)
+        fade = max(0.0, 1 - age / 2.4) ** 1.4
+        R = b["r"] * (1 - math.exp(-age * 3.4))
+        drop = 46 * age * age
+        n = b["n"]
+        for i in range(n):
+            a = b["rot"] + TAU * i / n
+            rr = R * (1.0 if b["ring"] else (0.86 + 0.14 * math.sin(i * 7.7)))
+            x1, y1 = bx + math.cos(a) * rr, by + math.sin(a) * rr + drop
+            r0 = rr * max(0.0, 0.74 - 0.1 * age)
+            x0, y0 = bx + math.cos(a) * r0, by + math.sin(a) * r0 + drop * 0.7
+            setc(ctx, b["col"], 0.9 * fade * alpha)
+            ctx.set_line_width(3.6)
+            ctx.move_to(x0, y0)
+            ctx.line_to(x1, y1)
+            ctx.stroke()
+            tw = 0.75 + 0.25 * math.sin(age * 40 + i * 2.1)
+            setc(ctx, "#fff6e6", 0.9 * fade * tw * alpha)
+            ctx.arc(x1, y1, 3.8, 0, TAU)
+            ctx.fill()
+
+
+def reflect_fireworks(ctx, plan, t, y0, y1, W, alpha=1.0):
+    """Wavy coloured streaks on the river under each young burst."""
+    for b in plan:
+        age = t - b["t"]
+        if age < 0 or age > 2.0:
+            continue
+        k = max(0.0, 1 - age / 2.0) ** 1.5
+        for j in range(9):
+            yy = y0 + 6 + (y1 - y0 - 12) * j / 8
+            wob = math.sin(t * 3 + j * 1.7) * 10
+            ww = b["r"] * (0.25 + 0.35 * (j / 8))
+            setc(ctx, b["col"], 0.16 * k * alpha * (1 - 0.6 * j / 8))
+            ctx.rectangle(b["x"] - ww / 2 + wob, yy, ww, 3)
+            ctx.fill()
+
+
+def skyline(ctx, rng, W, base, hmin, hmax, wmin=50, wmax=130, col="#06070c", win=0.32):
+    x, out = -20, []
+    while x < W + 20:
+        w = rng.uniform(wmin, wmax)
+        h = rng.uniform(hmin, hmax) * (1.6 if rng.random() < 0.12 else 1.0)
+        out.append((x, base - h, w, h))
+        x += w + rng.uniform(-6, 4)
+    for (bx, by, bw, bh) in out:
+        setc(ctx, mixc(col, "#141826", rng.uniform(0, 0.5)))
+        ctx.rectangle(bx, by, bw, bh + 2)
+        ctx.fill()
+        if rng.random() < 0.2:
+            ctx.rectangle(bx + bw * 0.45, by - bh * 0.18, 4, bh * 0.18)
+            ctx.fill()
+            setc(ctx, "#ff3b30", 0.8)
+            ctx.arc(bx + bw * 0.45 + 2, by - bh * 0.18, 3, 0, TAU)
+            ctx.fill()
+        cols = max(1, int(bw // 16))
+        rows = max(1, int(bh // 22))
+        for r in range(rows):
+            for c in range(cols):
+                if rng.random() < win:
+                    setc(ctx, "#ffd894" if rng.random() < 0.75 else "#cfe0ff", rng.uniform(0.25, 0.7))
+                    ctx.rectangle(bx + 6 + c * 16, by + 10 + r * 22, 7, 9)
+                    ctx.fill()
+    return out
+
+
+def roof_base(ctx, rng, W, H, horizon, river_h, parapet_y, sky_low="#2b1c38", hmin=70, hmax=240):
+    ctx.set_source(vgrad(ctx, 0, 0, 0, horizon, [(0, "#020309", 1), (0.55, "#0a0d20", 1), (1, sky_low, 1)]))
+    ctx.rectangle(0, 0, W, horizon + 2)
+    ctx.fill()
+    glow(ctx, W * 0.5, horizon, 900, "#4a2a3a", 0.25)
+    for _ in range(70):
+        setc(ctx, "#cfd8e6", rng.uniform(0.1, 0.45))
+        ctx.arc(rng.uniform(0, W), rng.uniform(0, horizon * 0.55), rng.uniform(0.7, 1.8), 0, TAU)
+        ctx.fill()
+    bl = skyline(ctx, rng, W, horizon, hmin, hmax)
+    # river
+    ctx.set_source(vgrad(ctx, 0, horizon, 0, horizon + river_h,
+                         [(0, "#1d1630", 1), (1, "#0a0b14", 1)]))
+    ctx.rectangle(0, horizon, W, river_h)
+    ctx.fill()
+    for (bx, by, bw, bh) in bl:
+        if rng.random() < 0.6:
+            for j in range(4):
+                setc(ctx, "#ffd894", rng.uniform(0.06, 0.16))
+                ctx.rectangle(bx + rng.uniform(0, bw * 0.6), horizon + 8 + j * river_h / 5, rng.uniform(10, 34), 2)
+                ctx.fill()
+    # parapet and roof deck
+    setc(ctx, "#0e0f15")
+    ctx.rectangle(0, parapet_y, W, 70)
+    ctx.fill()
+    setc(ctx, "#2a2c36", 0.9)
+    ctx.rectangle(0, parapet_y, W, 6)
+    ctx.fill()
+    ctx.set_source(vgrad(ctx, 0, parapet_y + 70, 0, H, [(0, "#0b0b0f", 1), (1, "#030304", 1)]))
+    ctx.rectangle(0, parapet_y + 70, W, H - parapet_y - 70)
+    ctx.fill()
+    return bl
+
+
+def string_lights(ctx, W, y_top, sag, n_strands=2, t=0.0, bulbs=15, dim=1.0, spread=70):
+    for s in range(n_strands):
+        ya = y_top + s * spread
+        setc(ctx, "#000000", 0.85)
+        ctx.set_line_width(2)
+        pts = []
+        for i in range(41):
+            u = i / 40
+            pts.append((-10 + (W + 20) * u, ya + sag * 4 * u * (1 - u) + (s * 25) * u))
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+        for i in range(bulbs):
+            u = (i + 0.5) / bulbs
+            x = -10 + (W + 20) * u
+            y = ya + sag * 4 * u * (1 - u) + (s * 25) * u + 10
+            tw = dim * (0.85 + 0.15 * math.sin(t * 2.3 + i * 1.9 + s))
+            glow(ctx, x, y, 34, "#ffb867", 0.22 * tw)
+            setc(ctx, "#ffe2a6", 0.95 * tw)
+            oval(ctx, x, y, 5, 7)
+            ctx.fill()
+
+
+def number_balloons(ctx, x, y, size, txt, t, tie_y, still=False):
+    ctx.select_font_face("Anton")
+    ctx.set_font_size(size)
+    for i, ch in enumerate(txt):
+        cx = x + i * size * 0.5
+        bob = 0.0 if still else math.sin(t * 1.3 + i * 1.1) * 8
+        rot = 0.0 if still else math.sin(t * 0.9 + i * 0.7) * 0.05
+        e = extents(ctx, ch)
+        # string
+        setc(ctx, "#c9b88a", 0.55)
+        ctx.set_line_width(1.6)
+        ctx.move_to(cx, y + bob + 6)
+        ctx.curve_to(cx + 12, y + (tie_y - y) * 0.4, cx - 10, y + (tie_y - y) * 0.7, cx + 4 - i * 6, tie_y)
+        ctx.stroke()
+        ctx.save()
+        ctx.translate(cx, y + bob)
+        ctx.rotate(rot)
+        ctx.move_to(-e.width / 2 - e.x_bearing, 0)
+        ctx.text_path(ch)
+        ctx.set_source(vgrad(ctx, 0, -e.height, 0, 0, [(0, "#fff0b8", 1), (0.35, "#e6b94a", 1), (1, "#8a5d17", 1)]))
+        ctx.fill_preserve()
+        setc(ctx, "#5c3a0c", 0.9)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        ctx.restore()
+
+
+def paper_crown(ctx, cx, base_y, w, h, turn=1.0, a=1.0):
+    """Gold paper party crown; turn 0 = seen side-on (narrow), 1 = facing us."""
+    ww = w * (0.42 + 0.58 * turn)
+    off = (1 - turn) * w * 0.18
+    x0 = cx - ww / 2 + off
+    n = 5
+    pts = [(x0, base_y), (x0 + ww, base_y), (x0 + ww, base_y - h * 0.42)]
+    for i in range(2 * n, -1, -1):
+        px = x0 + ww * i / (2 * n)
+        py = base_y - (h if i % 2 == 1 else h * 0.42)
+        pts.append((px, py))
+    poly(ctx, pts)
+    ctx.set_source(vgrad(ctx, 0, base_y - h, 0, base_y,
+                         [(0, "#fff1b0", a), (0.45, "#e3b347", a), (1, "#8f6418", a)]))
+    ctx.fill()
+    setc(ctx, "#6b470c", 0.8 * a)
+    ctx.set_line_width(2)
+    ctx.move_to(x0 + 2, base_y - h * 0.2)
+    ctx.line_to(x0 + ww - 2, base_y - h * 0.2)
+    ctx.stroke()
+    for i in range(1, 2 * n, 2):
+        px = x0 + ww * i / (2 * n)
+        setc(ctx, "#fff7d0", 0.9 * a)
+        ctx.arc(px, base_y - h + 3, 3.2, 0, TAU)
+        ctx.fill()
+    glow(ctx, x0 + ww / 2, base_y - h * 0.5, ww * 1.2, "#ffcf6a", 0.12 * a)
+
+
+def partier_pose(p, t):
+    """Arms and offsets for a dancing silhouette at time t."""
+    f, ph = p.get("f", 1.0), p.get("ph", 0.0)
+    bounce = abs(math.sin(math.pi * f * t + ph))
+    sway = math.sin(math.pi * f * 0.5 * t + ph * 1.3)
+    amp = p.get("amp", 0.035) * p["h"]
+    dy = -bounce * amp
+    pose = p["pose"]
+    s8 = 8 * sway
+    if pose == "cheer":
+        arms = [{"side": -1, "a1": 150 + s8, "a2": 165 + s8}, {"side": 1, "a1": 150 - s8, "a2": 165 - s8}]
+    elif pose == "one_up":
+        arms = [{"side": -1, "a1": 10, "a2": 6}, {"side": 1, "a1": 158 + 10 * sway, "a2": 172 + 8 * sway}]
+    elif pose == "cup":
+        arms = [{"side": -1, "a1": 14, "a2": 30}, {"side": 1, "a1": 142 + 5 * sway, "a2": 172, "hand": False}]
+    elif pose == "horn":
+        arms = [{"side": -1, "a1": 12, "a2": 10}, {"side": 1, "a1": 38, "a2": 176, "hand": False}]
+    elif pose == "phone":
+        arms = [{"side": -1, "a1": 10, "a2": 8}, {"side": 1, "a1": 128, "a2": 178, "hand": False}]
+    elif pose == "still":
+        arms = [{"side": -1, "a1": 4, "a2": 2}, {"side": 1, "a1": 4, "a2": 2}]
+        dy, sway = 0.0, 0.0
+    else:
+        arms = [{"side": -1, "a1": 14 + 6 * sway, "a2": 10}, {"side": 1, "a1": 14 - 6 * sway, "a2": 10}]
+    tilt = p.get("tilt", 0.0) + 5 * sway
+    return arms, dy, sway, tilt
+
+
+def person(ctx, cx, top, Hf, col="#000000", a=1.0, arms=(), head_dx=0.0, head_dy=0.0, tilt=0.0, shoulders=1.0):
+    """Ordinary-proportioned standing silhouette; Hf = full height, head top at `top`.
+    arms like figure(): {side, a1, a2, l1, l2, hand} with angles from straight down."""
+    setc(ctx, col, a)
+    hrx, hry = 0.06 * Hf, 0.073 * Hf
+    hx, hy = cx + head_dx, top + hry + head_dy
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(math.radians(tilt))
+    ctx.scale(hrx, hry)
+    ctx.arc(0, 0, 1, 0, TAU)
+    ctx.restore()
+    ctx.fill()
+    sy = top + 0.185 * Hf
+    sw = 0.125 * Hf * shoulders
+    poly(ctx, [(hx - 0.03 * Hf, hy + hry * 0.5), (hx + 0.03 * Hf, hy + hry * 0.5),
+               (cx + 0.035 * Hf, sy + 3), (cx - 0.035 * Hf, sy + 3)])
+    ctx.fill()
+    wy, hipy = top + 0.45 * Hf, top + 0.53 * Hf
+    ctx.move_to(cx - 0.035 * Hf, sy - 2)
+    ctx.curve_to(cx - sw * 0.8, sy - 2, cx - sw, sy + 0.01 * Hf, cx - sw, sy + 0.05 * Hf)
+    ctx.curve_to(cx - sw * 0.95, sy + 0.16 * Hf, cx - 0.09 * Hf, wy - 0.05 * Hf, cx - 0.09 * Hf, wy)
+    ctx.line_to(cx - 0.105 * Hf, hipy)
+    ctx.line_to(cx + 0.105 * Hf, hipy)
+    ctx.line_to(cx + 0.09 * Hf, wy)
+    ctx.curve_to(cx + 0.09 * Hf, wy - 0.05 * Hf, cx + sw * 0.95, sy + 0.16 * Hf, cx + sw, sy + 0.05 * Hf)
+    ctx.curve_to(cx + sw, sy + 0.01 * Hf, cx + sw * 0.8, sy - 2, cx + 0.035 * Hf, sy - 2)
+    ctx.close_path()
+    ctx.fill()
+    for sd in (-1, 1):
+        limb(ctx, [(cx + sd * 0.055 * Hf, hipy - 0.02 * Hf), (cx + sd * 0.062 * Hf, top + 0.75 * Hf),
+                   (cx + sd * 0.07 * Hf, top + 0.985 * Hf)], 0.075 * Hf, col, a)
+    ends = []
+    for arm in arms:
+        sd = arm["side"]
+        x0, y0 = cx + sd * sw * 0.86, sy + 0.025 * Hf
+        a1, a2 = math.radians(arm["a1"]), math.radians(arm["a2"])
+        l1, l2 = arm.get("l1", 0.175) * Hf, arm.get("l2", 0.165) * Hf
+        x1, y1 = x0 + sd * math.sin(a1) * l1, y0 + math.cos(a1) * l1
+        x2, y2 = x1 + sd * math.sin(a2) * l2, y1 + math.cos(a2) * l2
+        limb(ctx, [(x0, y0), (x1, y1)], 0.052 * Hf, col, a)
+        limb(ctx, [(x1, y1), (x2, y2)], 0.044 * Hf, col, a)
+        if arm.get("hand", True):
+            hand(ctx, x2, y2, 0.06 * Hf, math.degrees(math.atan2(y2 - y1, x2 - x1)) + 90, col, a)
+        ends.append((x2, y2))
+    return {"head": (hx, hy, hrx, hry), "shoulder_y": sy, "hands": ends}
+
+
+def partier(ctx, p, t, rim=None, rim_a=0.0, col="#000000"):
+    """Party guest silhouette (front-on, ordinary proportions, with a prop)."""
+    arms, dy, sway, tilt = partier_pose(p, t)
+    x, top, h = p["x"], p["top"] + dy, p["h"]
+    Hf = 1.6 * h
+
+    def body(c, a, ox, oy):
+        info = person(ctx, x + ox, top + oy, Hf, c, a, arms=arms, head_dx=sway * h * 0.025, tilt=tilt,
+                      shoulders=p.get("shoulders", 1.0))
+        hx, hy, hrx, hry = info["head"]
+        hands = info["hands"]
+        if p.get("hat"):
+            setc(ctx, c, a)
+            poly(ctx, [(hx - hrx * 0.7, hy - hry * 0.6), (hx + hrx * 0.7, hy - hry * 0.6), (hx + hrx * 0.25, hy - hry * 2.3)])
+            ctx.fill()
+        if p["pose"] == "cup" and hands:
+            hx2, hy2 = hands[-1]
+            setc(ctx, c, a)
+            poly(ctx, [(hx2 - 0.05 * h, hy2 - 0.13 * h), (hx2 + 0.05 * h, hy2 - 0.13 * h),
+                       (hx2 + 0.035 * h, hy2 + 0.02 * h), (hx2 - 0.035 * h, hy2 + 0.02 * h)])
+            ctx.fill()
+        if p["pose"] == "phone" and hands:
+            hx2, hy2 = hands[-1]
+            setc(ctx, c, a)
+            rrect(ctx, hx2 - 0.04 * h, hy2 - 0.14 * h, 0.08 * h, 0.14 * h, 4)
+            ctx.fill()
+        return info
+
+    if rim and rim_a > 0:
+        body(rim, rim_a, 0, -4)
+        body(rim, rim_a * 0.6, -3, 0)
+        body(rim, rim_a * 0.6, 3, 0)
+    info = body(col if rim != FROST else "#06080c", 1.0, 0, 0)
+    if p["pose"] == "horn":
+        hx, hy, hrx, hry = info["head"]
+        blow = p.get("blow_override")
+        e = blow if blow is not None else 0.5 + 0.5 * math.sin(t * 4.0 + p.get("ph", 0))
+        L = 0.42 * h
+        mx, my = hx + hrx * 0.55, hy + hry * 0.38
+        ex, ey = mx + L * (0.25 + 0.75 * e), my - 0.03 * h * e
+        ctx.set_line_cap(cairo.LINE_CAP_BUTT)
+        ctx.set_source(vgrad(ctx, mx, 0, ex, 0, [(0, "#b8322b", 1), (1, "#e6b94a", 1)]))
+        ctx.set_line_width(0.05 * h)
+        ctx.move_to(mx, my)
+        ctx.line_to(ex, ey)
+        ctx.stroke()
+        cr = 0.055 * h * (1 - e) + 0.012 * h
+        setc(ctx, "#e6b94a")
+        ctx.set_line_width(0.035 * h)
+        ctx.arc(ex, ey - cr, cr, math.pi / 2, math.pi / 2 + TAU * 0.85)
+        ctx.stroke()
+        if e > 0.6:
+            setc(ctx, "#f3d27a", 0.8)
+            for k in range(4):
+                ang = -0.6 + k * 0.4
+                ctx.set_line_width(2)
+                ctx.move_to(ex, ey)
+                ctx.line_to(ex + math.cos(ang) * 0.06 * h, ey + math.sin(ang) * 0.06 * h)
+                ctx.stroke()
+    if p["pose"] == "phone":
+        hx2, hy2 = info["hands"][-1]
+        setc(ctx, "#cfe3ff", 0.85)
+        rrect(ctx, hx2 - 0.032 * h, hy2 - 0.132 * h, 0.064 * h, 0.12 * h, 3)
+        ctx.fill()
+        glow(ctx, hx2, hy2 - 0.07 * h, 0.25 * h, "#9fc4ff", 0.18)
+    return info
+
+
+def make_confetti(rng, n, x0, x1, ytop, ybot):
+    out = []
+    for _ in range(n):
+        out.append({"x": rng.uniform(x0, x1), "y0": rng.uniform(ytop, ybot), "v": rng.uniform(45, 95),
+                    "sw": rng.uniform(6, 20), "w": rng.uniform(1.2, 2.6), "ph": rng.uniform(0, TAU),
+                    "spin": rng.uniform(3, 7), "col": CONF_COLS[int(rng.integers(len(CONF_COLS)))],
+                    "s": rng.uniform(9, 15)})
+    return out
+
+
+def confetti_pos(c, t, ytop, span):
+    y = ytop + (c["y0"] - ytop + c["v"] * t) % span
+    x = c["x"] + c["sw"] * math.sin(c["w"] * t + c["ph"])
+    return x, y, c["spin"] * t + c["ph"]
+
+
+def draw_confetti(ctx, pieces, t, ytop, ybot, freezes=(), freeze_all=None, alpha=1.0):
+    span = ybot - ytop
+    for c in pieces:
+        te = t
+        if freeze_all is not None:
+            te = min(t, freeze_all)
+        else:
+            for (fx, fy, rx, ry, tf) in freezes:
+                if t >= tf:
+                    x, y, _ = confetti_pos(c, tf, ytop, span)
+                    if ((x - fx) / rx) ** 2 + ((y - fy) / ry) ** 2 <= 1:
+                        te = tf
+                        break
+        x, y, sp = confetti_pos(c, te, ytop, span)
+        edge = min(1.0, (y - ytop) / 40, (ybot - y) / 40)
+        if edge <= 0:
+            continue
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(sp * 0.4)
+        sx = max(0.15, abs(math.cos(sp)))
+        setc(ctx, c["col"], 0.85 * edge * alpha * (0.55 + 0.45 * sx))
+        ctx.rectangle(-c["s"] * sx / 2, -c["s"] * 0.22, c["s"] * sx, c["s"] * 0.44)
+        ctx.fill()
+        ctx.restore()
+
+
+def crown_guest_fig(ctx, cx, top, h, nod=0.0, turn=1.0, rim=None, rim_a=0.0):
+    """The uninvited guest: an ordinary, perfectly upright silhouette with its arms at its
+    sides and a gold paper crown. nod 0..1 dips the head; turn 0 = side-on, 1 = facing us."""
+    Hf = 1.6 * h
+    arms = [{"side": -1, "a1": 3, "a2": 1}, {"side": 1, "a1": 3, "a2": 1}]
+    hdx = (1 - turn) * 0.01 * Hf
+    if rim and rim_a > 0:
+        person(ctx, cx, top - 4, Hf, rim, rim_a, arms=arms, head_dx=hdx, head_dy=nod * 0.03 * Hf)
+        person(ctx, cx + 3, top, Hf, rim, rim_a * 0.6, arms=arms, head_dx=hdx, head_dy=nod * 0.03 * Hf)
+        person(ctx, cx - 3, top, Hf, rim, rim_a * 0.6, arms=arms, head_dx=hdx, head_dy=nod * 0.03 * Hf)
+    info = person(ctx, cx, top, Hf, "#000000", 1.0, arms=arms, head_dx=hdx, head_dy=nod * 0.03 * Hf)
+    hx, hy, hrx, hry = info["head"]
+    paper_crown(ctx, hx, hy - hry * 0.5, hrx * 2.4, 0.085 * Hf, turn)
+
+
+class RooftopCountdown(Scene):
+    """Wide shot of a crowded New Year's rooftop: skyline across the river, fireworks, string
+    lights, gold 2027 balloons, everyone cheering. On the spoken "Minus one" the guy by the
+    speakers on the left stops dead, cup raised, and the confetti over his head stops falling."""
+    has_dynamic = True
+    fog = 0.18
+    grain = 0.9
+    push = 0.07
+    focus = (0.5, 0.52)
+    vignette = 0.8
+    HOR, RIV, PAR = 790, 120, 930
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        rng = np.random.default_rng(self.p.get("seed", 71) + 5)
+        self.fw = fireworks_plan(rng, self.dur, (140, 940), (290, 500), rr=(180, 290))
+        self.t_m1 = self.word_time("minus", 2, default=self.line_start(2) + 4.0)
+        self.conf = make_confetti(rng, 150, 0, W, 520, 1500)
+        P = []
+        for x, top, h, pose in ((110, 840, 150, "cheer"), (330, 832, 156, "one_up"), (470, 848, 150, "cheer"),
+                                (640, 836, 160, "phone"), (790, 846, 152, "cheer"), (930, 838, 158, "one_up"),
+                                (1040, 850, 150, "cheer")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for x, top, h, pose in ((420, 905, 215, "cheer"), (620, 900, 222, "sway"), (840, 908, 214, "cheer"),
+                                (980, 912, 220, "one_up")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        self.guy = {"x": 240, "top": 900, "h": 225, "pose": "cup", "tilt": -6, "freeze": self.t_m1}
+        P.append(self.guy)
+        for x, top, h, pose in ((120, 1010, 300, "one_up"), (560, 1000, 310, "cheer"), (930, 1015, 300, "cheer")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for x, top, h, pose in ((340, 1240, 430, "sway"), (790, 1230, 440, "sway")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose, "amp": 0.015})
+        for q in P:
+            q.setdefault("f", rng.uniform(1.7, 2.3))
+            q.setdefault("ph", rng.uniform(0, TAU))
+            q.setdefault("hat", rng.random() < 0.25)
+        self.people = sorted(P, key=lambda q: q["h"])
+
+    def static(self, ctx):
+        roof_base(ctx, self.rng, self.W, self.H, self.HOR, self.RIV, self.PAR)
+        # speaker stack on the left
+        setc(ctx, "#050507")
+        ctx.rectangle(20, 960, 150, 330)
+        ctx.fill()
+        for cy, r in ((1030, 40), (1130, 52), (1235, 40)):
+            setc(ctx, "#15161c")
+            ctx.arc(95, cy, r, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#050507")
+            ctx.arc(95, cy, r * 0.45, 0, TAU)
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        ctx.save()
+        ctx.rectangle(0, 0, W, self.HOR - 60)
+        ctx.clip()
+        draw_fireworks(ctx, self.fw, t)
+        ctx.restore()
+        ctx.save()
+        ctx.rectangle(0, self.HOR, W, self.RIV)
+        ctx.clip()
+        reflect_fireworks(ctx, self.fw, t, self.HOR, self.HOR + self.RIV, W)
+        ctx.restore()
+        string_lights(ctx, W, 600, 120, t=t, bulbs=14)
+        number_balloons(ctx, 760, 760, 120, "2027", t, self.PAR + 4)
+        fz = self.guy["freeze"]
+        draw_confetti(ctx, self.conf, t, 520, 1500, freezes=[(self.guy["x"], 760, 120, 110, fz)])
+        for q in self.people:
+            te = min(t, q["freeze"]) if q.get("freeze") is not None else t
+            frozen = q.get("freeze") is not None and t >= q["freeze"]
+            if frozen:
+                partier(ctx, q, te, FROST, 0.5 * ramp(t, q["freeze"], q["freeze"] + 0.4))
+            else:
+                partier(ctx, q, te, WARM_RIM, 0.22)
+
+
+class StillParty(Scene):
+    """Closer on the crowd. The guy by the speakers is stopped mid-laugh with his cup up and a
+    cloud of confetti hanging motionless over him. The girl with the noisemaker freezes with it
+    half unrolled on "Minus two", then two more dancers stop while the rest dance around them."""
+    has_dynamic = True
+    fog = 0.16
+    grain = 0.9
+    push = 0.08
+    focus = (0.45, 0.48)
+    vignette = 0.82
+    HOR, RIV, PAR = 860, 100, 960
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        rng = np.random.default_rng(self.p.get("seed", 72) + 5)
+        self.fw = fireworks_plan(rng, self.dur, (150, 930), (280, 480), rr=(160, 250))
+        ls = self.line_start
+        self.t_m2 = self.word_time("minus", 2, default=ls(2) + 0.2)
+        self.t_num = self.word_time("number", 3, default=ls(3) + 0.6)
+        self.t_stop = self.word_time("stops", 3, default=ls(3) + 1.8)
+        self.conf = make_confetti(rng, 190, 0, W, 380, 1560)
+        self.guy = {"x": 330, "top": 770, "h": 330, "pose": "cup", "tilt": -8, "freeze": -1.0, "ph": 0.9}
+        self.girl = {"x": 720, "top": 830, "h": 300, "pose": "horn", "freeze": self.t_m2, "ph": 0.3, "f": 1.0}
+        P = [self.guy, self.girl]
+        for x, top, h, pose in ((150, 880, 170, "cheer"), (500, 870, 180, "one_up"), (620, 885, 172, "cheer"),
+                                (900, 875, 176, "cheer"), (1050, 890, 170, "one_up")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        self.d1 = {"x": 540, "top": 930, "h": 290, "pose": "cheer", "freeze": self.t_num}
+        self.d2 = {"x": 940, "top": 900, "h": 300, "pose": "one_up", "freeze": self.t_stop}
+        P += [self.d1, self.d2]
+        P.append({"x": 120, "top": 1060, "h": 360, "pose": "sway"})
+        P.append({"x": 1000, "top": 1080, "h": 370, "pose": "cheer"})
+        P.append({"x": 700, "top": 1300, "h": 470, "pose": "sway", "amp": 0.012})
+        for q in P:
+            q.setdefault("f", rng.uniform(1.7, 2.3))
+            q.setdefault("ph", rng.uniform(0, TAU))
+            q.setdefault("hat", rng.random() < 0.2)
+        self.girl["hat"] = True
+        self.people = sorted(P, key=lambda q: q["h"])
+
+    def static(self, ctx):
+        roof_base(ctx, self.rng, self.W, self.H, self.HOR, self.RIV, self.PAR, hmin=60, hmax=200)
+        setc(ctx, "#050507")
+        ctx.rectangle(-10, 900, 190, 560)
+        ctx.fill()
+        for cy, r in ((1000, 55), (1150, 72), (1310, 55)):
+            setc(ctx, "#16171d")
+            ctx.arc(85, cy, r, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#050507")
+            ctx.arc(85, cy, r * 0.45, 0, TAU)
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        ctx.save()
+        ctx.rectangle(0, 0, W, self.HOR - 70)
+        ctx.clip()
+        draw_fireworks(ctx, self.fw, t)
+        ctx.restore()
+        ctx.save()
+        ctx.rectangle(0, self.HOR, W, self.RIV)
+        ctx.clip()
+        reflect_fireworks(ctx, self.fw, t, self.HOR, self.HOR + self.RIV, W)
+        ctx.restore()
+        string_lights(ctx, W, 470, 130, t=t, bulbs=12, spread=80)
+        freezes = [(self.guy["x"] - 10, 600, 190, 190, -1.0), (self.girl["x"], 690, 150, 150, self.t_m2),
+                   (self.d1["x"], 730, 140, 150, self.t_num), (self.d2["x"], 700, 140, 150, self.t_stop)]
+        draw_confetti(ctx, self.conf, t, 380, 1560, freezes=freezes)
+        for q in self.people:
+            fz = q.get("freeze")
+            frozen = fz is not None and t >= fz
+            te = min(t, fz) if fz is not None and fz >= 0 else (0.62 if fz is not None else t)
+            if q is self.girl:
+                q["blow_override"] = 0.5 if frozen else None
+            if frozen:
+                partier(ctx, q, te, FROST, 0.55 * (ramp(t, fz, fz + 0.4) if fz >= 0 else 1.0))
+            else:
+                partier(ctx, q, te, WARM_RIM, 0.22)
+
+
+class CrownGuest(Scene):
+    """At the parapet, backlit by the fireworks, one guest stands perfectly still facing the
+    crowd instead of the sky: a plain silhouette in a gold paper crown. It gives a small nod at
+    each number. Frozen guests fill the foreground, one of them still reaching for the sky."""
+    has_dynamic = True
+    fog = 0.2
+    grain = 0.9
+    push = 0.1
+    focus = (0.5, 0.45)
+    vignette = 0.88
+    HOR, RIV, PAR = 900, 110, 1010
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        rng = np.random.default_rng(self.p.get("seed", 73) + 5)
+        self.fw = fireworks_plan(rng, self.dur, (180, 900), (300, 560), every=(0.8, 1.4), rr=(170, 260))
+        ls = self.line_start
+        self.t_find = self.word_time("find", 0, default=ls(0) + 0.5)
+        self.t_grab = self.word_time("grab", 2, default=ls(2) + 0.3)
+        self.t_cold = self.word_time("cold", 2, default=ls(2) + 2.0)
+        nods = [self.word_time(w, 1, default=ls(1) + 1.0 + i) for i, w in enumerate(("number", "nods", "checking", "list"))]
+        k = nods[-1] + 1.5
+        while k < self.dur:
+            nods.append(k)
+            k += 1.45
+        self.nods = nods
+        self.conf = make_confetti(rng, 120, 0, W, 300, 1650)
+        self.fg = [{"x": 120, "top": 960, "h": 520, "pose": "still", "f": 1.0, "ph": 0.0},
+                   {"x": 970, "top": 900, "h": 540, "pose": "one_up", "f": 1.0, "ph": 0.4, "tilt": 6}]
+
+    def nod(self, t):
+        v = 0.0
+        for tn in self.nods:
+            d = t - tn
+            if 0 <= d < 0.7:
+                v = max(v, math.sin(math.pi * d / 0.7))
+        return v
+
+    def camera(self, t):
+        z, fx, fy = super().camera(t)
+        if self.t_grab <= t < self.t_grab + 0.25:
+            fx += 0.004 * math.sin((t - self.t_grab) * 60)
+        return z, fx, fy
+
+    def static(self, ctx):
+        roof_base(ctx, self.rng, self.W, self.H, self.HOR, self.RIV, self.PAR, hmin=60, hmax=220)
+        string_lights(ctx, self.W, 420, 110, bulbs=12, n_strands=1)
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        ctx.save()
+        ctx.rectangle(0, 0, W, self.HOR - 70)
+        ctx.clip()
+        draw_fireworks(ctx, self.fw, t)
+        ctx.restore()
+        ctx.save()
+        ctx.rectangle(0, self.HOR, W, self.RIV)
+        ctx.clip()
+        reflect_fireworks(ctx, self.fw, t, self.HOR, self.HOR + self.RIV, W)
+        ctx.restore()
+        # light falling on the parapet from behind it
+        glow(ctx, 540, self.PAR, 360, "#ffcf9a", 0.07)
+        draw_confetti(ctx, self.conf, t, 300, 1650, freeze_all=0.0, alpha=0.9)
+        crown_guest_fig(ctx, 540, 690, 340, nod=self.nod(t), rim=WARM_RIM, rim_a=0.35)
+        for q in self.fg:
+            partier(ctx, q, 0.4, FROST, 0.45)
+        # her hand in mine
+        g = ramp(t, self.t_grab, self.t_grab + 0.35)
+        if g > 0:
+            hx, hy = 848 + (1 - g) * 160, 1392 + (1 - g) * 300
+            for (ox, oy, c, a) in ((0, -4, WARM_RIM, 0.45), (-3, 0, WARM_RIM, 0.3), (0, 0, "#000000", 1.0)):
+                limb(ctx, [(1130 + ox, 1960 + oy), (1010 + ox, 1650 + oy), (hx + 30 + ox, hy + 40 + oy)], 74, c, a)
+                hand(ctx, hx + ox, hy + oy, 92, -55, c, a)
+            setc(ctx, FROST, 0.6 * ramp(t, self.t_cold, self.t_cold + 0.5))
+            ctx.set_line_width(3)
+            ctx.arc(hx - 4, hy - 6, 52, math.pi * 1.05, math.pi * 1.75)
+            ctx.stroke()
+
+
+class LastOne(Scene):
+    """The whole roof, everyone frozen and frost-rimmed, confetti hanging in the air, only the
+    fireworks still going. The crowned guest stands among them, side-on, and nods at each
+    number. On "turns" its crown swings round to face us; on "breath" the fireworks stop too."""
+    has_dynamic = True
+    fog = 0.18
+    grain = 0.95
+    push = 0.2
+    focus = (0.52, 0.47)
+    vignette = 0.9
+    HOR, RIV, PAR = 800, 120, 940
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        rng = np.random.default_rng(self.p.get("seed", 74) + 5)
+        self.fw = fireworks_plan(rng, self.dur, (130, 950), (290, 500), rr=(160, 250))
+        ls = self.line_start
+        self.t_turn = self.word_time("turns", 4, default=ls(4) + 1.0)
+        self.t_breath = self.word_time("breath", 4, default=ls(4) + 3.0)
+        self.nods = [self.word_time("minus", 1, default=ls(1)), self.word_time("minus", 2, default=ls(2))]
+        self.conf = make_confetti(rng, 220, 0, W, 420, 1560)
+        P = []
+        for x, top, h, pose in ((100, 846, 150, "cheer"), (300, 838, 156, "one_up"), (450, 850, 150, "cheer"),
+                                (690, 840, 160, "phone"), (830, 848, 152, "cheer"), (980, 842, 158, "one_up")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for x, top, h, pose in ((250, 905, 215, "cup"), (420, 915, 222, "sway"), (760, 908, 214, "cheer"),
+                                (930, 912, 220, "horn")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for x, top, h, pose in ((110, 1020, 300, "one_up"), (360, 1040, 300, "cheer"), (850, 1030, 305, "cheer")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for x, top, h, pose in ((180, 1290, 440, "still"), (930, 1270, 450, "cheer")):
+            P.append({"x": x, "top": top, "h": h, "pose": pose})
+        for q in P:
+            q["f"] = rng.uniform(1.7, 2.3)
+            q["ph"] = rng.uniform(0, TAU)
+            q["hat"] = rng.random() < 0.25
+            q["te"] = rng.uniform(0, 2)
+            if q["pose"] == "horn":
+                q["blow_override"] = 0.5
+        self.people = sorted(P, key=lambda q: q["h"])
+        self.guest_h = 232
+
+    def nod(self, t):
+        v = 0.0
+        for tn in self.nods:
+            d = t - tn
+            if 0 <= d < 0.7:
+                v = max(v, math.sin(math.pi * d / 0.7))
+        return v
+
+    def camera(self, t):
+        return super().camera(min(t, self.t_breath + 0.1))
+
+    def static(self, ctx):
+        roof_base(ctx, self.rng, self.W, self.H, self.HOR, self.RIV, self.PAR)
+
+    def dynamic(self, ctx, t):
+        W = self.W
+        tf = min(t, self.t_breath + 0.12)
+        ctx.save()
+        ctx.rectangle(0, 0, W, self.HOR - 60)
+        ctx.clip()
+        draw_fireworks(ctx, self.fw, tf, sky_glow=t < self.t_breath + 0.12)
+        ctx.restore()
+        ctx.save()
+        ctx.rectangle(0, self.HOR, W, self.RIV)
+        ctx.clip()
+        reflect_fireworks(ctx, self.fw, tf, self.HOR, self.HOR + self.RIV, W)
+        ctx.restore()
+        string_lights(ctx, W, 600, 120, t=0.0, bulbs=14)
+        number_balloons(ctx, 780, 770, 110, "2027", 0.0, self.PAR + 4, still=True)
+        draw_confetti(ctx, self.conf, t, 420, 1560, freeze_all=0.0)
+        guest_drawn = False
+        turn = ramp(t, self.t_turn, self.t_turn + 1.1)
+        for q in self.people:
+            if not guest_drawn and q["h"] > 215:
+                crown_guest_fig(ctx, 590, 892, self.guest_h, nod=self.nod(t), turn=turn, rim=WARM_RIM, rim_a=0.28)
+                guest_drawn = True
+            partier(ctx, q, q["te"], FROST, 0.5)
+
+
 SCENES = {
+    "rooftop_countdown": RooftopCountdown,
+    "still_party": StillParty,
+    "crown_guest": CrownGuest,
+    "last_one": LastOne,
     "third_plate": ThirdPlate,
     "box_stairs": BoxStairs,
     "plate_texts": PlateTexts,

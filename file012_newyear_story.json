@@ -1,0 +1,65 @@
+{
+  "file_no": 12,
+  "slug": "minus-one",
+  "title": "At Midnight, Everyone Stopped Counting at Zero. One Voice Kept Going.",
+  "description": "Archive File 012. At midnight on New Year's Eve, forty of us counted down on my friend's roof. Everyone stopped at zero. One calm voice kept going. And every time it said a number, the party got a little quieter.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #newyearseve",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "new years eve horror",
+    "new year scary story",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "12:00 AM",
+  "scenes": [
+    {
+      "kind": "rooftop_countdown",
+      "params": {"seed": 71},
+      "lines": [
+        {"text": "At midnight, everyone on the roof stopped counting at zero. One voice kept going.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "Forty of us on Jess's roof. Fireworks over the river. Everyone screaming happy new year.", "pause": 0.5},
+        {"text": "And under all that noise, one calm, flat voice, somewhere in the crowd. \"Minus one.\"", "pause": 0.8, "sfx": ["hit@minus"]}
+      ]
+    },
+    {
+      "kind": "still_party",
+      "params": {"seed": 72},
+      "lines": [
+        {"text": "Nobody else hears it. Then I notice the guy by the speakers isn't moving.", "pause": 0.5},
+        {"text": "He's stopped mid-laugh, cup raised. The confetti over his head is just hanging in the air.", "pause": 0.6},
+        {"text": "\"Minus two.\" A girl freezes halfway through blowing a noisemaker.", "pause": 0.6},
+        {"text": "Every number, someone else stops. Everyone else keeps dancing around them.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "crown_guest",
+      "params": {"seed": 73},
+      "lines": [
+        {"text": "Then I find it. At the edge of the roof, in a gold paper crown, facing us instead of the sky.", "pause": 0.6},
+        {"text": "Every time it says a number, it nods at somebody. Like it's checking them off a list.", "pause": 0.6},
+        {"text": "I grab Jess's hand to run. It's cold, and stiff, and she's still smiling at the fireworks.", "pause": 0.7, "sfx": ["riser_to_next"]}
+      ]
+    },
+    {
+      "kind": "last_one",
+      "params": {"seed": 74},
+      "lines": [
+        {"text": "Now the music's still playing, the fireworks are still going, and nobody's moving but me.", "pause": 0.6, "sfx": ["heartbeat_start"]},
+        {"text": "\"Minus thirty-eight.\"", "pause": 0.6},
+        {"text": "\"Minus thirty-nine.\"", "pause": 0.9},
+        {"text": "There were forty of us on this roof.", "pause": 0.9, "sfx": ["heartbeat_stop", "silence"]},
+        {"text": "The paper crown turns toward me, and it takes a slow breath.", "pause": 1.6, "sfx": ["hit@breath"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}

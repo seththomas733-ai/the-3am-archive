@@ -141,5 +141,25 @@
     "buffer_asset_id": "6b359a55a48f01aa3e221889",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-plate for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2026-12-31",
+    "slot": "13:00 America/Chicago",
+    "title": "At Midnight, Everyone Stopped Counting at Zero. One Voice Kept Going.",
+    "subgenre": "holiday party (New Year's Eve rooftop)",
+    "premise": "At a forty-person New Year's Eve rooftop party, one calm voice keeps counting past zero into negative numbers; with each number another guest freezes mid-celebration, confetti hanging motionless above them, while everyone else keeps dancing.",
+    "twist": "The counter is a guest in a gold paper crown at the roof's edge, nodding at each person it counts. Jess's hand is cold and stiff. At 'minus thirty-nine' the narrator is the only one left moving; there were forty of them. The crown turns toward her and it takes a slow breath.",
+    "scenes": [
+      "rooftop_countdown",
+      "still_party",
+      "crown_guest",
+      "last_one"
+    ],
+    "story_file": "file012_newyear_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b3696a935c3e84956573569",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-ny for the upload.",
+    "posted_for": null
   }
 ]
