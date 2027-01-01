@@ -9669,3 +9669,928 @@ SCENES.update({
     "bed_clearing": BedClearing,
     "bed_lift": BedLift,
 })
+
+
+# ================================================================ File 012: the trail logbook (desert canyon camping)
+HAND = "TeX Gyre Chorus"
+
+
+def hand_text(ctx, x, y, s, size, jitter=0.0, seed=0, col="#2b2a2e", a=1.0, family=HAND,
+              italic=False, reveal=1.0, slant=0.0):
+    """Handwriting-ish text drawn glyph by glyph. jitter 0 = neat, 1.5 = shaky copy.
+    reveal 0..1 writes it left to right. Returns (width, x of the pen)."""
+    rng = np.random.default_rng(seed)
+    ctx.select_font_face(family, cairo.FONT_SLANT_ITALIC if italic else cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size)
+    shown = reveal * len(s)
+    cx, pen = x, x
+    for i, ch in enumerate(s):
+        adv = extents(ctx, ch).x_advance
+        dx, dy = rng.normal(0, jitter * size * 0.035), rng.normal(0, jitter * size * 0.07)
+        rot = rng.normal(0, jitter * 0.11) + slant
+        sc = 1 + rng.normal(0, jitter * 0.07)
+        step = adv * (1 + rng.normal(0, jitter * 0.05))
+        k = min(max(shown - i, 0.0), 1.0)
+        if k > 0:
+            ctx.save()
+            if k < 1:
+                ctx.rectangle(cx - 4, y - size * 1.4, step * k + 4, size * 2.2)
+                ctx.clip()
+            ctx.translate(cx + dx, y + dy)
+            ctx.rotate(rot)
+            ctx.scale(sc, sc)
+            setc(ctx, col, a)
+            ctx.move_to(0, 0)
+            ctx.show_text(ch)
+            ctx.restore()
+            pen = cx + step * k
+        cx += step
+    return cx - x, pen
+
+
+def blur_sprite(w, h, draw, sigma):
+    """Draw with draw(ctx) on a w x h surface, gaussian-blur it, return a cairo surface."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    draw(cairo.Context(s))
+    s.flush()
+    arr = np.ndarray((h, s.get_stride() // 4, 4), np.uint8, s.get_data())[:, :w].copy()
+    if sigma > 0:
+        arr = cv2.GaussianBlur(arr, (0, 0), sigma)
+    o = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    oa = np.ndarray((h, o.get_stride() // 4, 4), np.uint8, o.get_data())
+    oa[:, :w] = arr
+    o.mark_dirty()
+    return o
+
+
+def sandstone(ctx, pts, rng, top="#5c2f22", bot="#24120d", band_a=0.32, rim=None, y0=0, y1=1500):
+    """Canyon wall: polygon filled with a dusk gradient, strata bands and varnish streaks."""
+    ctx.save()
+    poly(ctx, pts)
+    ctx.clip()
+    ctx.set_source(vgrad(ctx, 0, y0, 0, y1, [(0, top, 1), (1, bot, 1)]))
+    ctx.paint()
+    y = y0 + rng.uniform(0, 30)
+    while y < y1:
+        hband = rng.uniform(14, 60)
+        col = "#7a4330" if rng.random() < 0.5 else "#1c0c08"
+        ctx.move_to(-50, y)
+        for x in range(-50, 1200, 60):
+            ctx.line_to(x, y + math.sin(x * 0.011 + y) * 5 + rng.uniform(-3, 3))
+        ctx.line_to(1200, y + hband)
+        for x in range(1200, -60, -60):
+            ctx.line_to(x, y + hband + math.sin(x * 0.013 + y * 0.7) * 5)
+        ctx.close_path()
+        setc(ctx, col, band_a * rng.uniform(0.35, 1.0))
+        ctx.fill()
+        y += hband + rng.uniform(4, 40)
+    for _ in range(40):
+        x = rng.uniform(-20, 1100)
+        ys = rng.uniform(y0, y1 - 200)
+        setc(ctx, "#0d0605", rng.uniform(0.08, 0.22))
+        ctx.set_line_width(rng.uniform(3, 14))
+        ctx.move_to(x, ys)
+        ctx.curve_to(x + rng.uniform(-8, 8), ys + 80, x + rng.uniform(-8, 8), ys + 160, x + rng.uniform(-6, 6),
+                     ys + rng.uniform(150, 420))
+        ctx.stroke()
+    ctx.restore()
+    if rim:
+        setc(ctx, rim[0], rim[1])
+        ctx.set_line_width(rim[2])
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        ctx.move_to(*rim[3][0])
+        for q in rim[3][1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+
+
+def desert_shrub(ctx, x, y, s, col="#140d0a", a=1.0, rng=None):
+    setc(ctx, col, a)
+    for i in range(9):
+        ang = math.pi + (i + 0.5) / 9 * math.pi
+        rr = s * (0.6 + 0.4 * (rng.random() if rng is not None else 0.5))
+        oval(ctx, x + math.cos(ang) * s * 0.55, y + math.sin(ang) * s * 0.45, rr * 0.42, rr * 0.32)
+        ctx.fill()
+    oval(ctx, x, y - s * 0.12, s * 0.7, s * 0.32)
+    ctx.fill()
+
+
+def dome_tent(ctx, cx, base, w, h, body="#24383a", fly="#1a2a2c", glow_a=0.0):
+    if glow_a > 0:
+        glow(ctx, cx, base - h * 0.4, w * 0.9, "#ffb766", glow_a * 0.35)
+    ctx.move_to(cx - w / 2, base)
+    ctx.curve_to(cx - w * 0.45, base - h * 0.9, cx - w * 0.15, base - h * 1.05, cx, base - h)
+    ctx.curve_to(cx + w * 0.15, base - h * 1.05, cx + w * 0.45, base - h * 0.9, cx + w / 2, base)
+    ctx.close_path()
+    setc(ctx, body)
+    ctx.fill()
+    if glow_a > 0:
+        ctx.save()
+        ctx.move_to(cx - w / 2, base)
+        ctx.curve_to(cx - w * 0.45, base - h * 0.9, cx - w * 0.15, base - h * 1.05, cx, base - h)
+        ctx.curve_to(cx + w * 0.15, base - h * 1.05, cx + w * 0.45, base - h * 0.9, cx + w / 2, base)
+        ctx.close_path()
+        ctx.clip()
+        ctx.set_source(rgrad(cx, base - h * 0.3, 0, w * 0.6, [(0, "#f0a95c", glow_a), (1, "#f0a95c", 0)]))
+        ctx.paint()
+        ctx.restore()
+    setc(ctx, fly)
+    ctx.set_line_width(5)
+    for k in (-0.22, 0.22):
+        ctx.move_to(cx - w / 2 + 6, base)
+        ctx.curve_to(cx + k * w * 0.2, base - h * 1.2, cx + k * w, base - h * 0.9, cx + w / 2 - 6, base)
+        ctx.stroke()
+    # door seam
+    setc(ctx, "#0a1112", 0.8)
+    ctx.set_line_width(3)
+    ctx.move_to(cx - w * 0.14, base)
+    ctx.curve_to(cx - w * 0.12, base - h * 0.6, cx + w * 0.12, base - h * 0.6, cx + w * 0.14, base)
+    ctx.stroke()
+    for sx in (-1, 1):
+        ctx.move_to(cx + sx * w / 2, base)
+        ctx.line_to(cx + sx * (w / 2 + 26), base + 8)
+        ctx.stroke()
+
+
+def register_box(ctx, x, y, w, h, lit=1.0):
+    """Steel trail-register box on a wooden post, lid open, logbook inside. (x, y) = top-left of box."""
+    # post
+    ctx.set_source(vgrad(ctx, x + w / 2 - 20, 0, x + w / 2 + 20, 0, [(0, "#2a1c13", 1), (0.5, "#3b291c", 1), (1, "#160e09", 1)]))
+    ctx.rectangle(x + w / 2 - 20, y + h - 6, 40, 560)
+    ctx.fill()
+    # open lid, tilted back
+    poly(ctx, [(x, y), (x + w, y), (x + w + 18, y - h * 0.78), (x + 14, y - h * 0.82)])
+    ctx.set_source(vgrad(ctx, 0, y - h * 0.8, 0, y, [(0, "#4c544f", 1), (1, "#262b28", 1)]))
+    ctx.fill()
+    setc(ctx, "#8a948c", 0.35 * lit)
+    ctx.set_line_width(3)
+    ctx.move_to(x + 14, y - h * 0.82)
+    ctx.line_to(x + w + 18, y - h * 0.78)
+    ctx.stroke()
+    # inside: the logbook
+    poly(ctx, [(x + 10, y + 2), (x + w - 10, y + 2), (x + w - 22, y + 26), (x + 22, y + 26)])
+    setc(ctx, "#0c0e0d")
+    ctx.fill()
+    poly(ctx, [(x + 26, y + 4), (x + w - 26, y + 4), (x + w - 34, y + 22), (x + 34, y + 22)])
+    setc(ctx, "#cdbf9d", 0.85 * lit)
+    ctx.fill()
+    setc(ctx, "#6d624c", 0.6)
+    ctx.set_line_width(1.5)
+    ctx.move_to(x + w / 2, y + 4)
+    ctx.line_to(x + w / 2, y + 22)
+    ctx.stroke()
+    # box body
+    ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#3e4641", 1), (1, "#1b1f1c", 1)]))
+    ctx.rectangle(x, y + 22, w, h - 22)
+    ctx.fill()
+    setc(ctx, "#a7b0a6", 0.25 * lit)
+    ctx.rectangle(x, y + 22, w, 3)
+    ctx.fill()
+    ui_font(ctx, h * 0.15, True)
+    text_at(ctx, x + w / 2, y + h * 0.55, "TRAIL REGISTER", "#d9d3c2", 0.55 * lit, align="center")
+    ui_font(ctx, h * 0.11)
+    text_at(ctx, x + w / 2, y + h * 0.78, "PLEASE SIGN IN", "#d9d3c2", 0.4 * lit, align="center")
+    # pencil on its string
+    setc(ctx, "#cfc7b0", 0.5)
+    ctx.set_line_width(1.5)
+    ctx.move_to(x + w - 12, y + 30)
+    ctx.curve_to(x + w + 10, y + h * 0.7, x + w - 4, y + h * 1.1, x + w + 6, y + h * 1.25)
+    ctx.stroke()
+    setc(ctx, "#c99a2e", 0.8)
+    ctx.set_line_width(6)
+    ctx.move_to(x + w + 6, y + h * 1.25)
+    ctx.line_to(x + w + 2, y + h * 1.25 + 44)
+    ctx.stroke()
+
+
+class CanyonCamp(Scene):
+    """Dusk at camp one, deep in a red-rock canyon: layered walls, the last light on the rims,
+    first stars, my tent, and the steel trail-register box on its post beside the trail."""
+    has_dynamic = True
+    fog = 0.2
+    grain = 0.9
+    vignette = 0.8
+    BOX = (590, 930, 250, 160)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        r = self.rng
+        self.stars = [(r.uniform(150, 950), r.uniform(20, 760), r.uniform(0.8, 2.4), r.uniform(0, TAU),
+                       r.uniform(0.6, 2.2)) for _ in range(120)]
+        self.dust = [(r.uniform(0, 1080), r.uniform(900, 1700), r.uniform(1, 2.6), r.uniform(8, 30), r.uniform(0, TAU))
+                     for _ in range(50)]
+        self.mask = None
+
+    def camera(self, t):
+        bx, by, bw, bh = self.BOX
+        return cam_keys(t, [(0.0, 1.0, 0.5, 0.5), (self.dur, 1.2, (bx + bw / 2) / 1080, 0.52)])
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 1000, [(0, "#0c0b1c", 1), (0.45, "#2a1b36", 1), (0.75, "#6a3346", 1),
+                                                  (0.92, "#c2643c", 1), (1, "#e08a4c", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # far canyon through the gap
+        far = [(300, 1000), (330, 830), (420, 800), (440, 760), (520, 770), (560, 720), (640, 730), (660, 790),
+               (760, 800), (790, 860), (820, 1000)]
+        setc(ctx, "#5b3247")
+        poly(ctx, far + [(820, 1200), (300, 1200)])
+        ctx.fill()
+        setc(ctx, "#f0a062", 0.5)
+        ctx.set_line_width(3)
+        ctx.move_to(*far[0])
+        for q in far[1:]:
+            ctx.line_to(*q)
+        ctx.stroke()
+        ctx.set_source(vgrad(ctx, 0, 850, 0, 1150, [(0, "#d98a5a", 0.0), (1, "#c97a52", 0.45)]))
+        ctx.rectangle(0, 850, W, 300)
+        ctx.fill()
+        setc(ctx, "#3d2232")
+        poly(ctx, [(330, 1130), (380, 980), (470, 950), (520, 990), (600, 960), (700, 985), (760, 940), (820, 1130)])
+        ctx.fill()
+        # canyon walls
+        left = [(-20, 1520), (-20, 190), (110, 205), (160, 300), (250, 318), (280, 430), (335, 455), (350, 610),
+                (405, 650), (420, 820), (470, 870), (480, 1010), (455, 1150)]
+        right = [(1100, 1500), (1100, 150), (975, 165), (940, 290), (880, 305), (850, 470), (780, 505), (765, 690),
+                 (720, 735), (705, 920), (660, 965), (655, 1080), (690, 1150)]
+        sandstone(ctx, left, rng, top="#6a3426", bot="#1e0e0a", y0=150, y1=1500,
+                  rim=("#f2a05c", 0.75, 4, left[1:8]))
+        sandstone(ctx, right, rng, top="#5e2e22", bot="#1a0c08", y0=130, y1=1500,
+                  rim=("#f2a05c", 0.6, 4, right[1:8]))
+        # canyon floor
+        ctx.set_source(vgrad(ctx, 0, 1120, 0, H, [(0, "#4a2f24", 1), (0.35, "#34211a", 1), (1, "#140c09", 1)]))
+        poly(ctx, [(455, 1150), (690, 1150), (1100, 1500), (1100, H), (-20, H), (-20, 1520)])
+        ctx.fill()
+        # wash / trail
+        ctx.move_to(560, 1150)
+        ctx.curve_to(600, 1250, 460, 1330, 520, 1450)
+        ctx.curve_to(590, 1600, 400, 1760, 470, H + 20)
+        ctx.line_to(760, H + 20)
+        ctx.curve_to(700, 1760, 820, 1600, 700, 1450)
+        ctx.curve_to(640, 1340, 650, 1250, 600, 1150)
+        ctx.close_path()
+        setc(ctx, "#6f4b37", 0.55)
+        ctx.fill()
+        for _ in range(160):
+            x, y = rng.uniform(-20, 1100), rng.uniform(1170, H)
+            k = (y - 1150) / 770
+            setc(ctx, "#0e0806", rng.uniform(0.3, 0.8))
+            oval(ctx, x, y, rng.uniform(2, 9) * (0.5 + k * 2), rng.uniform(1, 4) * (0.5 + k * 2))
+            ctx.fill()
+        for (x, y, s) in ((120, 1560, 70), (930, 1620, 90), (380, 1290, 30), (770, 1270, 34), (60, 1800, 120),
+                          (1020, 1860, 130), (300, 1700, 60), (860, 1390, 44)):
+            desert_shrub(ctx, x, y, s, rng=rng)
+        for (x, y, s) in ((200, 1420, 60), (980, 1440, 80), (640, 1860, 110)):
+            setc(ctx, "#120a07")
+            poly(ctx, [(x - s, y), (x - s * 0.6, y - s * 0.55), (x + s * 0.2, y - s * 0.7), (x + s, y - s * 0.2), (x + s * 0.9, y)])
+            ctx.fill()
+        dome_tent(ctx, 250, 1345, 300, 175, glow_a=0.55)
+        bx, by, bw, bh = self.BOX
+        register_box(ctx, bx, by, bw, bh)
+        setc(ctx, "#000000", 0.45)
+        oval(ctx, bx + bw / 2 + 30, by + bh + 548, 90, 14)
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        for (x, y, r, ph, sp) in self.stars:
+            if 160 < x < 940 and y < 700 and not (x < 250 and y > 200) and not (x > 880 and y > 150):
+                a = 0.35 + 0.35 * math.sin(t * sp + ph)
+                if y > 500:
+                    a *= 0.4
+                setc(ctx, "#f4efe6", max(a, 0.05))
+                ctx.arc(x, y, r, 0, TAU)
+                ctx.fill()
+        for (x, y, r, sp, ph) in self.dust:
+            xx = (x + t * sp) % 1100
+            setc(ctx, "#e7b98c", 0.12 + 0.08 * math.sin(t + ph))
+            ctx.arc(xx, y + 6 * math.sin(t * 0.7 + ph), r, 0, TAU)
+            ctx.fill()
+
+
+class TrailLogbook(Scene):
+    """Close on the open trail-register logbook. mode 'first': night, headlamp on the page,
+    old entries from other hikers, then an entry signed with my name dated yesterday in a shaky
+    copy of my handwriting; I write my own entry under it. mode 'last': grey dawn at the last
+    camp, practice signatures getting better along the bottom, the perfect fresh entry; then I
+    climb to the rim and hold up my phone: one bar, a text from Mom."""
+    has_dynamic = True
+    fog = 0.08
+    grain = 0.8
+    vignette = 0.85
+    ANG = -3.0
+    PAGE = (150, 280, 900, 1500)
+    ROW0, ROWH = 440, 74
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "first")
+        n = len(self.tm["lines"])
+        self.ts = [self.line_start(i) if i < n else 1e9 for i in range(7)]
+        self.te = [self.tm["lines"][i]["end"] if i < n else 1e9 for i in range(7)]
+        self.page = None
+        self.rim = None
+        if self.mode == "first":
+            self.entries = [
+                ("9/27", "R. & T. Alvarez", "Camp 1", ["Gorgeous stars. Coyotes at 2 am."], 0.7, "#2f3550", "Gelasio", True, -9),
+                ("10/04", "Sam K.", "Camp 1", ["Windy! Bring extra stakes."], 0.9, "#34312d", "Comic Relief", False, -9),
+                ("10/13", "Leah C.", "Camp 1", ["Cold night, footsteps circling", "my tent until dawn."], 0.95, "#3b3834", HAND, False, -9),
+                ("10/14", "Leah C.", "Camp 1", ["Day one! Starting the loop."], 0.22, "#27252a", HAND, False, self.ts[1] + 0.1),
+            ]
+        else:
+            self.entries = [
+                ("10/11", "M. Osei", "Camp 5", ["Last night out. Sad to leave!"], 0.8, "#2f3550", "Gelasio", True, -9),
+                ("10/18", "Leah C.", "Camp 5", ["Lay down next to her tent.", "Same shape as her."], 0.35, "#34312e", HAND, False, -9),
+                ("10/19", "Leah C.", "Camp 5", ["Hiking out ahead of her.", "Her car keys are in the left pocket."], 0.0, "#151417", HAND, False, -9),
+            ]
+
+    # -- page drawing
+    def row_y(self, i):
+        return self.ROW0 + i * self.ROWH
+
+    def draw_page(self, c, dawn):
+        x0, y0, x1, y1 = self.PAGE
+        paper = ("#d9ccac", "#bfae88") if not dawn else ("#c8c6bd", "#a9a79f")
+        c.set_source(vgrad(c, 0, y0, 0, y1, [(0, paper[0], 1), (1, paper[1], 1)]))
+        c.rectangle(x0, y0, x1 - x0 + 200, y1 - y0)
+        c.fill()
+        # gutter shadow and the left page edge
+        c.set_source(vgrad(c, x0 - 120, 0, x0 + 80, 0, [(0, "#000000", 0.0), (0.55, "#000000", 0.55), (1, "#000000", 0.0)]))
+        c.rectangle(x0 - 120, y0, 200, y1 - y0)
+        c.fill()
+        c.set_source(vgrad(c, 0, y0, 0, y1, [(0, paper[0], 1), (1, paper[1], 1)]))
+        c.rectangle(-300, y0, x0 - 60 + 300, y1 - y0)
+        c.fill()
+        setc(c, "#000000", 0.35)
+        c.rectangle(x0 - 64, y0, 10, y1 - y0)
+        c.fill()
+        # ruling
+        setc(c, "#6f87a3", 0.45)
+        c.set_line_width(2)
+        for i in range(-1, 14):
+            y = self.row_y(i) + 14
+            c.move_to(-300, y)
+            c.line_to(x1 + 200, y)
+            c.stroke()
+        setc(c, "#b5564c", 0.5)
+        for xv in (x0 + 140, x0 + 450, x0 + 610):
+            c.move_to(xv, y0 + 60)
+            c.line_to(xv, y1)
+            c.stroke()
+        ui_font(c, 24, True)
+        for xv, lab in ((x0 + 30, "DATE"), (x0 + 160, "NAME"), (x0 + 470, "CAMP"), (x0 + 630, "NOTES")):
+            text_at(c, xv, self.row_y(-1) - 4, lab, "#5b5448", 0.8)
+        # old entries on the left page, mostly cut off
+        lrng = np.random.default_rng(7)
+        for i in range(9):
+            hand_text(c, x0 - 330, self.row_y(i), ["Great hike", "cold", "2 of us", "Ravens!", "hot day", "water low", "",
+                                                    "flash flood?", "beautiful"][i], 40, 0.7, 50 + i, "#3c3a40", 0.8)
+        # paper texture
+        prng = np.random.default_rng(3)
+        for _ in range(900):
+            setc(c, "#5a4d36", prng.uniform(0.02, 0.07))
+            c.arc(prng.uniform(-300, 1300), prng.uniform(y0, y1), prng.uniform(0.6, 2.5), 0, TAU)
+            c.fill()
+        setc(c, "#000000", 0.6)
+        c.rectangle(-300, y1, 2000, 800)
+        c.fill()
+
+    def entry_row(self, i):
+        return sum(1 + len(e[3]) for e in self.entries[:i])
+
+    def draw_entry(self, c, i, e, rev=1.0):
+        date, name, camp, notes, jit, col, fam, ital, t0 = e
+        x0 = self.PAGE[0]
+        seed = 100 + i * 13 + (0 if self.mode == "first" else 500)
+        y = self.row_y(self.entry_row(i))
+        big = 54 if fam == HAND else 36
+        parts = [(x0 + 24, date), (x0 + 160, name), (x0 + 470, camp)]
+        pen = None
+        tot = sum(len(p[1]) for p in parts) + sum(len(n) for n in notes)
+        done = rev * tot
+        for k, (xx, s) in enumerate(parts):
+            if not s:
+                continue
+            r = min(max(done / max(len(s), 1), 0.0), 1.0)
+            done -= len(s)
+            _, p = hand_text(c, xx, y, s, big if k == 1 else big * 0.8, jit, seed + k, col, 0.92, fam, ital, r)
+            if 0 < r < 1:
+                pen = (p, y)
+        for j, note in enumerate(notes):
+            r = min(max(done / len(note), 0.0), 1.0)
+            done -= len(note)
+            ny = y + self.ROWH * (j + 1)
+            _, p = hand_text(c, x0 + 160, ny, note, big * 0.86, jit, seed + 9 + j, col, 0.92, fam, ital, r)
+            if 0 < r < 1:
+                pen = (p, ny)
+        return pen
+
+    def practice(self, c):
+        x0 = self.PAGE[0]
+        for row in range(3):
+            for k in range(4):
+                jit = max(0.0, 2.2 - (row * 4 + k) * 0.2)
+                hand_text(c, x0 + 10 + k * 225, 1290 + row * 64, "Leah C.", 50, jit, 900 + row * 10 + k, "#2d2b2e", 0.85)
+
+    def static(self, ctx):
+        W, H = self.W, self.H
+        dawn = self.mode == "last"
+        fill_bg(ctx, W, H, "#050505" if not dawn else "#11151a")
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(s)
+        c.translate(540, 900)
+        c.rotate(math.radians(self.ANG))
+        c.translate(-540, -900)
+        self.draw_page(c, dawn)
+        for i, e in enumerate(self.entries):
+            if e[-1] < 0:
+                self.draw_entry(c, i, e)
+        if dawn:
+            self.practice(c)
+        self.page = s
+        if dawn:
+            self.rim = self.draw_rim()
+
+    def draw_rim(self):
+        W, H = self.W, self.H
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(s)
+        c.set_source(vgrad(c, 0, 0, 0, 860, [(0, "#1c2740", 1), (0.6, "#6f6078", 1), (1, "#e3a57a", 1)]))
+        c.rectangle(0, 0, W, H)
+        c.fill()
+        rng = np.random.default_rng(41)
+        setc(c, "#4a3946")
+        c.move_to(0, 860)
+        for x in range(0, 1120, 40):
+            c.line_to(x, 860 - (60 if 180 < x < 420 or 700 < x < 900 else 18) - rng.uniform(0, 10))
+        c.line_to(W, 900)
+        c.line_to(0, 900)
+        c.close_path()
+        c.fill()
+        c.set_source(vgrad(c, 0, 850, 0, H, [(0, "#8a6450", 1), (0.5, "#5a3d2e", 1), (1, "#26180f", 1)]))
+        c.rectangle(0, 856, W, H)
+        c.fill()
+        # bootprints leading away toward the horizon
+        for i in range(16):
+            k = i / 15
+            y = 1880 - (1880 - 880) * (1 - (1 - k) ** 2.2)
+            sc = 1.5 * (1 - k) ** 1.4 + 0.08
+            x = 330 - (1 - k) * 170 + (26 if i % 2 else -26) * sc * 1.4
+            setc(c, "#2a1a12", 0.75)
+            oval(c, x, y, 26 * sc, 52 * sc)
+            c.fill()
+            oval(c, x, y + 70 * sc, 20 * sc, 26 * sc)
+            c.fill()
+            setc(c, "#9a735c", 0.35)
+            for j in range(4):
+                c.rectangle(x - 18 * sc, y - 30 * sc + j * 18 * sc, 36 * sc, 5 * sc)
+                c.fill()
+        return s
+
+    def camera(self, t):
+        ts = self.ts
+        if self.mode == "first":
+            keys = [(0.0, 1.0, 0.5, 0.5), (ts[0] + 2.2, 1.28, 0.52, 0.5), (ts[1], 1.28, 0.52, 0.5),
+                    (ts[1] + 0.8, 1.18, 0.5, 0.52), (ts[2], 1.2, 0.5, 0.52), (ts[2] + 1.2, 1.55, 0.36, 0.5),
+                    (ts[3], 1.55, 0.36, 0.5), (ts[3] + 1.2, 1.45, 0.52, 0.5), (self.dur, 1.5, 0.52, 0.5)]
+        else:
+            keys = [(0.0, 1.05, 0.5, 0.5), (ts[0] + 2.5, 1.3, 0.5, 0.44), (ts[1], 1.32, 0.52, 0.47),
+                    (ts[1] + 1.5, 1.45, 0.56, 0.5), (ts[2], 1.5, 0.58, 0.51), (ts[3], 1.0, 0.5, 0.5),
+                    (self.dur, 1.06, 0.5, 0.45)]
+        return cam_keys(t, keys)
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        dawn = self.mode == "last"
+        phone_k = ramp(t, self.ts[3] - 0.2, self.ts[3] + 0.9) if dawn else 0.0
+        if phone_k < 1:
+            ctx.set_source_surface(self.page, 0, 0)
+            ctx.paint()
+            ctx.save()
+            ctx.translate(540, 900)
+            ctx.rotate(math.radians(self.ANG))
+            ctx.translate(-540, -900)
+            for i, e in enumerate(self.entries):
+                if e[-1] >= 0 and t >= e[-1]:
+                    dur = 2.2 if not dawn else 1.5
+                    rev = ramp(t, e[-1], e[-1] + dur) if not dawn else min(1.0, (t - e[-1]) / dur)
+                    pen = self.draw_entry(ctx, i, e, rev)
+                    if pen and not dawn:
+                        self.pencil(ctx, pen[0], pen[1], t)
+            if dawn:
+                self.loose_pencil(ctx)
+            ctx.restore()
+            if not dawn:
+                # headlamp pool
+                lx = 560 + 60 * math.sin(t * 0.5) + 30 * math.sin(t * 1.3)
+                ly = 800 + 40 * math.sin(t * 0.4 + 1)
+                ctx.set_source(rgrad(lx, ly, 120, 900, [(0, "#000000", 0.0), (0.35, "#140900", 0.15),
+                                                          (0.75, "#000000", 0.7), (1, "#000000", 0.92)]))
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+                ctx.set_source(rgrad(lx, ly, 0, 600, [(0, "#ffcf8a", 0.12), (1, "#ffcf8a", 0)]))
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+            else:
+                ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#8fa4c0", 0.16), (1, "#0b0f16", 0.35)]))
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+        if dawn and phone_k > 0:
+            if phone_k < 1:
+                setc(ctx, "#000000", phone_k)
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+            ctx.set_source_surface(self.rim, 0, 0)
+            ctx.paint_with_alpha(phone_k)
+            self.phone(ctx, t, phone_k)
+
+    def pencil(self, ctx, x, y, t):
+        wob = 4 * math.sin(t * 24)
+        ctx.save()
+        ctx.translate(x, y + wob)
+        ctx.rotate(math.radians(32))
+        setc(ctx, "#1e1a14")
+        poly(ctx, [(0, 0), (22, -8), (22, 8)])
+        ctx.fill()
+        setc(ctx, "#c8953a")
+        ctx.rectangle(22, -9, 420, 18)
+        ctx.fill()
+        setc(ctx, "#e2c07a", 0.5)
+        ctx.rectangle(22, -9, 420, 5)
+        ctx.fill()
+        setc(ctx, "#050403", 0.97)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        oval(ctx, 330, 80, 190, 125)
+        ctx.fill()
+        ctx.set_line_width(40)
+        ctx.move_to(330, -6)
+        ctx.line_to(86, -16)
+        ctx.stroke()
+        ctx.set_line_width(38)
+        ctx.move_to(270, 70)
+        ctx.line_to(104, 22)
+        ctx.stroke()
+        for (fx, fy, r) in ((190, 96, 30), (226, 132, 32), (278, 160, 34), (340, 182, 36)):
+            ctx.arc(fx, fy, r, 0, TAU)
+            ctx.fill()
+        ctx.move_to(380, -40)
+        ctx.line_to(900, 60)
+        ctx.line_to(900, 500)
+        ctx.line_to(330, 200)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+
+    def loose_pencil(self, ctx):
+        ctx.save()
+        ctx.translate(690, 1080)
+        ctx.rotate(math.radians(-14))
+        setc(ctx, "#000000", 0.25)
+        ctx.rectangle(6, 10, 330, 20)
+        ctx.fill()
+        setc(ctx, "#2a241c")
+        poly(ctx, [(0, 8), (26, 0), (26, 16)])
+        ctx.fill()
+        setc(ctx, "#d9a441")
+        ctx.rectangle(26, 0, 280, 16)
+        ctx.fill()
+        setc(ctx, "#9c8b6a")
+        ctx.rectangle(306, 0, 14, 16)
+        ctx.fill()
+        setc(ctx, "#c9776b")
+        ctx.rectangle(320, 0, 20, 16)
+        ctx.fill()
+        setc(ctx, "#d8d2c0", 0.6)
+        ctx.set_line_width(1.6)
+        ctx.move_to(334, 8)
+        ctx.curve_to(420, 40, 380, 140, 520, 200)
+        ctx.stroke()
+        ctx.restore()
+
+    def phone(self, ctx, t, k):
+        W = self.W
+        rise = (1 - k) * 900
+        x, y, w, h = 270, 330 + rise, 540, 1120
+        ctx.save()
+        glow(ctx, x + w / 2, y + 380, 700, "#a9c4ff", 0.12 * k)
+        rrect(ctx, x - 12, y - 12, w + 24, h + 24, 70)
+        setc(ctx, "#121316")
+        ctx.fill()
+        rrect(ctx, x, y, w, h, 60)
+        ctx.set_source(vgrad(ctx, 0, y, 0, y + h, [(0, "#1d2740", 1), (0.5, "#3a3150", 1), (1, "#1a1424", 1)]))
+        ctx.fill()
+        rrect(ctx, x + w / 2 - 70, y + 24, 140, 38, 19)
+        setc(ctx, "#000000")
+        ctx.fill()
+        ui_font(ctx, 26, True)
+        text_at(ctx, x + 60, y + 54, "6:52", "#f2f2f2")
+        # one bar of four
+        for i in range(4):
+            setc(ctx, "#f2f2f2", 1.0 if i == 0 else 0.25)
+            ctx.rectangle(x + w - 150 + i * 13, y + 56 - (i + 1) * 7, 9, (i + 1) * 7)
+            ctx.fill()
+        setc(ctx, "#f2f2f2", 0.9)
+        rrect(ctx, x + w - 88, y + 36, 44, 22, 6)
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+        ctx.rectangle(x + w - 84, y + 40, 10, 14)
+        ctx.fill()
+        ui_font(ctx, 30)
+        text_at(ctx, x + w / 2, y + 150, "Sunday, October 19", "#e8e8ee", 0.85, align="center")
+        ctx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(150)
+        text_at(ctx, x + w / 2, y + 310, "6:52", "#eef0f6", 0.95, align="center")
+        nk = ramp(t, self.ts[4] - 0.1, self.ts[4] + 0.35)
+        if nk > 0:
+            full = t >= self.ts[5] - 0.1
+            bx, by, bw = x + 28, y + 360 + (1 - nk) * -30, w - 56
+            bh = 250 if full else 130
+            rrect(ctx, bx, by, bw, bh, 30)
+            setc(ctx, "#e9e9ee", 0.9 * nk)
+            ctx.fill()
+            rrect(ctx, bx + 24, by + 24, 56, 56, 14)
+            setc(ctx, "#34c759", nk)
+            ctx.fill()
+            setc(ctx, "#ffffff", nk)
+            oval(ctx, bx + 52, by + 50, 18, 14)
+            ctx.fill()
+            poly(ctx, [(bx + 44, by + 60), (bx + 40, by + 70), (bx + 54, by + 62)])
+            ctx.fill()
+            ui_font(ctx, 28, True)
+            text_at(ctx, bx + 98, by + 48, "Mom", "#111111", nk)
+            ui_font(ctx, 24)
+            text_at(ctx, bx + bw - 24, by + 48, "now", "#6b6b70", nk, align="right")
+            ui_font(ctx, 27)
+            if not full:
+                text_at(ctx, bx + 98, by + 88, "1 new message", "#333338", nk)
+            else:
+                msg = ["So glad you're home early,", "sweetheart. You seem so", "much calmer. \u2764"]
+                for i, ln in enumerate(msg):
+                    text_at(ctx, bx + 98, by + 90 + i * 38, ln, "#1c1c1f", nk)
+        # the hand holding it
+        setc(ctx, "#000000", 0.98)
+        for i in range(3):
+            oval(ctx, x - 4, y + 700 + i * 105, 30, 44)
+            ctx.fill()
+        # thumb along the right edge, palm cupping the bottom of the phone
+        ctx.move_to(x + w + 6, y + 640)
+        ctx.curve_to(x + w + 46, y + 640, x + w + 52, y + 700, x + w + 40, y + 780)
+        ctx.curve_to(x + w + 30, y + 900, x + w + 70, y + 1000, x + w + 140, y + 1100)
+        ctx.line_to(x + w + 190, y + 1700)
+        ctx.line_to(x + w - 40, y + 1700)
+        ctx.close_path()
+        ctx.fill()
+        ctx.move_to(x - 30, y + h - 160)
+        ctx.curve_to(x + 40, y + h - 60, x + w - 80, y + h - 40, x + w + 60, y + h - 140)
+        ctx.line_to(x + w + 120, y + h + 700)
+        ctx.line_to(x - 120, y + h + 700)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+
+
+class TentWall(Scene):
+    """Inside my tent at night, lying down, looking at the moonlit side wall. A tall shadow walks
+    past on the nylon, around and around, closer each lap. Then it stops, and a face presses into
+    the fabric right beside mine, breathing."""
+    has_dynamic = True
+    fog = 0.12
+    grain = 1.0
+    vignette = 0.9
+    FACE = (770, 820)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.ts = [self.line_start(i) if i < n else 1e9 for i in range(5)]
+        self.t_face = self.word_time("is", line=3 if n > 3 else None, default=self.ts[3] + 1.0) - 0.05
+        last = self.ts[3] - 0.4
+        self.passes = []
+        t0, k = 0.2, 0
+        while t0 < min(last - 5.5, self.ts[2] + 0.5) and k < 4:
+            d = 3.3 - 0.35 * k
+            self.passes.append((t0, d, 0.82 + 0.12 * k, 0.5 + 0.08 * k))
+            t0 += d + 0.5
+            k += 1
+        self.t_arrive = t0 - 0.2
+        self.sprites = {}
+        self.wall = None
+
+    def camera(self, t):
+        jolt = 0.06 * ramp(t, self.t_face, self.t_face + 0.12)
+        return cam_keys(t, [(0.0, 1.0, 0.5, 0.5), (self.t_face, 1.08, 0.56, 0.48), (self.dur, 1.12, 0.62, 0.46)])[0] + jolt, \
+            *cam_keys(t, [(0.0, 1.0, 0.5, 0.5), (self.t_face, 1.08, 0.56, 0.48), (self.dur, 1.12, 0.62, 0.46)])[1:]
+
+    def wall_path(self, c):
+        c.move_to(-40, 1500)
+        c.curve_to(-20, 700, 160, 240, 540, 210)
+        c.curve_to(920, 240, 1100, 700, 1120, 1500)
+        c.close_path()
+
+    def shadow_sprite(self, sigma):
+        def draw(c):
+            figure(c, 260, 60, 620, "#000000", 1.0, thin=0.8, neck=0.05,
+                   arms=[{"side": -1, "a1": 6, "a2": 4, "l1": 0.42, "l2": 0.42, "w": 0.05},
+                         {"side": 1, "a1": 8, "a2": 2, "l1": 0.42, "l2": 0.42, "w": 0.05}])
+            c.set_line_width(38)
+            c.set_line_cap(cairo.LINE_CAP_ROUND)
+            for dx in (-40, 40):
+                c.move_to(260 + dx * 0.6, 60 + 620 * 1.35)
+                c.line_to(260 + dx, 60 + 620 * 2.0)
+                c.stroke()
+        return blur_sprite(520, 1400, draw, sigma)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        fill_bg(ctx, W, H, "#020305")
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(s)
+        self.wall_path(c)
+        c.set_source(rgrad(700, 520, 60, 1100, [(0, "#7d8fa8", 1), (0.45, "#4a5a72", 1), (1, "#18202c", 1)]))
+        c.fill()
+        c.save()
+        self.wall_path(c)
+        c.clip()
+        # nylon ripstop texture and seams
+        setc(c, "#ffffff", 0.025)
+        c.set_line_width(1)
+        for y in range(200, 1500, 14):
+            c.move_to(-40, y)
+            c.line_to(1120, y + 6)
+            c.stroke()
+        for x in range(-40, 1120, 14):
+            c.move_to(x, 200)
+            c.line_to(x + 4, 1500)
+            c.stroke()
+        setc(c, "#0c1118", 0.55)
+        c.set_line_width(7)
+        for (a, b) in ((180, 330), (540, 540), (900, 750)):
+            c.move_to(a, 240)
+            c.curve_to(a + (b - a) * 0.3, 700, b, 1100, b + (b - 540) * 0.3, 1520)
+            c.stroke()
+        # pole sleeves
+        setc(c, "#05070b", 0.85)
+        c.set_line_width(22)
+        c.move_to(-40, 1300)
+        c.curve_to(60, 600, 300, 330, 540, 300)
+        c.curve_to(800, 330, 1020, 600, 1120, 1300)
+        c.stroke()
+        # folds, lighter ridges
+        for _ in range(16):
+            x, y = rng.uniform(0, 1080), rng.uniform(500, 1400)
+            setc(c, "#c7d3e3", rng.uniform(0.03, 0.08))
+            c.set_line_width(rng.uniform(10, 30))
+            c.move_to(x, y)
+            c.curve_to(x + 40, y + 120, x - 30, y + 200, x + rng.uniform(-40, 40), y + 320)
+            c.stroke()
+        c.restore()
+        # mesh pocket and zipper on the far panel
+        setc(c, "#0b0f15", 0.7)
+        c.set_line_width(4)
+        c.move_to(300, 1480)
+        c.curve_to(300, 900, 780, 900, 780, 1480)
+        c.stroke()
+        setc(c, "#9aa7b8", 0.35)
+        c.set_line_width(2)
+        c.move_to(306, 1480)
+        c.curve_to(306, 908, 774, 908, 774, 1480)
+        c.stroke()
+        setc(c, "#0b0f15", 0.9)
+        rrect(c, 700, 1000, 18, 44, 6)
+        c.fill()
+        # floor, sleeping bag, gear
+        c.set_source(vgrad(c, 0, 1450, 0, H, [(0, "#10161f", 1), (1, "#030406", 1)]))
+        c.move_to(-40, 1500)
+        c.curve_to(300, 1440, 800, 1440, 1120, 1500)
+        c.line_to(1120, H)
+        c.line_to(-40, H)
+        c.close_path()
+        c.fill()
+        setc(c, "#05070b")
+        c.move_to(-60, 1700)
+        c.curve_to(200, 1560, 500, 1620, 760, 1590)
+        c.curve_to(980, 1570, 1100, 1660, 1140, 1760)
+        c.line_to(1140, H + 10)
+        c.line_to(-60, H + 10)
+        c.close_path()
+        c.fill()
+        setc(c, "#2a3647", 0.35)
+        c.set_line_width(5)
+        for k in range(5):
+            c.move_to(80 + k * 200, 1640 + (k % 2) * 30)
+            c.curve_to(120 + k * 200, 1720, 90 + k * 200, 1800, 130 + k * 200, 1920)
+            c.stroke()
+        setc(c, "#0a0e14")
+        rrect(c, 880, 1380, 70, 150, 18)
+        c.fill()
+        setc(c, "#6e8098", 0.25)
+        c.rectangle(890, 1400, 8, 110)
+        c.fill()
+        self.wall = s
+        for sg in (16, 11, 7, 5):
+            self.sprites[sg] = self.shadow_sprite(sg)
+
+    def dynamic(self, ctx, t):
+        ctx.set_source_surface(self.wall, 0, 0)
+        ctx.paint()
+        ctx.save()
+        self.wall_path(ctx)
+        ctx.clip()
+        for i, (t0, d, sc, a) in enumerate(self.passes):
+            if t0 <= t <= t0 + d:
+                k = (t - t0) / d
+                sg = (16, 11, 7, 5)[min(i, 3)]
+                x = -300 + k * 1700
+                bob = 10 * math.sin(k * 14)
+                ctx.save()
+                ctx.translate(x, 250 - (sc - 0.82) * 500 + bob)
+                ctx.scale(sc, sc)
+                ctx.set_source_surface(self.sprites[sg], -260, 0)
+                ctx.paint_with_alpha(a * smooth(min(k, 1 - k) * 6))
+                ctx.restore()
+        if t >= self.t_arrive:
+            # last lap: it stops right outside, beside my face, and leans down toward it
+            sc = 1.35
+            k1 = ramp(t, self.t_arrive, self.t_arrive + 2.2)
+            k2 = ramp(t, self.t_arrive + 2.2, self.t_face)
+            x = -300 + (self.FACE[0] + 300) * k1
+            ty = (250 - (sc - 0.82) * 500) + (self.FACE[1] - 125 * sc + 15 - (250 - (sc - 0.82) * 500)) * k2
+            a = (0.62 + 0.18 * k2) * (1 - 0.45 * ramp(t, self.t_face, self.t_face + 0.3))
+            ctx.save()
+            ctx.translate(x, ty)
+            ctx.scale(sc, sc)
+            ctx.set_source_surface(self.sprites[5], -260, 0)
+            ctx.paint_with_alpha(a)
+            ctx.restore()
+        if t >= self.t_face:
+            self.face(ctx, t - self.t_face)
+        ctx.restore()
+
+    def face_sprite(self):
+        def draw(c):
+            cx, cy = 300, 340
+            for i in range(16):
+                ang = i / 16 * TAU + 0.2
+                L = 300 + 60 * math.sin(i * 2.3)
+                setc(c, "#c3d0e2", 0.22)
+                c.set_line_width(7)
+                c.move_to(cx + math.cos(ang) * 125, cy + math.sin(ang) * 160)
+                c.line_to(cx + math.cos(ang) * L, cy + math.sin(ang) * (L + 40))
+                c.stroke()
+            c.set_source(rgrad(cx, cy, 120, 260, [(0, "#000000", 0), (0.55, "#04070b", 0.6), (1, "#000000", 0)]))
+            oval(c, cx, cy, 260, 300)
+            c.fill()
+            c.set_source(rgrad(cx - 10, cy - 20, 10, 180, [(0, "#d3deea", 0.9), (0.7, "#8797ad", 0.6), (1, "#3a4556", 0)]))
+            oval(c, cx, cy, 140, 185)
+            c.fill()
+            setc(c, "#eaf0f7", 0.5)
+            oval(c, cx, cy - 120, 90, 42)
+            c.fill()
+            for sx in (-1, 1):
+                setc(c, "#141b27", 0.75)
+                oval(c, cx + sx * 46, cy - 38, 36, 26)
+                c.fill()
+                setc(c, "#e1e8f2", 0.4)
+                oval(c, cx + sx * 62, cy + 20, 30, 18)
+                c.fill()
+            setc(c, "#f4f7fb", 0.55)
+            poly(c, [(cx - 8, cy - 50), (cx + 8, cy - 50), (cx + 16, cy + 40), (cx - 16, cy + 40)])
+            c.fill()
+            oval(c, cx, cy + 44, 20, 16)
+            c.fill()
+            setc(c, "#0d131c", 0.6)
+            oval(c, cx, cy + 66, 30, 9)
+            c.fill()
+            setc(c, "#dde5ef", 0.45)
+            oval(c, cx, cy + 165, 52, 22)
+            c.fill()
+        return blur_sprite(600, 700, draw, 7)
+
+    def face(self, ctx, u):
+        fx, fy = self.FACE
+        if "face" not in self.sprites:
+            self.sprites["face"] = self.face_sprite()
+        br = 0.5 + 0.5 * math.sin(u * 3.6)
+        k = smooth(min(u / 0.18, 1.0))
+        sc = (0.88 + 0.12 * k) * (1 + 0.03 * br)
+        ctx.set_source(rgrad(fx + 40, fy + 250, 80, 640, [(0, "#000000", 0.5 * k), (1, "#000000", 0)]))
+        ctx.rectangle(0, 0, 1080, 1920)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(fx, fy)
+        ctx.scale(sc, sc)
+        ctx.set_source_surface(self.sprites["face"], -300, -340)
+        ctx.paint_with_alpha(k)
+        # the open mouth pulling the nylon in and out
+        ctx.set_source(rgrad(0, 115, 0, 40 + 16 * br, [(0, "#05080d", (0.75 + 0.2 * br) * k), (1, "#05080d", 0)]))
+        oval(ctx, 0, 115, 44 + 16 * br, 30 + 20 * br)
+        ctx.fill()
+        ctx.restore()
+
+
+SCENES.update({
+    "canyon_camp": CanyonCamp,
+    "trail_logbook": TrailLogbook,
+    "tent_wall": TentWall,
+})

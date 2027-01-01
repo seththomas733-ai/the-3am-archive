@@ -1,0 +1,67 @@
+{
+  "file_no": 12,
+  "slug": "trail-logbook",
+  "title": "My Name Is Already in the Logbook at Every Campsite on This Trail",
+  "description": "Archive File 012. My name is already in the logbook at every campsite on this canyon trail. Almost my handwriting. Dated the day before I get there. And every entry comes true.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #camping",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "camping horror",
+    "hiking scary story",
+    "desert horror",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "TRAIL REGISTER",
+  "scenes": [
+    {
+      "kind": "canyon_camp",
+      "params": {"seed": 131},
+      "lines": [
+        {"text": "My name is already in the logbook at every campsite on this trail.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "It's a five-night solo loop through the canyons. Every camp has a steel box with a logbook inside.", "pause": 0.6}
+      ]
+    },
+    {
+      "kind": "trail_logbook",
+      "params": {"seed": 132, "mode": "first"},
+      "lines": [
+        {"text": "At camp one, the newest entry is signed with my name. Dated yesterday.", "pause": 0.6, "sfx": ["boom@yesterday"]},
+        {"text": "I started this morning.", "pause": 0.7},
+        {"text": "The handwriting is almost mine. Like someone copying it, slowly.", "pause": 0.6},
+        {"text": "It says: Cold night. Footsteps circling my tent until dawn.", "pause": 0.8}
+      ]
+    },
+    {
+      "kind": "tent_wall",
+      "params": {"seed": 133},
+      "lines": [
+        {"text": "That night, footsteps circle my tent until dawn.", "pause": 0.6, "sfx": ["heartbeat_start"]},
+        {"text": "At every camp after that, my entry is waiting one day ahead. And it's always right.", "pause": 0.6},
+        {"text": "First: Circles smaller tonight. Then: Breathing on the tent wall, right beside my face.", "pause": 0.7},
+        {"text": "And that night, it is.", "pause": 1.0, "sfx": ["heartbeat_stop", "palm_thud@is"]}
+      ]
+    },
+    {
+      "kind": "trail_logbook",
+      "params": {"seed": 134, "mode": "last"},
+      "lines": [
+        {"text": "At the last camp, the handwriting is perfect. The pencil is still warm.", "pause": 0.6},
+        {"text": "It says: Hiking out ahead of her. Her car keys are in the left pocket.", "pause": 0.7, "sfx": ["boom@keys"]},
+        {"text": "My left pocket is empty.", "pause": 0.8, "sfx": ["hit@empty"]},
+        {"text": "Up at the rim, my phone finally finds one bar.", "pause": 0.5, "sfx": ["static"]},
+        {"text": "A text from my mom.", "pause": 0.6, "sfx": ["riser_to_next"]},
+        {"text": "So glad you're home early, sweetheart. You seem so much calmer.", "pause": 1.6, "sfx": ["silence", "hit@calmer"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}

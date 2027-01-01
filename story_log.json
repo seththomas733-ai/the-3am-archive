@@ -201,5 +201,25 @@
     "buffer_asset_id": "6b37e93f4d8747557a1c3b01",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-snow for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2027-01-01",
+    "slot": "19:00 America/Chicago",
+    "title": "My Name Is Already in the Logbook at Every Campsite on This Trail",
+    "subgenre": "camping (solo backpacking loop, desert canyon)",
+    "premise": "On a five-night solo canyon loop, every campsite's trail-register logbook already has an entry signed with the narrator's name, dated the day before she arrives, in a shaky copy of her handwriting; each entry predicts her night (footsteps circling her tent, then breathing on the tent wall beside her face) and comes true, the handwriting improving every camp.",
+    "twist": "At the last camp the handwriting is perfect and the pencil still warm: 'Hiking out ahead of her. Her car keys are in the left pocket.' Her pocket is empty. At the rim her phone gets one bar and a text from Mom: 'So glad you're home early, sweetheart. You seem so much calmer.'",
+    "scenes": [
+      "canyon_camp",
+      "trail_logbook",
+      "tent_wall",
+      "trail_logbook"
+    ],
+    "story_file": "file012_logbook_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b383cd08396a525d2ae1295",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-logbook for the upload.",
+    "posted_for": null
   }
 ]
