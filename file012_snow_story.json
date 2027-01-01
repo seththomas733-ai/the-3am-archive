@@ -1,0 +1,169 @@
+{
+  "file_no": 12,
+  "slug": "shoveled-driveway",
+  "title": "Every Time It Snows, Someone Shovels My Driveway Before I Wake Up",
+  "description": "Archive File 012. Every time it snows, someone shovels my driveway before I wake up. Then the path started going around my house, to every window. So I strapped a trail camera to the porch to see who's been using my shovel.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #winter",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "winter horror",
+    "snow scary story",
+    "trail camera horror",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "03:10 AM",
+  "scenes": [
+    {
+      "kind": "snow_drive",
+      "params": {
+        "seed": 121
+      },
+      "lines": [
+        {
+          "text": "Every time it snows, someone shovels my driveway before I wake up.",
+          "pause": 0.7,
+          "sfx": [
+            "boom"
+          ]
+        },
+        {
+          "text": "I live alone at the end of a county road.",
+          "pause": 0.5
+        },
+        {
+          "text": "At first, I thought it was kindness. Clean edges. Not a flake left.",
+          "pause": 0.6
+        },
+        {
+          "text": "The second time, the path went around the house, to every window.",
+          "pause": 0.6
+        },
+        {
+          "text": "Under each window, it's scraped down to frozen dirt, with two dents. Like knees.",
+          "pause": 0.9,
+          "sfx": [
+            "boom@knees"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "trail_cam",
+      "params": {
+        "seed": 122
+      },
+      "lines": [
+        {
+          "text": "So I strap a trail camera to the porch.",
+          "pause": 0.5,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "At 3:10, something tall steps out of the trees, carrying my shovel.",
+          "pause": 0.6,
+          "sfx": [
+            "static"
+          ]
+        },
+        {
+          "text": "It doesn't shovel like a person. It folds in half, listening to the ground.",
+          "pause": 0.6,
+          "sfx": [
+            "static"
+          ]
+        },
+        {
+          "text": "At every window, it kneels and looks in.",
+          "pause": 0.6,
+          "sfx": [
+            "static"
+          ]
+        },
+        {
+          "text": "At my bedroom window, it stays until the battery dies.",
+          "pause": 1.0,
+          "sfx": [
+            "heartbeat_stop",
+            "static@dies"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "bed_clearing",
+      "params": {
+        "seed": 123
+      },
+      "lines": [
+        {
+          "text": "This morning, a new path runs from my window into the woods.",
+          "pause": 0.6
+        },
+        {
+          "text": "I follow it to a clearing, to a rectangle scraped down to bare ground.",
+          "pause": 0.6
+        },
+        {
+          "text": "It's exactly the size of my bed. With four holes where the legs would go.",
+          "pause": 0.9,
+          "sfx": [
+            "boom@holes"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "bed_lift",
+      "params": {
+        "seed": 124
+      },
+      "lines": [
+        {
+          "text": "Tonight it's snowing again. I can hear the shovel.",
+          "pause": 0.6,
+          "sfx": [
+            "heartbeat_start"
+          ]
+        },
+        {
+          "text": "It isn't clearing a path in. It's widening the one from my window.",
+          "pause": 0.6
+        },
+        {
+          "text": "Wide enough to carry a bed.",
+          "pause": 0.8,
+          "sfx": [
+            "riser_to_next"
+          ]
+        },
+        {
+          "text": "The scraping stops. My window slides open.",
+          "pause": 0.8,
+          "sfx": [
+            "heartbeat_stop",
+            "silence"
+          ]
+        },
+        {
+          "text": "And all four corners of my bed begin to lift.",
+          "pause": 1.6,
+          "sfx": [
+            "hit@lift"
+          ]
+        }
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}

@@ -8562,3 +8562,1110 @@ SCENES.update({
     "window_dock": WindowDock,
     "wet_stairs": WetStairs,
 })
+
+
+# ================================================================ File 012: the snow shoveler
+def snowy_conifer(ctx, x, base, h, col, snow, a=1.0, snow_a=0.8):
+    """Conifer with a layer of snow resting on each tier."""
+    w = h * 0.3
+    for i in range(4):
+        ty = base - h * 0.22 * i
+        tw = w * (1 - i * 0.2)
+        setc(ctx, col, a)
+        ctx.move_to(x - tw, ty)
+        ctx.line_to(x, ty - h * 0.42)
+        ctx.line_to(x + tw, ty)
+        ctx.close_path()
+        ctx.fill()
+        setc(ctx, snow, a * snow_a)
+        ctx.move_to(x - tw * 0.86, ty - h * 0.05)
+        ctx.line_to(x, ty - h * 0.42)
+        ctx.line_to(x + tw * 0.55, ty - h * 0.16)
+        ctx.curve_to(x + tw * 0.2, ty - h * 0.12, x - tw * 0.3, ty - h * 0.02, x - tw * 0.86, ty - h * 0.05)
+        ctx.close_path()
+        ctx.fill()
+    setc(ctx, col, a)
+    ctx.rectangle(x - h * 0.025, base - 2, h * 0.05, h * 0.07)
+    ctx.fill()
+
+
+def long_fingers(ctx, x, y, L, ang_deg, spread=14.0, w=None, col="#000000", a=1.0, curl=0.25):
+    setc(ctx, col, a)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_width(w or max(1.2, L * 0.09))
+    for i, off in enumerate((-1.5, -0.5, 0.5, 1.5)):
+        an = math.radians(ang_deg + off * spread)
+        ln = L * (0.85 + 0.15 * (1 - abs(off) / 1.5))
+        mx, my = x + math.cos(an) * ln * 0.6, y + math.sin(an) * ln * 0.6
+        an2 = an + curl
+        ctx.move_to(x, y)
+        ctx.curve_to(mx, my, mx + math.cos(an2) * ln * 0.2, my + math.sin(an2) * ln * 0.2,
+                     mx + math.cos(an2) * ln * 0.4, my + math.sin(an2) * ln * 0.4)
+        ctx.stroke()
+
+
+def hooked_hand(ctx, x, y, L, wrist, col="#020203", a=1.0, lean=0.0, fw=None):
+    """Forearm coming from `wrist` to knuckles at (x, y) on an edge; four long fingers hook over
+    the edge and hang down its face (lean tilts them sideways)."""
+    limb(ctx, [wrist, (x + (wrist[0] - x) * 0.4, y + (wrist[1] - y) * 0.45), (x, y - 2)], L * 0.2, col, a)
+    setc(ctx, col, a)
+    oval(ctx, x, y, L * 0.2, L * 0.085)
+    ctx.fill()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.set_line_width(fw or max(2.0, L * 0.075))
+    for i, off in enumerate((-1.5, -0.5, 0.5, 1.5)):
+        bx = x + off * L * 0.09
+        ln = L * (0.8 + 0.2 * (1 - abs(off) / 1.5))
+        ctx.move_to(bx, y)
+        ctx.curve_to(bx + off * L * 0.03, y + ln * 0.15, bx + lean * ln * 0.2, y + ln * 0.5,
+                     bx + lean * ln * 0.35 + off * L * 0.02, y + ln * 0.78)
+        ctx.line_to(bx + lean * ln * 0.3 + off * L * 0.01 - 0.06 * L * (1 if off > 0 else -1) * 0, y + ln)
+        ctx.stroke()
+
+
+def shoveler(ctx, x, gy, h, pose, t=0.0, face=1, col="#040405", a=1.0, eyes=0.0, reach=None, scrape=1.0):
+    """The tall thing that uses my shovel. (x, gy) = feet (or knees) on the ground, h = standing height.
+    pose: 'stand' (front-on, shovel at its side), 'fold' (profile, bent double, scraping),
+    'kneel' (profile, kneeling with its face to a window; reach = [(hx, hy), ...] hand targets)."""
+    f = face
+    if pose == "stand":
+        hip = gy - 0.5 * h
+        sh = gy - 0.82 * h
+        for s in (-1, 1):
+            limb(ctx, [(x + s * 0.025 * h, hip), (x + s * 0.033 * h, gy - 0.25 * h), (x + s * 0.038 * h, gy - 0.01 * h)], 0.045 * h, col, a)
+            setc(ctx, col, a)
+            oval(ctx, x + s * 0.05 * h, gy - 0.005 * h, 0.035 * h, 0.012 * h)
+            ctx.fill()
+        ctx.set_source_rgba(*hexc(col, a))
+        ctx.move_to(x - 0.05 * h, hip + 0.02 * h)
+        ctx.curve_to(x - 0.06 * h, gy - 0.66 * h, x - 0.1 * h, sh + 0.03 * h, x - 0.09 * h, sh)
+        ctx.line_to(x + 0.09 * h, sh)
+        ctx.curve_to(x + 0.1 * h, sh + 0.03 * h, x + 0.06 * h, gy - 0.66 * h, x + 0.05 * h, hip + 0.02 * h)
+        ctx.close_path()
+        ctx.fill()
+        limb(ctx, [(x, sh), (x + 0.004 * h, gy - 0.885 * h)], 0.03 * h, col, a)
+        setc(ctx, col, a)
+        oval(ctx, x + 0.005 * h, gy - 0.925 * h, 0.043 * h, 0.056 * h)
+        ctx.fill()
+        # left arm hangs past the knee, long fingers
+        limb(ctx, [(x - 0.085 * h, sh + 0.01 * h), (x - 0.115 * h, gy - 0.6 * h), (x - 0.12 * h, gy - 0.37 * h)], 0.032 * h, col, a)
+        long_fingers(ctx, x - 0.12 * h, gy - 0.37 * h, 0.1 * h, 95, 7, col=col, a=a, curl=0.1)
+        # right arm holds the shovel upright
+        limb(ctx, [(x + 0.085 * h, sh + 0.01 * h), (x + 0.118 * h, gy - 0.6 * h), (x + 0.135 * h, gy - 0.43 * h)], 0.032 * h, col, a)
+        hx = x + 0.15 * h
+        limb(ctx, [(hx - 0.004 * h, gy - 0.64 * h), (hx + 0.006 * h, gy - 0.13 * h)], 0.017 * h, col, a)
+        ctx.set_line_width(0.012 * h)
+        ctx.arc(hx - 0.004 * h, gy - 0.665 * h, 0.022 * h, 0, TAU)
+        ctx.stroke()
+        long_fingers(ctx, x + 0.135 * h, gy - 0.43 * h, 0.05 * h, 10, 18, col=col, a=a, curl=0.9)
+        setc(ctx, col, a)
+        poly(ctx, [(hx - 0.07 * h, gy - 0.14 * h), (hx + 0.08 * h, gy - 0.14 * h), (hx + 0.095 * h, gy), (hx - 0.085 * h, gy)])
+        ctx.fill()
+        head = (x + 0.005 * h, gy - 0.925 * h)
+        if eyes > 0:
+            for ex in (-0.016, 0.02):
+                glow(ctx, head[0] + ex * h, head[1] - 0.004 * h, 0.03 * h, "#ffffff", 0.5 * eyes * a)
+                setc(ctx, "#ffffff", eyes * a)
+                ctx.arc(head[0] + ex * h, head[1] - 0.004 * h, max(1.5, 0.007 * h), 0, TAU)
+                ctx.fill()
+        return
+    if pose == "fold":
+        sc = math.sin(t * TAU / 1.25) * 0.035 * h * scrape
+        bob = abs(math.sin(t * TAU / 1.25)) * 0.01 * h * scrape
+        limb(ctx, [(x - 0.05 * f * h, gy), (x - 0.03 * f * h, gy - 0.26 * h), (x - 0.005 * f * h, gy - 0.51 * h)], 0.042 * h, col, a)
+        limb(ctx, [(x + 0.03 * f * h, gy), (x + 0.025 * f * h, gy - 0.26 * h), (x + 0.02 * f * h, gy - 0.52 * h)], 0.045 * h, col, a)
+        for dx in (-0.05, 0.03):
+            setc(ctx, col, a)
+            oval(ctx, x + (dx + 0.03) * f * h, gy - 0.004 * h, 0.04 * h, 0.011 * h)
+            ctx.fill()
+        # the back arches over and hangs straight down, head almost on the ground
+        limb(ctx, [(x + 0.005 * f * h, gy - 0.5 * h), (x + 0.12 * f * h, gy - 0.66 * h + bob),
+                   (x + 0.27 * f * h, gy - 0.55 * h + bob), (x + 0.275 * f * h, gy - 0.3 * h + bob)], 0.105 * h, col, a)
+        limb(ctx, [(x + 0.275 * f * h, gy - 0.3 * h + bob), (x + 0.28 * f * h, gy - 0.2 * h + bob)], 0.035 * h, col, a)
+        head = (x + 0.285 * f * h, gy - 0.16 * h + bob)
+        ctx.save()
+        ctx.translate(*head)
+        ctx.rotate(math.radians(70 * f))
+        setc(ctx, col, a)
+        oval(ctx, 0, 0, 0.056 * h, 0.043 * h)
+        ctx.fill()
+        ctx.restore()
+        # both arms down to the shovel handle, which scrapes back and forth
+        hand1 = (x + 0.36 * f * h + sc, gy - 0.12 * h)
+        hand2 = (x + 0.45 * f * h + sc, gy - 0.075 * h)
+        limb(ctx, [(x + 0.25 * f * h, gy - 0.4 * h + bob), (x + 0.31 * f * h + sc * 0.5, gy - 0.24 * h), hand1], 0.03 * h, col, a)
+        limb(ctx, [(x + 0.29 * f * h, gy - 0.38 * h + bob), (x + 0.39 * f * h + sc * 0.6, gy - 0.2 * h), hand2], 0.03 * h, col, a)
+        limb(ctx, [(x + 0.3 * f * h + sc, gy - 0.16 * h), (x + 0.58 * f * h + sc, gy - 0.03 * h)], 0.016 * h, col, a)
+        setc(ctx, col, a)
+        bx = x + 0.58 * f * h + sc
+        poly(ctx, [(bx - 0.01 * f * h, gy - 0.085 * h), (bx + 0.02 * f * h, gy - 0.09 * h), (bx + 0.09 * f * h, gy), (bx + 0.0 * f * h, gy + 0.004 * h)])
+        ctx.fill()
+        for hd in (hand1, hand2):
+            long_fingers(ctx, hd[0], hd[1], 0.045 * h, 90 - 50 * f, 16, col=col, a=a, curl=0.8 * f)
+        if eyes > 0:
+            for ey in (-0.018, 0.018):
+                px, py = head[0] + 0.012 * f * h, head[1] + ey * h
+                glow(ctx, px, py, 0.028 * h, "#ffffff", 0.5 * eyes * a)
+                setc(ctx, "#ffffff", eyes * a)
+                ctx.arc(px, py, max(1.5, 0.0065 * h), 0, TAU)
+                ctx.fill()
+        return
+    # kneel
+    limb(ctx, [(x, gy - 0.02 * h), (x - 0.13 * f * h, gy - 0.015 * h), (x - 0.25 * f * h, gy - 0.01 * h)], 0.042 * h, col, a)
+    limb(ctx, [(x, gy - 0.025 * h), (x - 0.005 * f * h, gy - 0.29 * h)], 0.058 * h, col, a)
+    limb(ctx, [(x - 0.01 * f * h, gy - 0.29 * h), (x - 0.025 * f * h, gy - 0.45 * h),
+               (x + 0.02 * f * h, gy - 0.56 * h), (x + 0.065 * f * h, gy - 0.6 * h)], 0.1 * h, col, a)
+    limb(ctx, [(x + 0.06 * f * h, gy - 0.6 * h), (x + 0.085 * f * h, gy - 0.625 * h)], 0.034 * h, col, a)
+    setc(ctx, col, a)
+    oval(ctx, x + 0.11 * f * h, gy - 0.655 * h, 0.044 * h, 0.056 * h)
+    ctx.fill()
+    sh = (x + 0.055 * f * h, gy - 0.575 * h)
+    reach = reach or [(x + 0.17 * f * h, gy - 0.5 * h), (x + 0.2 * f * h, gy - 0.48 * h)]
+    for i, (hx, hy) in enumerate(reach):
+        ex = sh[0] + (hx - sh[0]) * 0.35 - 0.03 * f * h
+        ey = max(sh[1], hy) + 0.09 * h
+        limb(ctx, [(sh[0] - 0.01 * f * h * i, sh[1]), (ex, ey), (hx, hy)], 0.03 * h, col, a)
+        long_fingers(ctx, hx, hy, 0.075 * h, -90 + 30 * f, 12, col=col, a=a, curl=0.15 * f)
+
+
+class SnowDrive(Scene):
+    """Blue pre-dawn after a snowfall, from the end of the driveway: the drive cut clean up to the
+    porch, the path running along the front of the dark house, scraped to dirt under each window.
+    The camera closes in on the knee marks under the left window."""
+    has_dynamic = True
+    fog = 0.25
+    push = 0.0
+    vignette = 0.8
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t2 = self.line_start(2) if n > 2 else 6.0
+        self.t3 = self.line_start(3) if n > 3 else 9.0
+        self.t4 = self.line_start(4) if n > 4 else 12.0
+        self.t_knee = self.word_time("knees", line=4 if n > 4 else None, default=self.t4 + 3.0)
+        r = self.rng
+        self.flakes = [(r.uniform(-100, 1180), r.uniform(0, 1920), r.uniform(1.2, 5.5), r.uniform(50, 160),
+                        r.uniform(-30, 10), r.uniform(0, TAU)) for _ in range(170)]
+
+    def camera(self, t):
+        keys = [(0.0, 1.0, 0.5, 0.5), (self.t2, 1.05, 0.5, 0.51), (self.t3, 1.08, 0.5, 0.5),
+                (self.t3 + 2.6, 1.32, 0.5, 0.47), (self.t4, 1.36, 0.5, 0.475),
+                (self.t4 + 2.6, 1.95, 360 / 1080, 948 / 1920), (self.dur, 2.1, 360 / 1080, 950 / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 720, [(0, "#060a12", 1), (0.6, "#0f1724", 1), (1, "#25324a", 1)]))
+        ctx.rectangle(0, 0, W, 722)
+        ctx.fill()
+        for _ in range(9):
+            ctx.save()
+            ctx.translate(rng.uniform(0, W), rng.uniform(250, 600))
+            ctx.scale(rng.uniform(160, 320), rng.uniform(30, 60))
+            ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#2a374d", 0.25), (1, "#2a374d", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        # far tree line behind the house
+        xs = sorted(rng.uniform(-40, W + 40, 34))
+        for x in xs:
+            snowy_conifer(ctx, x, 712, rng.uniform(110, 260), "#080c14", "#56657c", 1.0, 0.55)
+        setc(ctx, "#080c14")
+        ctx.rectangle(0, 700, W, 14)
+        ctx.fill()
+        # snowfield
+        ctx.set_source(vgrad(ctx, 0, 705, 0, H, [(0, "#4b596e", 1), (0.35, "#64738a", 1), (1, "#8898b0", 1)]))
+        ctx.rectangle(0, 706, W, H - 706)
+        ctx.fill()
+        for _ in range(26):
+            yy = rng.uniform(760, 1900)
+            ctx.save()
+            ctx.translate(rng.uniform(0, W), yy)
+            ctx.scale(rng.uniform(120, 380) * (yy / 1000), rng.uniform(8, 22) * (yy / 1000))
+            ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#a7b6cb", 0.22), (1, "#a7b6cb", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        # ---- the house
+        base, x0, x1 = 930, 240, 840
+        setc(ctx, "#121823")
+        ctx.rectangle(x0, 700, x1 - x0, base - 700)
+        ctx.fill()
+        setc(ctx, "#1b2230", 0.9)
+        ctx.set_line_width(2)
+        for yy in range(712, base, 17):
+            ctx.move_to(x0, yy)
+            ctx.line_to(x1, yy)
+            ctx.stroke()
+        # roof under snow
+        setc(ctx, "#0b0f16")
+        poly(ctx, [(x0 - 34, 706), (540, 540), (x1 + 34, 706)])
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 540, 0, 700, [(0, "#9aa9bf", 1), (1, "#73839b", 1)]))
+        poly(ctx, [(x0 - 30, 694), (540, 532), (x1 + 30, 694), (x1 + 30, 700), (540, 548), (x0 - 30, 700)])
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 548, 0, 700, [(0, "#8191a8", 1), (1, "#5d6b82", 1)]))
+        poly(ctx, [(x0 - 24, 694), (540, 546), (x1 + 24, 694)])
+        ctx.fill()
+        setc(ctx, "#a9b8cc", 0.9)
+        rrect(ctx, x0 - 40, 688, x1 - x0 + 80, 18, 9)
+        ctx.fill()
+        setc(ctx, "#05070b", 0.9)
+        ctx.rectangle(x0 - 30, 705, x1 - x0 + 60, 6)
+        ctx.fill()
+        setc(ctx, "#141a24")
+        ctx.rectangle(700, 548, 44, 80)
+        ctx.fill()
+        setc(ctx, "#a9b8cc")
+        rrect(ctx, 694, 538, 56, 16, 7)
+        ctx.fill()
+        # windows
+        for wx in (300, 660):
+            setc(ctx, "#2b3444")
+            ctx.rectangle(wx - 8, 752, 136, 116)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, 760, 0, 860, [(0, "#1b2433", 1), (1, "#070a10", 1)]))
+            ctx.rectangle(wx, 760, 120, 100)
+            ctx.fill()
+            setc(ctx, "#2b3444")
+            ctx.rectangle(wx + 57, 760, 6, 100)
+            ctx.rectangle(wx, 806, 120, 6)
+            ctx.fill()
+            setc(ctx, "#a9b8cc", 0.85)
+            rrect(ctx, wx - 12, 746, 144, 10, 5)
+            ctx.fill()
+            setc(ctx, "#93a3ba", 0.7)
+            rrect(ctx, wx - 10, 864, 140, 7, 3)
+            ctx.fill()
+        # door and porch
+        setc(ctx, "#0c1017")
+        ctx.rectangle(505, 776, 70, 154)
+        ctx.fill()
+        setc(ctx, "#1a2230")
+        ctx.rectangle(520, 790, 40, 34)
+        ctx.fill()
+        setc(ctx, "#0b0f16")
+        poly(ctx, [(484, 772), (540, 738), (596, 772)])
+        ctx.fill()
+        setc(ctx, "#a2b1c6", 0.9)
+        poly(ctx, [(480, 768), (540, 732), (600, 768), (600, 774), (540, 742), (480, 774)])
+        ctx.fill()
+        for i, (sw, sy) in enumerate(((96, 930), (112, 946), (128, 962))):
+            setc(ctx, ["#343d4c", "#3a4453", "#404a5a"][i])
+            ctx.rectangle(540 - sw / 2, sy, sw, 16)
+            ctx.fill()
+            setc(ctx, "#596579", 0.8)
+            ctx.rectangle(540 - sw / 2, sy, sw, 2)
+            ctx.fill()
+        # drifts against the wall
+        for sx in (245, 450, 630, 835):
+            ctx.save()
+            ctx.translate(sx, 930)
+            ctx.scale(70, 14)
+            setc(ctx, "#7c8ba2")
+            ctx.arc(0, 0, 1, math.pi, TAU)
+            ctx.fill()
+            ctx.restore()
+        # ---- the path along the front, around both corners
+        setc(ctx, "#2f3746")
+        poly(ctx, [(200, 928), (880, 928), (880, 976), (200, 976)])
+        ctx.fill()
+        # ...and on around both corners, out of sight
+        for s in (-1, 1):
+            cxr = 540 + s * 330
+            setc(ctx, "#2a3240")
+            poly(ctx, [(cxr - 10 * s, 976), (cxr + 40 * s, 976), (cxr + 12 * s, 918), (cxr - 8 * s, 918)])
+            ctx.fill()
+        # bank on the yard side of the path: a clean cut face
+        setc(ctx, "#4f5d72")
+        poly(ctx, [(200, 976), (880, 976), (880, 964), (200, 964)])
+        ctx.fill()
+        ctx.set_source(vgrad(ctx, 0, 952, 0, 966, [(0, "#8d9cb2", 1), (1, "#a9b7ca", 1)]))
+        rrect(ctx, 170, 952, 740, 14, 6)
+        ctx.fill()
+        # scraped patches of frozen dirt under each window, with the knee dents
+        for cx in (360, 720):
+            ctx.save()
+            rrect(ctx, cx - 82, 931, 164, 24, 8)
+            ctx.clip()
+            ctx.set_source(vgrad(ctx, 0, 931, 0, 955, [(0, "#1a1410", 1), (1, "#2a211a", 1)]))
+            ctx.paint()
+            for _ in range(70):
+                setc(ctx, rng.choice(["#3b3027", "#120e0b", "#4a3d31"]), rng.uniform(0.4, 0.9))
+                ctx.arc(cx + rng.uniform(-80, 80), rng.uniform(932, 954), rng.uniform(0.8, 2.2), 0, TAU)
+                ctx.fill()
+            setc(ctx, "#5a4b3d", 0.35)
+            ctx.set_line_width(1.2)
+            for _ in range(9):
+                yy = rng.uniform(934, 952)
+                xa = cx + rng.uniform(-80, 20)
+                ctx.move_to(xa, yy)
+                ctx.line_to(xa + rng.uniform(40, 70), yy + rng.uniform(-1, 1))
+                ctx.stroke()
+            for dx in (-24, 24):
+                ctx.set_source(rgrad(cx + dx, 944, 0, 17, [(0, "#060403", 1), (0.7, "#0d0a08", 0.95), (1, "#0d0a08", 0)]))
+                oval(ctx, cx + dx, 944, 17, 7)
+                ctx.fill()
+                setc(ctx, "#4d3f33", 0.5)
+                ctx.set_line_width(1.3)
+                ctx.save()
+                ctx.translate(cx + dx, 945)
+                ctx.scale(17, 7)
+                ctx.arc(0, 0, 1, 0.15 * math.pi, 0.85 * math.pi)
+                ctx.restore()
+                ctx.stroke()
+            ctx.restore()
+        # ---- the driveway, cut clean down to packed snow
+        ctx.set_source(vgrad(ctx, 0, 976, 0, H, [(0, "#343d4c", 1), (1, "#4a5568", 1)]))
+        poly(ctx, [(486, 976), (594, 976), (850, H), (230, H)])
+        ctx.fill()
+        for k in range(1, 30):
+            f = (k / 30) ** 1.5
+            yy = 980 + f * (H - 980)
+            half = 54 + (yy - 976) / (H - 976) * (310 - 54)
+            setc(ctx, "#5a6679" if k % 2 else "#2c3442", 0.35)
+            ctx.set_line_width(1 + f * 2.5)
+            ctx.move_to(540 - half + 4, yy)
+            ctx.line_to(540 + half - 4, yy + rng.uniform(-2, 2))
+            ctx.stroke()
+        for s in (-1, 1):
+            ex0, ex1 = 540 + s * 54, 540 + s * 310
+            hx0, hx1 = ex0 + s * 4, ex1 + s * 40
+            face = [(ex0, 976), (ex1, H), (hx1, H - 70), (hx0, 969)]
+            setc(ctx, "#4c5a6f")
+            poly(ctx, face)
+            ctx.fill()
+            top = [(hx0, 969), (hx1, H - 70), (hx1 + s * 60, H - 52), (hx0 + s * 10, 972)]
+            ctx.set_source(vgrad(ctx, 0, 968, 0, H, [(0, "#73839b", 1), (1, "#95a4ba", 1)]))
+            poly(ctx, top)
+            ctx.fill()
+            setc(ctx, "#b6c3d4", 0.45)
+            ctx.set_line_width(2.0)
+            ctx.move_to(hx0, 968)
+            ctx.line_to(hx1, H - 80)
+            ctx.stroke()
+        # mailbox at the road
+        setc(ctx, "#0a0d12")
+        ctx.rectangle(150, 1330, 16, 330)
+        ctx.fill()
+        rrect(ctx, 96, 1262, 124, 74, 30)
+        ctx.fill()
+        setc(ctx, "#a9b8cc")
+        rrect(ctx, 92, 1250, 132, 22, 10)
+        ctx.fill()
+        setc(ctx, "#6b1d1a", 0.9)
+        ctx.rectangle(206, 1270, 8, 40)
+        ctx.fill()
+
+    def dynamic(self, ctx, t):
+        for (x0, y0, r, v, dx, ph) in self.flakes:
+            y = (y0 + v * t) % 2000 - 40
+            x = x0 + dx * t + 14 * math.sin(t * 0.9 + ph)
+            setc(ctx, "#dfe7f2", min(0.85, 0.25 + r / 7))
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+
+
+class TrailCam(Scene):
+    """Infrared trail-camera footage from the porch post, looking along the front wall of the house
+    to the yard and the tree line. One clip per trigger: the empty yard, the tall thing stepping
+    out of the trees with my shovel, bent double scraping, kneeling at the far window, then at
+    mine, until the battery dies."""
+    has_dynamic = True
+    fog = 0.0
+    push = 0.0
+    grain = 1.6
+    vignette = 0.95
+    VP = (522.0, 779.0)
+    SHOTS = ["21:46:10", "03:10:07", "03:14:52", "03:31:16", "03:38:40"]
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.ts = [self.line_start(i) if i < n else 1e9 for i in range(5)]
+        self.t_dies = self.word_time("dies", line=4 if n > 4 else None, default=self.ts[4] + 3.0) + 0.1
+        r = self.rng
+        self.small = [(r.uniform(0, 1080), r.uniform(0, 1920), r.uniform(1.5, 4.5), r.uniform(90, 260),
+                       r.uniform(-40, 20), r.uniform(0, TAU)) for _ in range(120)]
+        self.orbs = [(r.uniform(0, 1080), r.uniform(0, 1920), r.uniform(12, 46), r.uniform(25, 70),
+                      r.uniform(-20, 20), r.uniform(0.06, 0.2)) for _ in range(26)]
+        self.bands = [(r.uniform(300, 1500), r.uniform(6, 40), r.uniform(0.2, 0.7)) for _ in range(12)]
+
+    def camera(self, t):
+        return 1.0, 0.5, 0.5
+
+    @staticmethod
+    def top(x):
+        return 330 + 0.86 * x
+
+    @staticmethod
+    def bot(x):
+        return 1350 - 1.093 * x
+
+    def wp(self, x, v):
+        return (x, self.top(x) + v * (self.bot(x) - self.top(x)))
+
+    def outer(self, y):
+        return self.VP[0] + (y - self.VP[1]) * (-622.0 / 1141.0)
+
+    def wallbase_x(self, y):
+        return (1350 - y) / 1.093
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        setc(ctx, "#0a0a0a")
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # tree line and shed, barely reached by the IR
+        for _ in range(30):
+            x = rng.uniform(420, 1100)
+            snowy_conifer(ctx, x, 800, rng.uniform(150, 330), "#1c1c1c", "#5a5a5a", 1.0, 0.5)
+        setc(ctx, "#2a2a2a")
+        ctx.rectangle(846, 712, 120, 86)
+        ctx.fill()
+        setc(ctx, "#1a1a1a")
+        poly(ctx, [(836, 716), (906, 672), (976, 716)])
+        ctx.fill()
+        setc(ctx, "#8a8a8a")
+        poly(ctx, [(834, 712), (906, 666), (978, 712), (978, 718), (906, 676), (834, 718)])
+        ctx.fill()
+        setc(ctx, "#141414")
+        ctx.rectangle(890, 740, 30, 58)
+        ctx.fill()
+        # snow, lit by the IR flash from the camera
+        ctx.set_source(vgrad(ctx, 0, 790, 0, H, [(0, "#5c5c5c", 1), (0.35, "#b4b4b4", 1), (0.7, "#e2e2e2", 1), (1, "#f2f2f2", 1)]))
+        ctx.rectangle(0, 792, W, H - 792)
+        ctx.fill()
+        ctx.set_source(rgrad(560, 1950, 0, 1250, [(0, "#ffffff", 0.35), (1, "#ffffff", 0)]))
+        ctx.rectangle(0, 792, W, H - 792)
+        ctx.fill()
+        for _ in range(30):
+            yy = rng.uniform(820, 1900)
+            k = (yy - 780) / 1140
+            ctx.save()
+            ctx.translate(rng.uniform(300, W), yy)
+            ctx.scale(rng.uniform(80, 300) * k, rng.uniform(6, 20) * k)
+            ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#000000", 0.08), (1, "#000000", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+        # the shoveled path along the wall, and its bank
+        pts = [(self.wallbase_x(y), y) for y in (880, 1960)]
+        path = [pts[0], (self.outer(880), 880), (self.outer(1960), 1960), pts[1]]
+        ctx.set_source(vgrad(ctx, 0, 880, 0, H, [(0, "#4a4a4a", 1), (0.5, "#8e8e8e", 1), (1, "#a8a8a8", 1)]))
+        poly(ctx, path)
+        ctx.fill()
+        for y in range(890, 1920, 14):
+            k = (y - 780) / 1140
+            setc(ctx, "#6a6a6a" if (y // 14) % 2 else "#b0b0b0", 0.25)
+            ctx.set_line_width(0.6 + 2 * k)
+            ctx.move_to(self.wallbase_x(y), y)
+            ctx.line_to(self.outer(y), y + 3 * k)
+            ctx.stroke()
+        for y0, y1 in ((880, 1960),):
+            a0, a1 = (self.outer(y0), y0), (self.outer(y1), y1)
+            setc(ctx, "#7a7a7a")
+            poly(ctx, [a0, a1, (a1[0] + 8, y1 - 70), (a0[0] + 1, y0 - 5)])
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, a0[0], 0, a1[0] + 160, 0, [(0, "#d0d0d0", 1), (1, "#e0e0e0", 0.0)]))
+            poly(ctx, [(a0[0] + 1, y0 - 5), (a1[0] + 8, y1 - 70), (a1[0] + 120, y1 - 50), (a0[0] + 8, y0 - 3)])
+            ctx.fill()
+        # patches of dirt under both windows, knee dents
+        for (xa, xb) in ((80, 222), (306, 362)):
+            ym = (self.bot(xa) + self.bot(xb)) / 2
+            wd = self.outer(ym) - self.wallbase_x(ym)
+            quad = [(xa + 4, self.bot(xa) + 6), (xb - 2, self.bot(xb) + 6),
+                    (xb - 2 + wd * 0.55, self.bot(xb) + wd * 0.55 * 0.35 + 6), (xa + 4 + wd * 0.55, self.bot(xa) + wd * 0.55 * 0.35 + 6)]
+            setc(ctx, "#2e2e2e")
+            poly(ctx, quad)
+            ctx.fill()
+            cxp = sum(p[0] for p in quad) / 4
+            cyp = sum(p[1] for p in quad) / 4
+            s = (xb - xa) / 140
+            for dx in (-22, 22):
+                setc(ctx, "#121212")
+                oval(ctx, cxp + dx * s, cyp + dx * s * -0.4, 13 * s, 6 * s)
+                ctx.fill()
+        # the front wall, lit near the camera
+        wall = [(0, self.top(0)), (430, self.top(430)), (430, self.bot(430)), (0, self.bot(0))]
+        ctx.set_source(vgrad(ctx, 0, 0, 430, 0, [(0, "#9c9c9c", 1), (0.6, "#6a6a6a", 1), (1, "#4a4a4a", 1)]))
+        poly(ctx, wall)
+        ctx.fill()
+        ctx.save()
+        poly(ctx, wall)
+        ctx.clip()
+        for i in range(1, 26):
+            v = i / 26
+            setc(ctx, "#2c2c2c", 0.5)
+            ctx.set_line_width(2.2 * (1 - v * 0.2))
+            a, b = self.wp(0, v), self.wp(430, v)
+            ctx.move_to(*a)
+            ctx.line_to(*b)
+            ctx.stroke()
+        ctx.restore()
+        setc(ctx, "#c4c4c4")
+        poly(ctx, [(422, self.top(422)), (436, self.top(436)), (436, self.bot(436)), (422, self.bot(422))])
+        ctx.fill()
+        setc(ctx, "#151515")
+        poly(ctx, [(0, self.top(0) - 70), (440, self.top(440) - 22), (440, self.top(440) + 4), (0, self.top(0) + 6)])
+        ctx.fill()
+        # windows: trim, glass catching the flash, muntins
+        for (xa, xb) in ((70, 232), (302, 366)):
+            tr = (xb - xa) * 0.09
+            trim = [self.wp(xa - tr, 0.27), self.wp(xb + tr, 0.27), self.wp(xb + tr, 0.64), self.wp(xa - tr, 0.64)]
+            setc(ctx, "#cfcfcf")
+            poly(ctx, trim)
+            ctx.fill()
+            glass = [self.wp(xa, 0.3), self.wp(xb, 0.3), self.wp(xb, 0.6), self.wp(xa, 0.6)]
+            ctx.set_source(vgrad(ctx, xa, 0, xb, 0, [(0, "#4a4a4a", 1), (1, "#2a2a2a", 1)]))
+            poly(ctx, glass)
+            ctx.fill()
+            gx, gy = self.wp(xa + (xb - xa) * 0.3, 0.38)
+            glow(ctx, gx, gy, (xb - xa) * 0.35, "#ffffff", 0.35)
+            setc(ctx, "#bdbdbd")
+            ctx.set_line_width(max(2, (xb - xa) * 0.04))
+            ctx.move_to(*self.wp((xa + xb) / 2, 0.3))
+            ctx.line_to(*self.wp((xa + xb) / 2, 0.6))
+            ctx.move_to(*self.wp(xa, 0.45))
+            ctx.line_to(*self.wp(xb, 0.45))
+            ctx.stroke()
+            sill = [self.wp(xa - tr * 1.6, 0.635), self.wp(xb + tr * 1.6, 0.635), self.wp(xb + tr * 1.6, 0.665), self.wp(xa - tr * 1.6, 0.665)]
+            setc(ctx, "#e6e6e6")
+            poly(ctx, sill)
+            ctx.fill()
+
+    def shot(self, t):
+        k = 0
+        for i in range(1, 5):
+            if t >= self.ts[i] - 0.05:
+                k = i
+        return k
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        tf = min(t, self.t_dies)
+        k = self.shot(t)
+        lt = tf - (self.ts[k] if k else 0.0)
+        col = "#060606"
+        if k == 1:
+            x = 800 - 40 * smooth(lt / 3.5)
+            shoveler(ctx, x, 802, 300, "stand", lt, col=col, a=0.5 + 0.5 * smooth(lt / 1.5), eyes=1.0)
+        elif k == 2:
+            shoveler(ctx, 668, 1032, 540, "fold", lt, face=-1, col=col, eyes=0.9)
+        elif k == 3:
+            sill = self.wp(322, 0.64)
+            shoveler(ctx, 386, 956, 255, "kneel", lt, face=-1, col=col,
+                     reach=[(sill[0] + 10, sill[1] + 2), (sill[0] - 6, sill[1] + 4)])
+        elif k == 4:
+            breath = 0.004 * math.sin(lt * 1.3) if t < self.t_dies else 0.0
+            s1, s2 = self.wp(196, 0.64), self.wp(140, 0.64)
+            shoveler(ctx, 236, 1240 - 690 * breath, 690, "kneel", lt, face=-1, col=col,
+                     reach=[(s1[0], s1[1] + 4), (s2[0], s2[1] + 6)])
+        # snow in the IR: bright flakes and out-of-focus orbs near the lens
+        for (x0, y0, r, v, dx, ph) in self.small:
+            y = (y0 + v * tf) % 1990 - 35
+            x = x0 + dx * tf + 10 * math.sin(tf * 1.1 + ph)
+            setc(ctx, "#ffffff", 0.75)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+        for (x0, y0, r, v, dx, al) in self.orbs:
+            y = (y0 + v * tf) % 2000 - 40
+            x = x0 + dx * tf
+            ctx.set_source(rgrad(x, y, 0, r, [(0, "#ffffff", al), (0.7, "#ffffff", al * 0.6), (1, "#ffffff", 0)]))
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+        # camera overlay: IR badge and the info bar
+        ui_font(ctx, 30, True, "DejaVu Sans Mono")
+        text_at(ctx, 64, 312, "IR", "#ffffff", 0.85)
+        setc(ctx, "#ffffff", 0.85)
+        ctx.set_line_width(2)
+        rrect(ctx, 52, 282, 62, 42, 6)
+        ctx.stroke()
+        if 0 < k and t - self.ts[k] < 1.6 and t < self.t_dies:
+            text_at(ctx, 1020, 312, "MOTION", "#ffffff", 0.9 if int(t * 4) % 2 == 0 else 0.5, align="right")
+        setc(ctx, "#000000", 0.72)
+        ctx.rectangle(0, 1432, W, 64)
+        ctx.fill()
+        ui_font(ctx, 29, True, "DejaVu Sans Mono")
+        base = self.SHOTS[k]
+        hh, mm, ss = (int(v) for v in base.split(":"))
+        secs = hh * 3600 + mm * 60 + ss + int(lt)
+        stamp = "%02d:%02d:%02d" % ((secs // 3600) % 24, (secs // 60) % 60, secs % 60)
+        text_at(ctx, 36, 1475, "PORCH CAM", "#ffffff", 0.92)
+        text_at(ctx, 560, 1475, "14°F", "#ffffff", 0.92, align="center")
+        text_at(ctx, 1044, 1475, stamp, "#ffffff", 0.92, align="right")
+        setc(ctx, "#ffffff", 0.9)
+        ctx.arc(468, 1464, 11, 0, TAU)
+        ctx.fill()
+        setc(ctx, "#000000", 1.0)
+        ctx.arc(474, 1461, 10, 0, TAU)
+        ctx.fill()
+        # trigger flash between clips
+        for i in range(1, 5):
+            dt = t - self.ts[i] + 0.05
+            if 0 <= dt < 0.3:
+                setc(ctx, "#ffffff", 0.75 * (1 - dt / 0.3))
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+                for (y, hgt, al) in self.bands[:6]:
+                    setc(ctx, "#000000" if int(y) % 2 else "#ffffff", al * (1 - dt / 0.3))
+                    ctx.rectangle(0, y, W, hgt)
+                    ctx.fill()
+        # battery dies: tearing, then black
+        if t >= self.t_dies:
+            dt = t - self.t_dies
+            if dt < 0.45:
+                for j, (y, hgt, al) in enumerate(self.bands):
+                    yy = (y + dt * 900 * (1 + j % 3)) % 1920
+                    setc(ctx, "#000000" if j % 2 else "#d8d8d8", min(1.0, al + dt * 1.5))
+                    ctx.rectangle(0, yy, W, hgt * (1 + dt * 4))
+                    ctx.fill()
+                setc(ctx, "#000000", smooth(dt / 0.45))
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+            else:
+                setc(ctx, "#000000")
+                ctx.rectangle(0, 0, W, H)
+                ctx.fill()
+                on = int(dt * 2.5) % 2 == 0
+                setc(ctx, "#e8e8e8", 0.9 if on else 0.35)
+                ctx.set_line_width(6)
+                rrect(ctx, 440, 780, 180, 86, 10)
+                ctx.stroke()
+                ctx.rectangle(620, 806, 16, 34)
+                ctx.fill()
+                setc(ctx, "#ff3b30", 0.9 if on else 0.35)
+                ctx.rectangle(452, 792, 16, 62)
+                ctx.fill()
+                ui_font(ctx, 30, True, "DejaVu Sans Mono")
+                text_at(ctx, 540, 930, "BATTERY 0%", "#e8e8e8", 0.9 if on else 0.35, align="center")
+
+
+class BedClearing(Scene):
+    """Grey daylight in the woods behind the house. The new path, cut clean through the snow with my
+    boot prints down the middle, ends in a clearing at a bed-sized rectangle scraped to bare dirt,
+    a deep hole at each corner."""
+    has_dynamic = True
+    fog = 0.2
+    push = 0.0
+    vignette = 0.85
+    RECT = [(392, 836), (688, 836), (716, 946), (364, 946)]
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.t1 = self.line_start(1) if n > 1 else 4.0
+        self.t2 = self.line_start(2) if n > 2 else 8.0
+        self.t_holes = self.word_time("holes", line=2 if n > 2 else None, default=self.t2 + 2.5)
+        r = self.rng
+        self.flakes = [(r.uniform(0, 1080), r.uniform(0, 1920), r.uniform(1.5, 4.0), r.uniform(30, 80),
+                        r.uniform(-25, 25), r.uniform(0, TAU)) for _ in range(60)]
+
+    def camera(self, t):
+        keys = [(0.0, 1.0, 0.5, 0.5), (self.t1, 1.12, 0.5, 0.49), (self.t2, 1.45, 0.5, 892 / 1920),
+                (self.t_holes, 1.72, 0.5, 892 / 1920), (self.dur, 1.82, 0.5, 894 / 1920)]
+        return cam_keys(t, keys)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        ctx.set_source(vgrad(ctx, 0, 0, 0, 860, [(0, "#a9b2bc", 1), (1, "#d9dfe5", 1)]))
+        ctx.rectangle(0, 0, W, 862)
+        ctx.fill()
+        # far trees fading into the grey
+        for _ in range(60):
+            x = rng.uniform(-20, W + 20)
+            b = rng.uniform(800, 840)
+            wd = rng.uniform(3, 9)
+            setc(ctx, "#8d96a0", rng.uniform(0.35, 0.7))
+            ctx.rectangle(x, 0, wd, b)
+            ctx.fill()
+        for _ in range(16):
+            snowy_conifer(ctx, rng.uniform(0, W), rng.uniform(810, 840), rng.uniform(160, 320), "#7d8893", "#e8edf1", 0.6, 0.9)
+        ctx.set_source(vgrad(ctx, 0, 600, 0, 860, [(0, "#d9dfe5", 0), (1, "#d9dfe5", 0.75)]))
+        ctx.rectangle(0, 600, W, 262)
+        ctx.fill()
+        # snow ground
+        ctx.set_source(vgrad(ctx, 0, 820, 0, H, [(0, "#d3dbe2", 1), (0.4, "#e4e9ee", 1), (1, "#f0f3f6", 1)]))
+        ctx.rectangle(0, 822, W, H - 822)
+        ctx.fill()
+        # mid trunks around the clearing
+        for x, b, wd in ((150, 880, 26), (262, 846, 14), (818, 850, 16), (930, 890, 30), (610, 812, 8), (470, 810, 7), (720, 818, 9)):
+            setc(ctx, "#4e555e")
+            ctx.rectangle(x - wd / 2, 0, wd, b)
+            ctx.fill()
+            setc(ctx, "#f4f7f9", 0.8)
+            ctx.rectangle(x - wd / 2, 0, wd * 0.3, b)
+            ctx.fill()
+            ctx.save()
+            ctx.translate(x + wd * 1.5, b + 4)
+            ctx.scale(wd * 5, wd * 0.5)
+            ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#9fb0c3", 0.5), (1, "#9fb0c3", 0)]))
+            ctx.arc(0, 0, 1, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            for j in range(4):
+                by = rng.uniform(120, b - 200)
+                s = rng.choice([-1, 1])
+                ln = rng.uniform(40, 120) * (wd / 20)
+                setc(ctx, "#4e555e")
+                ctx.set_line_width(max(2, wd * 0.18))
+                ctx.move_to(x, by)
+                ctx.line_to(x + s * ln, by - ln * 0.4)
+                ctx.stroke()
+                setc(ctx, "#f4f7f9", 0.9)
+                ctx.set_line_width(max(1.5, wd * 0.12))
+                ctx.move_to(x + s * wd * 0.3, by - wd * 0.15)
+                ctx.line_to(x + s * ln, by - ln * 0.4 - wd * 0.12)
+                ctx.stroke()
+        # near trunks framing the view
+        for x, wd in ((40, 130), (1050, 150)):
+            ctx.set_source(vgrad(ctx, x - wd / 2, 0, x + wd / 2, 0, [(0, "#15181c", 1), (0.6, "#2a2f35", 1), (1, "#121417", 1)]))
+            ctx.rectangle(x - wd / 2, 0, wd, H)
+            ctx.fill()
+            setc(ctx, "#0c0e10", 0.7)
+            ctx.set_line_width(3)
+            for _ in range(18):
+                yy = rng.uniform(0, H)
+                xx = x + rng.uniform(-wd / 2, wd / 2)
+                ctx.move_to(xx, yy)
+                ctx.line_to(xx + rng.uniform(-4, 4), yy + rng.uniform(60, 180))
+                ctx.stroke()
+            ex = x + wd / 2 - 10 if x < 500 else x - wd / 2
+            ctx.set_source(vgrad(ctx, ex, 0, ex + 10, 0, [(0, "#d8dee4", 0.0), (1, "#d8dee4", 0.35)] if x < 500 else [(0, "#d8dee4", 0.35), (1, "#d8dee4", 0.0)]))
+            ctx.rectangle(ex, 0, 10, H)
+            ctx.fill()
+        # bank around the rectangle
+        R = self.RECT
+        setc(ctx, "#f7f9fb")
+        poly(ctx, [(R[0][0] - 26, R[0][1] - 10), (R[1][0] + 26, R[1][1] - 10), (R[2][0] + 34, R[2][1] + 12), (R[3][0] - 34, R[3][1] + 12)])
+        ctx.fill()
+        setc(ctx, "#a5b5c6", 0.8)
+        ctx.set_line_width(5)
+        poly(ctx, [(R[0][0] - 24, R[0][1] - 8), (R[1][0] + 24, R[1][1] - 8), (R[2][0] + 32, R[2][1] + 10), (R[3][0] - 32, R[3][1] + 10)])
+        ctx.stroke()
+        # the rectangle: bare frozen dirt
+        ctx.save()
+        poly(ctx, R)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, R[0][1], 0, R[2][1], [(0, "#251d17", 1), (1, "#33291f", 1)]))
+        ctx.paint()
+        for _ in range(260):
+            setc(ctx, rng.choice(["#46382b", "#17120e", "#5a4632", "#2a2118"]), rng.uniform(0.4, 0.9))
+            oval(ctx, rng.uniform(R[3][0], R[2][0]), rng.uniform(R[0][1], R[2][1]), rng.uniform(1, 4), rng.uniform(0.6, 2))
+            ctx.fill()
+        setc(ctx, "#5c4b3a", 0.16)
+        ctx.set_line_width(1.2)
+        for i in range(7):
+            fx = (i + 0.5 + rng.uniform(-0.3, 0.3)) / 7
+            xa = R[0][0] + fx * (R[1][0] - R[0][0])
+            xb = R[3][0] + fx * (R[2][0] - R[3][0])
+            ctx.move_to(xa, R[0][1] + 4)
+            ctx.line_to(xb, R[2][1] - 4)
+            ctx.stroke()
+        ctx.restore()
+        # far cut face (the inside of the bank)
+        setc(ctx, "#8e9fb2")
+        poly(ctx, [(R[0][0] - 4, R[0][1] - 9), (R[1][0] + 4, R[1][1] - 9), R[1], R[0]])
+        ctx.fill()
+        for (x, y, rx, ry) in ((408, 844, 15, 6), (672, 844, 15, 6), (388, 934, 19, 8), (692, 934, 19, 8)):
+            setc(ctx, "#4a3b2d", 0.8)
+            oval(ctx, x, y + 1, rx * 1.5, ry * 1.6)
+            ctx.fill()
+            ctx.set_source(rgrad(x, y, 0, rx, [(0, "#000000", 1), (0.75, "#050302", 1), (1, "#140f0b", 1)]))
+            oval(ctx, x, y, rx, ry)
+            ctx.fill()
+        # the path, from my feet to the rectangle
+        ctx.set_source(vgrad(ctx, 0, 946, 0, H, [(0, "#8d8a83", 1), (1, "#a9a69f", 1)]))
+        poly(ctx, [(508, 946), (572, 946), (700, H), (380, H)])
+        ctx.fill()
+        for s in (-1, 1):
+            e0, e1 = (540 + s * 32, 946), (540 + s * 160, H)
+            setc(ctx, "#a9b8c8")
+            poly(ctx, [e0, e1, (e1[0] + s * 14, H - 60), (e0[0] + s * 2, 942)])
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, 0, 940, 0, H, [(0, "#eef2f5", 1), (1, "#f4f7f9", 1)]))
+            poly(ctx, [(e0[0] + s * 2, 942), (e1[0] + s * 14, H - 60), (e1[0] + s * 70, H - 48), (e0[0] + s * 8, 944)])
+            ctx.fill()
+        # my boot prints down the middle
+        for i in range(12):
+            f = (i / 12) ** 1.3
+            yy = 960 + f * (H - 1000)
+            sc_ = 0.15 + f * 0.9
+            xx = 540 + (10 if i % 2 else -10) * sc_ * 3
+            setc(ctx, "#6e6b65", 0.8)
+            oval(ctx, xx, yy, 14 * sc_, 30 * sc_ * 0.5)
+            ctx.fill()
+
+    def dynamic(self, ctx, t):
+        for (x0, y0, r, v, dx, ph) in self.flakes:
+            y = (y0 + v * t) % 1990 - 35
+            x = x0 + dx * t + 18 * math.sin(t * 0.7 + ph)
+            setc(ctx, "#ffffff", 0.8)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+            setc(ctx, "#8593a3", 0.25)
+            ctx.set_line_width(0.8)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.stroke()
+
+
+class BedLift(Scene):
+    """Lying in bed in the dark, looking past the footboard at the window. Outside, snow falls on
+    the wide path to the woods, and the bent thing scrapes its way closer. The scraping stops; the
+    lower sash slides up; long fingers hook the sill, then the footboard posts, and the room drops
+    away as the bed lifts."""
+    has_dynamic = True
+    fog = 0.15
+    push = 0.0
+    vignette = 0.9
+    WIN = (300, 400, 780, 940)
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        n = len(self.tm["lines"])
+        self.ts = [self.line_start(i) if i < n else 1e9 for i in range(5)]
+        self.t_open = self.word_time("open", line=3 if n > 3 else None, default=self.ts[3] + 1.5)
+        self.t_lift = self.word_time("lift", line=4 if n > 4 else None, default=self.ts[4] + 2.0)
+        r = self.rng
+        self.flakes = [(r.uniform(300, 780), r.uniform(380, 980), r.uniform(1.0, 3.2), r.uniform(40, 110),
+                        r.uniform(-20, 10), r.uniform(0, TAU)) for _ in range(90)]
+        self.inside = [(r.uniform(0, 1), r.uniform(0, 1), r.uniform(1.5, 4), r.uniform(0.6, 1.4)) for _ in range(40)]
+        self.room = None
+        self.bed = None
+        self.out = None
+
+    def camera(self, t):
+        z = 1.0 + 0.05 * smooth(t / max(self.ts[3], 1.0))
+        return z, 0.5, 0.5
+
+    def _surf(self):
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.W, self.H)
+        return s, cairo.Context(s)
+
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        x0, y0, x1, y1 = self.WIN
+        # outside view
+        so, c = self._surf()
+        c.set_source(vgrad(c, 0, y0, 0, 708, [(0, "#0c1320", 1), (1, "#1f2a3c", 1)]))
+        c.rectangle(x0 - 40, y0 - 40, x1 - x0 + 80, 720 - y0 + 40)
+        c.fill()
+        for _ in range(14):
+            snowy_conifer(c, rng.uniform(x0 - 30, x1 + 30), 712, rng.uniform(50, 130), "#070a10", "#4a586e", 1.0, 0.5)
+        c.set_source(vgrad(c, 0, 706, 0, y1 + 40, [(0, "#435066", 1), (1, "#73839c", 1)]))
+        c.rectangle(x0 - 40, 708, x1 - x0 + 80, y1 + 40 - 708)
+        c.fill()
+        # the path from my window to the woods, wide enough for a bed
+        setc(c, "#262d3a")
+        poly(c, [(531, 712), (549, 712), (730, y1 + 40), (350, y1 + 40)])
+        c.fill()
+        for s in (-1, 1):
+            setc(c, "#9aa9bf", 0.8)
+            c.set_line_width(3)
+            c.move_to(540 + s * 9, 712)
+            c.line_to(540 + s * 190, y1 + 40)
+            c.stroke()
+        self.out = so
+        # the room, with a hole for the window
+        sr, c = self._surf()
+        c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        c.set_source(vgrad(c, 0, 0, 0, 1300, [(0, "#06080c", 1), (0.6, "#0c1017", 1), (1, "#0a0d12", 1)]))
+        c.rectangle(-200, -300, W + 400, 1620)
+        c.rectangle(x0, y0, x1 - x0, y1 - y0)
+        c.fill()
+        c.set_fill_rule(cairo.FILL_RULE_WINDING)
+        c.set_source(rgrad(540, 680, 0, 700, [(0, "#2b3a52", 0.35), (1, "#2b3a52", 0)]))
+        c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        c.rectangle(-200, -300, W + 400, 1620)
+        c.rectangle(x0, y0, x1 - x0, y1 - y0)
+        c.fill()
+        c.set_fill_rule(cairo.FILL_RULE_WINDING)
+        setc(c, "#1a202b")
+        for (rx, ry, rw, rh) in ((x0 - 34, y0 - 34, x1 - x0 + 68, 34), (x0 - 34, y0, 34, y1 - y0), (x1, y0, 34, y1 - y0)):
+            c.rectangle(rx, ry, rw, rh)
+        c.fill()
+        setc(c, "#2a3342")
+        c.rectangle(x0 - 50, y1, x1 - x0 + 100, 26)
+        c.fill()
+        setc(c, "#3c4a60", 0.6)
+        c.rectangle(x0 - 50, y1, x1 - x0 + 100, 3)
+        c.fill()
+        # floor and the patch of window light on it
+        c.set_source(vgrad(c, 0, 1240, 0, 1700, [(0, "#0d1016", 1), (1, "#07080b", 1)]))
+        c.rectangle(-200, 1240, W + 400, 700)
+        c.fill()
+        setc(c, "#03040a", 0.9)
+        c.rectangle(-200, 1236, W + 400, 8)
+        c.fill()
+        c.set_source(vgrad(c, 0, 1250, 0, 1420, [(0, "#3a4a64", 0.35), (1, "#3a4a64", 0.05)]))
+        poly(c, [(400, 1250), (680, 1250), (760, 1420), (330, 1420)])
+        c.fill()
+        setc(c, "#05070a")
+        c.rectangle(-200, 380, 140, 900)
+        c.fill()
+        self.room = sr
+        # the bed: footboard posts, board, the blanket over my legs
+        sb, c = self._surf()
+        for px in (96, 934):
+            c.set_source(vgrad(c, px, 0, px + 50, 0, [(0, "#22190f", 1), (0.5, "#5e4934", 1), (1, "#1d150e", 1)]))
+            c.rectangle(px, 1296, 50, 330)
+            c.fill()
+            c.set_source(rgrad(px + 25, 1290, 0, 34, [(0, "#85694f", 1), (1, "#33261a", 1)]))
+            oval(c, px + 25, 1290, 30, 14)
+            c.fill()
+        c.set_source(vgrad(c, 0, 1340, 0, 1500, [(0, "#3a2c20", 1), (1, "#1a130d", 1)]))
+        c.rectangle(146, 1340, 788, 150)
+        c.fill()
+        setc(c, "#6a5541", 0.6)
+        c.rectangle(146, 1340, 788, 4)
+        c.fill()
+        c.set_source(vgrad(c, 0, 1440, 0, H, [(0, "#1b2230", 1), (1, "#0b0e14", 1)]))
+        c.move_to(-20, H)
+        c.line_to(-20, 1520)
+        c.curve_to(200, 1440, 380, 1470, 470, 1500)
+        c.curve_to(560, 1450, 700, 1430, 820, 1470)
+        c.curve_to(920, 1500, 1040, 1460, 1100, 1480)
+        c.line_to(1100, H)
+        c.close_path()
+        c.fill()
+        setc(c, "#33405a", 0.45)
+        c.set_line_width(3)
+        for (a, b, cc, d) in (((300, 1600), (380, 1530), (450, 1560), (520, 1520)), ((620, 1640), (700, 1560), (780, 1580), (860, 1520)),
+                              ((120, 1700), (260, 1640), (340, 1700), (420, 1650))):
+            c.move_to(*a)
+            c.curve_to(*b, *cc, *d)
+            c.stroke()
+        self.bed = sb
+        setc(ctx, "#000000")
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+
+    def fig_state(self, t):
+        ts = self.ts
+        if t < ts[1]:
+            k = ramp(t, 0, ts[1])
+            return 0.0 + 0.2 * k, True
+        if t < ts[2]:
+            return 0.2 + 0.4 * ramp(t, ts[1], ts[2]), True
+        if t < ts[3]:
+            return 0.6 + 0.4 * ramp(t, ts[2], ts[3] - 0.2), True
+        return 1.0, False
+
+    def dynamic(self, ctx, t):
+        W, H = self.W, self.H
+        x0, y0, x1, y1 = self.WIN
+        lift = ramp(t, self.t_lift - 0.1, self.t_lift + 1.8)
+        shake = (math.sin(t * 37) * 3 + math.sin(t * 23 + 1) * 2) * lift * (1 - 0.6 * lift)
+        ctx.save()
+        ctx.translate(540, 900)
+        ctx.rotate(math.radians(-2.2 * lift))
+        ctx.translate(-540 + shake, -900 + 150 * lift)
+        setc(ctx, "#06080c")
+        ctx.rectangle(-400, -500, W + 800, H + 900)
+        ctx.fill()
+        # outside
+        ctx.save()
+        ctx.rectangle(x0, y0, x1 - x0, y1 - y0)
+        ctx.clip()
+        ctx.set_source_surface(self.out, 0, 0)
+        ctx.paint()
+        d, scraping = self.fig_state(t)
+        if t < self.ts[3] + 1.2:
+            hh = 60 + d ** 1.6 * 420
+            gy = 716 + d ** 1.3 * 250
+            sink = ramp(t, self.ts[3] + 0.1, self.ts[3] + 1.2) * 260
+            shoveler(ctx, 512 + 40 * d, gy + sink, hh, "fold", t, face=1, col="#030406", scrape=1.0 if scraping else 0.0)
+        for (fx, fy, r, v, dx, ph) in self.flakes:
+            y = (fy + v * t) % 620 + 360
+            x = fx + dx * t + 8 * math.sin(t + ph)
+            setc(ctx, "#cfd9e8", 0.75)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+        op = ramp(t, self.t_open - 0.2, self.t_open + 1.0)
+        ctx.restore()
+        # sashes: upper fixed, lower slides up in front of it
+        mid = (y0 + y1) / 2
+        ly = mid + (y0 - mid) * op
+        for (sy, glass) in ((y0, True), (ly, True)):
+            ctx.save()
+            ctx.rectangle(x0, sy, x1 - x0, mid - y0)
+            setc(ctx, "#18202c")
+            ctx.set_line_width(22)
+            ctx.stroke()
+            setc(ctx, "#1e2633")
+            ctx.rectangle(x0 + (x1 - x0) / 2 - 5, sy, 10, mid - y0)
+            ctx.fill()
+            ctx.set_source(vgrad(ctx, x0, sy, x1, sy + 200, [(0, "#8fa3c0", 0.10), (0.5, "#8fa3c0", 0.02), (1, "#8fa3c0", 0.08)]))
+            ctx.rectangle(x0 + 11, sy + 11, x1 - x0 - 22, mid - y0 - 22)
+            ctx.fill()
+            ctx.restore()
+        ctx.set_source_surface(self.room, 0, 0)
+        ctx.paint()
+        # hands hooked over the sill once it's open
+        if op > 0.6:
+            k = ramp(t, self.t_open + 0.5, self.t_open + 1.4)
+            for hx, lean in ((452, -0.15), (628, 0.15)):
+                yy = y1 + 2
+                ctx.save()
+                ctx.rectangle(0, 0, W, yy + 150 * k)
+                ctx.clip()
+                hooked_hand(ctx, hx, yy, 120, (hx - lean * 200, yy - 190), a=1.0, lean=lean)
+                ctx.restore()
+        # curtains, billowing once the window's open
+        for s in (-1, 1):
+            inner = x0 - 6 if s < 0 else x1 + 6
+            outer = inner + s * 190
+            sway = op * (55 + 30 * math.sin(t * 2.3 + s)) * (-s)
+            setc(ctx, "#0f131b")
+            ctx.move_to(outer, 372)
+            ctx.line_to(inner, 372)
+            ctx.curve_to(inner + sway * 0.3, 650, inner + sway, 880, inner + sway * 1.2 - s * 10, 1180)
+            ctx.line_to(outer + s * 30, 1180)
+            ctx.close_path()
+            ctx.fill()
+            setc(ctx, "#2d3a50", 0.4)
+            ctx.set_line_width(3)
+            ctx.move_to(inner, 372)
+            ctx.curve_to(inner + sway * 0.3, 650, inner + sway, 880, inner + sway * 1.2 - s * 10, 1180)
+            ctx.stroke()
+            setc(ctx, "#05070a", 0.6)
+            ctx.set_line_width(4)
+            for j in (0.35, 0.65):
+                xx = inner + (outer - inner) * j
+                ctx.move_to(xx, 380)
+                ctx.line_to(xx + s * 14 + sway * 0.4 * (1 - j), 1170)
+                ctx.stroke()
+        setc(ctx, "#141a24")
+        ctx.rectangle(x0 - 220, 364, x1 - x0 + 440, 10)
+        ctx.fill()
+        if op > 0.3:
+            for (u, v, r, sp) in self.inside:
+                ph = (t * 0.35 * sp + u) % 1.0
+                xx = 540 + (u - 0.5) * 420 + (u - 0.5) * ph * 700
+                yy = mid + 100 + v * 120 + ph * 520
+                setc(ctx, "#d9e2ee", 0.7 * (1 - ph) * (op - 0.3) / 0.7)
+                ctx.arc(xx, yy, r * (1 + ph), 0, TAU)
+                ctx.fill()
+        ctx.restore()
+        # the bed stays with me
+        ctx.set_source_surface(self.bed, 0, 0)
+        ctx.paint()
+        g = ramp(t, self.ts[4] + 0.2, self.ts[4] + 1.4)
+        if g > 0:
+            for (px, side) in ((121, -1), (959, 1)):
+                yy = 1286
+                ctx.save()
+                ctx.rectangle(0, 0, W, yy + 130 * g)
+                ctx.clip()
+                hooked_hand(ctx, px, yy, 96, (px + side * 150, 1200), col="#010101", a=1.0, lean=-0.25 * side)
+                ctx.restore()
+
+
+SCENES.update({
+    "snow_drive": SnowDrive,
+    "trail_cam": TrailCam,
+    "bed_clearing": BedClearing,
+    "bed_lift": BedLift,
+})

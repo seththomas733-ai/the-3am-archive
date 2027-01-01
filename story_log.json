@@ -181,5 +181,25 @@
     "buffer_asset_id": "6b36ea80ab26feef8bb32b37",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-dock for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2027-01-01",
+    "slot": "13:00 America/Chicago",
+    "title": "Every Time It Snows, Someone Shovels My Driveway Before I Wake Up",
+    "subgenre": "home intruder (rural house in winter snow)",
+    "premise": "Every snowfall, someone shovels the narrator's driveway before dawn; then the path runs around the house to every window, scraped to frozen dirt beneath each with two knee dents. Her porch trail camera shows something tall stepping out of the trees with her shovel, folding in half to scrape, kneeling at each window, staying at hers until the battery dies.",
+    "twist": "A new path runs from her window into the woods, ending at a bed-sized rectangle scraped to bare ground with four holes where the legs would go. Tonight it's widening the path from her window, wide enough to carry a bed. The scraping stops, the window slides open, and all four corners of her bed begin to lift.",
+    "scenes": [
+      "snow_drive",
+      "trail_cam",
+      "bed_clearing",
+      "bed_lift"
+    ],
+    "story_file": "file012_snow_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b37e93f4d8747557a1c3b01",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-snow for the upload.",
+    "posted_for": null
   }
 ]
