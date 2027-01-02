@@ -10594,3 +10594,835 @@ SCENES.update({
     "trail_logbook": TrailLogbook,
     "tent_wall": TentWall,
 })
+
+
+# ================================================================ File 012: the storm on the radar that breathes
+BREATH_P = 4.4          # seconds per breath, shared by the sky shape and the radar cell
+
+
+def breath(t):
+    """0..1, slow and even: in, out."""
+    return 0.5 - 0.5 * math.cos(TAU * t / BREATH_P)
+
+
+SKY_STOPS = [(0, "#020308"), (0.5, "#050914"), (0.82, "#0b1220"), (1, "#161e2c")]
+
+
+def sky_grad(ctx, y0, y1, dark=1.0):
+    return vgrad(ctx, 0, y0, 0, y1, [(o, mixc("#000000", c, dark), 1) for o, c in SKY_STOPS])
+
+
+def taper(ctx, pts, w0, w1):
+    """Filled tapered limb through points, width w0 at the start to w1 at the end."""
+    n = len(pts)
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        if i == 0:
+            dx, dy = pts[1][0] - x, pts[1][1] - y
+        elif i == n - 1:
+            dx, dy = x - pts[i - 1][0], y - pts[i - 1][1]
+        else:
+            dx, dy = pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1]
+        L = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / L, dx / L
+        w = (w0 + (w1 - w0) * i / (n - 1)) / 2
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    poly(ctx, left + right[::-1])
+    ctx.fill()
+    ctx.arc(pts[0][0], pts[0][1], w0 / 2, 0, TAU)
+    ctx.fill()
+    ctx.arc(pts[-1][0], pts[-1][1], w1 / 2, 0, TAU)
+    ctx.fill()
+
+
+def bez(p0, p1, p2, n=14):
+    return [((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * p1[0] + u * u * p2[0],
+             (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * p1[1] + u * u * p2[1]) for u in np.linspace(0, 1, n)]
+
+
+def sky_giant(ctx, br):
+    """The starless thing, in wide-shot coordinates (house roof peak at 540,1175): crouched behind the
+    house and bent right over it. Head lowest, just above the roof; hunched shoulders above it; hips
+    highest; legs straight down behind the house; long arms with the elbows jutting up and out,
+    forearms braced on the fields either side. br = breath 0..1."""
+    lift = 7 * br
+    sw = 1 + 0.03 * br
+    # legs, from the hips (high, far) straight down behind the house
+    taper(ctx, bez((478, 420), (440, 900), (452, 1345)), 64, 30)
+    taper(ctx, bez((602, 420), (640, 900), (628, 1345)), 64, 30)
+    # the back, narrow at the hips up top, widening to the hunched shoulders
+    ctx.save()
+    ctx.translate(540, 0)
+    ctx.scale(sw, 1.0)
+    ctx.move_to(-70, 400)
+    ctx.curve_to(-30, 372, 30, 372, 70, 400)
+    ctx.curve_to(110, 500, 150, 600, 165, 690 + lift)
+    ctx.curve_to(120, 740 + lift, -120, 740 + lift, -165, 690 + lift)
+    ctx.curve_to(-150, 600, -110, 500, -70, 400)
+    ctx.close_path()
+    ctx.fill()
+    for sx_ in (-1, 1):
+        oval(ctx, sx_ * 150, 700 + lift, 62, 56)
+        ctx.fill()
+    ctx.restore()
+    # long arms: up and out to sharp elbows, then down to the fields either side of the house
+    taper(ctx, [(395, 695), (300, 610), (205, 545)], 52, 40)
+    taper(ctx, bez((205, 545), (150, 900), (290, 1350)), 40, 22)
+    taper(ctx, [(685, 695), (780, 610), (875, 545)], 52, 40)
+    taper(ctx, bez((875, 545), (930, 900), (790, 1350)), 40, 22)
+    # the neck hanging forward and the head, lowest, over the roof
+    hy = 1035 + 10 * br
+    taper(ctx, bez((540, 720 + lift), (550, 860), (540, hy - 40)), 66, 38)
+    ctx.save()
+    ctx.translate(540, hy)
+    ctx.rotate(math.radians(-6))
+    oval(ctx, 0, 0, 38 * sw, 64)
+    ctx.fill()
+    ctx.restore()
+
+
+def farm_stars(rng, W, y1, n):
+    out = []
+    for _ in range(n):
+        x, y = rng.uniform(0, W), rng.uniform(0, y1) ** 1.0
+        out.append((x, y, rng.uniform(0.6, 2.0) if rng.random() < 0.93 else rng.uniform(2.0, 3.4),
+                    rng.uniform(0.18, 0.75), rng.uniform(0, TAU), rng.uniform(0.6, 2.2)))
+    return out
+
+
+def milky_way(ctx, W, rng, a=1.0):
+    """A faint diagonal band, lower left to upper right."""
+    ctx.save()
+    ctx.translate(540, 760)
+    ctx.rotate(math.radians(-58))
+    for i in range(7):
+        ctx.set_source(rgrad(0, 0, 0, 1, [(0, "#4a5878", 0.10 * a), (1, "#4a5878", 0)]))
+        ctx.save()
+        ctx.translate(rng.uniform(-500, 500), rng.uniform(-40, 40))
+        ctx.scale(rng.uniform(380, 620), rng.uniform(90, 170))
+        ctx.arc(0, 0, 1, 0, TAU)
+        ctx.restore()
+        ctx.fill()
+    for _ in range(1300):
+        x, y = rng.uniform(-1100, 1100), rng.normal(0, 95)
+        setc(ctx, "#c9d4ea", rng.uniform(0.08, 0.35) * a)
+        ctx.arc(x, y, rng.uniform(0.5, 1.3), 0, TAU)
+        ctx.fill()
+    ctx.restore()
+
+
+def windmill(ctx, x, base, h, col):
+    setc(ctx, col)
+    ctx.set_line_width(5)
+    for dx in (-1, 1):
+        ctx.move_to(x + dx * h * 0.16, base)
+        ctx.line_to(x + dx * 5, base - h)
+        ctx.stroke()
+    ctx.set_line_width(3)
+    for k in range(1, 5):
+        yy = base - h * k / 5
+        ww = h * 0.16 * (1 - k / 5) + 5
+        ctx.move_to(x - ww, yy)
+        ctx.line_to(x + ww, yy)
+        ctx.stroke()
+    cx, cy = x, base - h - 6
+    for i in range(14):
+        a = TAU * i / 14
+        poly(ctx, [(cx + math.cos(a - 0.08) * 12, cy + math.sin(a - 0.08) * 12),
+                   (cx + math.cos(a - 0.11) * h * 0.26, cy + math.sin(a - 0.11) * h * 0.26),
+                   (cx + math.cos(a + 0.11) * h * 0.26, cy + math.sin(a + 0.11) * h * 0.26),
+                   (cx + math.cos(a + 0.08) * 12, cy + math.sin(a + 0.08) * 12)])
+        ctx.fill()
+    poly(ctx, [(cx + 4, cy - 5), (cx + h * 0.32, cy - 26), (cx + h * 0.32, cy + 8), (cx + 4, cy + 5)])
+    ctx.fill()
+
+
+def barn(ctx, x, base, w, h, col):
+    setc(ctx, col)
+    ctx.move_to(x, base)
+    ctx.line_to(x, base - h * 0.62)
+    ctx.line_to(x + w * 0.18, base - h * 0.9)
+    ctx.line_to(x + w * 0.5, base - h)
+    ctx.line_to(x + w * 0.82, base - h * 0.9)
+    ctx.line_to(x + w, base - h * 0.62)
+    ctx.line_to(x + w, base)
+    ctx.close_path()
+    ctx.fill()
+
+
+class PlainsFarm(Scene):
+    """A wheat farm on the flat plains, clear and moonless, stars to the horizon. Over the house there
+    is a region with no stars: something standing behind it, bent over the roof, breathing.
+    mode "wide": the farm from the road, the starless shape only a hint.
+    mode "porch": from the yard, the house close and big, a small figure on the porch steps; the camera
+    starts on the porch and tilts up to the head hanging over the roof; a call timer appears."""
+    has_dynamic = True
+    fog = 0.12
+    push = 0.0
+    grain = 0.9
+    vignette = 0.82
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "wide")
+        n = len(self.tm["lines"])
+        if self.mode == "porch":
+            self.hz = 1585
+            self.t_rev = self.word_time("except", line=1 if n > 1 else None, default=3.0)
+            self.t_shape = self.word_time("shape", line=1 if n > 1 else None, default=self.t_rev + 1.5)
+            self.t_call = self.word_time("call", line=2 if n > 2 else None, default=self.dur * 0.5)
+            self.t_walk = self.word_time("walking", line=3 if n > 3 else None, default=self.dur * 0.7)
+            # wide-shot coordinates -> porch shot: roof peak (540,1175) -> (540,1500), x1.55
+            self.g_s, self.g_anchor, self.g_to = 1.55, (540, 1175), (540, 1500)
+            self.g_dark = 0.42
+        else:
+            self.hz = 1330
+            self.g_s, self.g_anchor, self.g_to = 1.0, (540, 1175), (540, 1175)
+            self.g_dark = 0.72
+        r = self.rng
+        self.stars = farm_stars(r, W, self.hz - 10, 1100 if self.mode == "porch" else 950)
+
+    def camera(self, t):
+        if self.mode == "porch":
+            keys = [(0.0, 1.55, 0.5, 1560 / 1920), (max(self.t_rev - 0.2, 0.5), 1.5, 0.5, 1540 / 1920),
+                    (self.t_rev + 2.2, 1.0, 0.5, 0.5), (self.t_call, 1.0, 0.5, 0.5),
+                    (self.dur, 1.05, 0.5, 0.5)]
+            return cam_keys(t, keys)
+        k = smooth(t / max(self.dur, 0.01))
+        return 1.0 + 0.10 * k, 0.5, 0.5 + 0.02 * k
+
+    # -- layers
+    def static(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        hz = self.hz
+        ctx.set_source(sky_grad(ctx, 0, hz))
+        ctx.rectangle(0, 0, W, hz + 2)
+        ctx.fill()
+        milky_way(ctx, W, np.random.default_rng(self.p.get("seed", 1) + 7), a=1.0 if self.mode == "porch" else 0.8)
+        # faint glow of a town far off on the horizon, right
+        glow(ctx, 930, hz + 10, 240, "#5a4a3a", 0.16)
+        glow(ctx, 930, hz + 10, 90, "#8a6a48", 0.12)
+        # ground
+        ctx.set_source(vgrad(ctx, 0, hz, 0, H, [(0, "#0c0f14", 1), (0.2, "#07090c", 1), (1, "#030405", 1)]))
+        ctx.rectangle(0, hz, W, H - hz)
+        ctx.fill()
+        # everything standing on the ground goes on its own layer, painted over the stars and the thing
+        self.fg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        fctx = cairo.Context(self.fg)
+        if self.mode == "porch":
+            self.static_porch(fctx)
+        else:
+            self.static_wide(fctx)
+        self.fg.flush()
+
+    def static_wide(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        hz = self.hz
+        # distant power poles along the road
+        setc(ctx, "#05070a")
+        ctx.set_line_width(1.5)
+        for i, x in enumerate(range(-40, 1120, 170)):
+            ph = 46 - i * 1.5
+            ctx.rectangle(x, hz - ph, 4, ph)
+            ctx.fill()
+            ctx.rectangle(x - 12, hz - ph + 5, 28, 3)
+            ctx.fill()
+        setc(ctx, "#05070a", 0.8)
+        ctx.move_to(-40, hz - 40)
+        for i, x in enumerate(range(130, 1121, 170)):
+            ctx.curve_to(x - 110, hz - 30, x - 60, hz - 30, x + 2, hz - 44 + i * 1.5)
+        ctx.stroke()
+        windmill(ctx, 300, hz, 170, "#030406")
+        barn(ctx, 700, hz, 210, 150, "#040507")
+        setc(ctx, "#040507")
+        ctx.rectangle(918, hz - 210, 46, 210)
+        ctx.fill()
+        oval(ctx, 941, hz - 210, 23, 14)
+        ctx.fill()
+        # the house
+        house(ctx, 540, hz, 150, 100, 75, "#030405", chimney=True)
+        lit_window(ctx, 500, hz - 52, 26, 30)
+        glow(ctx, 513, hz - 37, 90, "#f2b860", 0.18)
+        setc(ctx, "#0b0c0e")
+        ctx.rectangle(560, hz - 86, 20, 24)
+        ctx.fill()
+        # wheat stubble rows converging
+        for i in range(70):
+            y = hz + 12 + (i / 70) ** 1.7 * (H - hz)
+            setc(ctx, "#1a1c1c", 0.10 + 0.25 * i / 70)
+            ctx.set_line_width(1 + 2 * i / 70)
+            ctx.move_to(0, y)
+            ctx.line_to(W, y + rng.uniform(-2, 2))
+            ctx.stroke()
+        for _ in range(900):
+            y = rng.uniform(hz + 20, H)
+            x = rng.uniform(0, W)
+            d = (y - hz) / (H - hz)
+            setc(ctx, "#2a2a24", 0.15 + 0.35 * d)
+            ctx.set_line_width(1 + 2 * d)
+            ctx.move_to(x, y)
+            ctx.line_to(x + rng.uniform(-3, 3) * d, y - 6 - 30 * d)
+            ctx.stroke()
+        # the gravel road toward the house
+        setc(ctx, "#15171a", 0.9)
+        poly(ctx, [(520, hz + 2), (560, hz + 2), (760, H), (320, H)])
+        ctx.fill()
+
+    def static_porch(self, ctx):
+        W, H, rng = self.W, self.H, self.rng
+        hz = self.hz
+        barn(ctx, -60, hz, 250, 180, "#040507")
+        windmill(ctx, 1000, hz, 230, "#030406")
+        # the house, close: gable front, porch below
+        col = "#040506"
+        setc(ctx, col)
+        ctx.rectangle(200, 1660, 680, 300)
+        ctx.fill()
+        poly(ctx, [(170, 1672), (540, 1500), (910, 1672)])
+        ctx.fill()
+        ctx.rectangle(690, 1500, 44, 120)
+        ctx.fill()
+        # upstairs window dark, with a faint sky reflection
+        setc(ctx, "#0b1018")
+        ctx.rectangle(500, 1585, 80, 64)
+        ctx.fill()
+        setc(ctx, "#18202c", 0.6)
+        poly(ctx, [(500, 1585), (540, 1585), (500, 1620)])
+        ctx.fill()
+        setc(ctx, col)
+        ctx.rectangle(537, 1585, 6, 64)
+        ctx.rectangle(500, 1614, 80, 5)
+        ctx.fill()
+        # porch roof and posts
+        setc(ctx, "#060709")
+        poly(ctx, [(120, 1770), (960, 1770), (930, 1728), (150, 1728)])
+        ctx.fill()
+        for x in (170, 410, 670, 910):
+            setc(ctx, "#070809")
+            ctx.rectangle(x - 7, 1770, 14, 150)
+            ctx.fill()
+        # the kitchen door open, light spilling out onto the porch boards and steps
+        lit_window(ctx, 470, 1790, 110, 130, inner="#f0bb68", outer="#9c5e1c", bars=False)
+        glow(ctx, 525, 1870, 330, "#e3a552", 0.22)
+        ctx.set_source(vgrad(ctx, 0, 1905, 0, 1920, [(0, "#c98a40", 0.5), (1, "#c98a40", 0.0)]))
+        poly(ctx, [(470, 1905), (580, 1905), (640, 1920), (420, 1920)])
+        ctx.fill()
+        lit_window(ctx, 270, 1805, 90, 80)
+        lit_window(ctx, 720, 1805, 90, 80, inner="#d9a45c", outer="#7a4a18")
+        # the narrator, small, on the steps in the door light, looking up
+        figure(ctx, 615, 1772, 150, col="#020203")
+
+    def dynamic(self, ctx, t):
+        br = breath(t)
+        hz = self.hz
+        # twinkle a handful of the stars
+        for (x, y, r, a, ph, f) in self.stars:
+            k = 0.75 + 0.25 * math.sin(t * f + ph)
+            setc(ctx, "#dfe6f2", a * k)
+            ctx.arc(x, y, r, 0, TAU)
+            ctx.fill()
+            if r > 2.2:
+                glow(ctx, x, y, r * 5, "#cdd8ee", 0.12 * k)
+        # the thing: no stars where it stands
+        ctx.save()
+        ctx.rectangle(0, 0, self.W, hz)
+        ctx.clip()
+        ctx.translate(*self.g_to)
+        ctx.scale(self.g_s, self.g_s)
+        ctx.translate(-self.g_anchor[0], -self.g_anchor[1])
+        ctx.set_source(sky_grad(ctx, (0 - self.g_to[1]) / self.g_s + self.g_anchor[1],
+                                (hz - self.g_to[1]) / self.g_s + self.g_anchor[1], self.g_dark))
+        sky_giant(ctx, br)
+        ctx.restore()
+        ctx.set_source_surface(self.fg, 0, 0)
+        ctx.paint()
+        if self.mode == "porch":
+            self.dynamic_porch(ctx, t, br)
+
+    def dynamic_porch(self, ctx, t, br):
+        # frost breath off the head on each exhale, very faint
+        hx, hy = 540, 1500 - 1.55 * (1175 - 1030 - 10 * br)
+        ex = max(0.0, math.sin(TAU * t / BREATH_P + math.pi / 2)) * ramp(t, self.t_rev, self.t_rev + 2.0)
+        glow(ctx, hx, hy + 110, 150, "#9aa8bc", 0.05 * ex)
+        # the call pill
+        if t >= self.t_call:
+            a = ramp(t, self.t_call, self.t_call + 0.4)
+            ui_font(ctx, 30, True)
+            secs = int(t - self.t_call)
+            s = "WEATHER OFFICE   0:%02d" % secs
+            e = extents(ctx, s)
+            w = e.x_advance + 96
+            setc(ctx, "#0d1a12", 0.82 * a)
+            rrect(ctx, 540 - w / 2, 440, w, 64, 32)
+            ctx.fill()
+            setc(ctx, "#35c46a", a)
+            oval(ctx, 540 - w / 2 + 38, 472, 9, 9)
+            ctx.fill()
+            text_at(ctx, 540 - w / 2 + 62, 483, s, "#e4efe8", a)
+
+
+# ---------------------------------------------------------------- the radar app
+REF_PAL = [(0.00, "#04e9e7"), (0.10, "#019ff4"), (0.20, "#02fd02"), (0.32, "#01c501"), (0.44, "#008e00"),
+           (0.54, "#fdf802"), (0.63, "#e5bc00"), (0.71, "#fd9500"), (0.79, "#fd0000"), (0.87, "#d40000"),
+           (0.93, "#bc0000"), (0.97, "#f800fd")]
+VEL_IN = ["#003d00", "#006400", "#009a00", "#00d000", "#52ff52"]     # toward the radar
+VEL_OUT = ["#4a0000", "#7a0000", "#b00000", "#e80000", "#ff6a6a"]    # away from the radar
+VEL_ZERO = "#6f7a78"
+
+
+def _pal_lut(stops):
+    lut = np.zeros((256, 3), np.uint8)
+    for i in range(256):
+        v = i / 255
+        c = stops[0][1]
+        for o, cc in stops:
+            if v >= o:
+                c = cc
+        r, g, b, _ = hexc(c)
+        lut[i] = (int(b * 255), int(g * 255), int(r * 255))   # BGR for cairo ARGB32 little-endian
+    return lut
+
+
+REF_LUT = _pal_lut(REF_PAL)
+
+
+def _bgr(h):
+    r, g, b, _ = hexc(h)
+    return np.array([b * 255, g * 255, r * 255], np.float32)
+
+
+class RadarApp(Scene):
+    """A phone held in the dark kitchen, open on a weather-radar app over the farm.
+    mode "velocity": zoomed right in on the section roads around HOME; one small red cell sits on the
+    house. At "velocity" the view flips to wind velocity and the cell pulses green, red, green, red,
+    slow and even. mode "wide": at "refreshes" the map zooms out to the whole county, the week-long
+    track of the small echo from the state line, and a huge green (inbound) echo filling the west edge
+    that steps east on "walking" and "faster". At "stops" the small cell goes flat gray."""
+    has_dynamic = True
+    fog = 0.08
+    push = 0.0
+    grain = 0.8
+    vignette = 0.85
+    PX, PY, PW, PH = 150, 280, 780, 1450
+    MAP = (172, 560, 736, 930)            # x, y, w, h on screen
+    HOME = (560, 900)                      # home pin on screen
+    Z_NEAR, Z_FAR = 420.0, 11.5            # px per mile
+
+    def __init__(self, W, H, params, timing):
+        super().__init__(W, H, params, timing)
+        self.mode = self.p.get("mode", "velocity")
+        n = len(self.tm["lines"])
+        r = self.rng
+        self.ph = r.uniform(0, TAU, 12)
+        self.kx = r.uniform(-1, 1, 12)
+        self.ky = r.uniform(-1, 1, 12)
+        if self.mode == "velocity":
+            self.t_vel = self.word_time("velocity", line=1 if n > 1 else None, default=self.dur * 0.4)
+            self.t_zoom = 1e9
+            ev = []
+            if n > 2:
+                for w in self.tm["lines"][2]["words"]:
+                    k = w["w"].lower().strip(".,!?;:'\"")
+                    if k in ("green", "red") and len(ev) < 4:
+                        ev.append((w["start"], 1.0 if k == "green" else -1.0))
+            self.vel_events = ev
+        else:
+            self.t_vel = -1.0
+            self.t_zoom = self.word_time("refreshes", line=0, default=0.8)
+            self.t_big = self.line_start(1) if n > 1 else self.t_zoom + 2.0
+            self.t_walk = self.word_time("walking", line=1 if n > 1 else None, default=self.t_big + 1.5)
+            self.t_fast = self.word_time("faster", line=1 if n > 1 else None, default=self.t_walk + 1.0)
+            self.t_hide = self.word_time("hiding", line=3 if n > 3 else None, default=self.dur * 0.75)
+            self.t_stop = self.word_time("stops", line=4 if n > 4 else None, default=self.dur * 0.85)
+        mx, my, mw, mh = self.MAP
+        self.cell = 5
+        self.gw, self.gh = mw // self.cell, mh // self.cell
+
+    def camera(self, t):
+        hx, hy = self.HOME
+        if self.mode == "velocity":
+            keys = [(0.0, 1.0, 0.5, 0.5), (self.t_vel, 1.04, 0.5, 0.49), (self.dur, 1.16, hx / 1080, (hy + 40) / 1920)]
+            return cam_keys(t, keys)
+        keys = [(0.0, 1.16, hx / 1080, (hy + 40) / 1920), (self.t_zoom, 1.16, hx / 1080, (hy + 40) / 1920),
+                (self.t_zoom + 1.8, 1.0, 0.5, 0.5), (self.t_hide, 1.02, 0.5, 0.5),
+                (self.t_stop, 1.05, (hx - 40) / 1080, (hy + 100) / 1920), (self.dur, 1.08, (hx - 30) / 1080, (hy + 100) / 1920)]
+        return cam_keys(t, keys)
+
+    # ---- map state
+    def zoom(self, t):
+        if self.mode == "velocity":
+            return self.Z_NEAR
+        k = ramp(t, self.t_zoom, self.t_zoom + 1.8)
+        return math.exp(math.log(self.Z_NEAR) + (math.log(self.Z_FAR) - math.log(self.Z_NEAR)) * k)
+
+    def velocity_on(self, t):
+        return t >= self.t_vel
+
+    def big_lead(self, t):
+        """Leading (east) edge of the big echo, in miles from home (negative = west)."""
+        x = -26.0
+        x += 3.0 * ramp(t, self.t_walk, self.t_walk + 0.25)
+        x += 4.5 * ramp(t, self.t_fast, self.t_fast + 0.2)
+        x += 0.5 * max(0.0, t - self.t_fast)
+        return x
+
+    def noise(self, X, Y, s=1.0):
+        v = 0
+        for i in range(6):
+            v = v + np.sin((self.kx[i] * 2.3 + 1.1) * X * s + (self.ky[i] * 2.1) * Y * s + self.ph[i])
+        return v / 6
+
+    def field(self, t):
+        """Return (kind, value grid) for this frame. kind in ref/vel."""
+        mx, my, mw, mh = self.MAP
+        z = self.zoom(t)
+        hx, hy = self.HOME
+        xs = (mx + (np.arange(self.gw) + 0.5) * self.cell - hx) / z
+        ys = (my + (np.arange(self.gh) + 0.5) * self.cell - hy) / z
+        X, Y = np.meshgrid(xs, ys)
+        # the small cell on the house: yard-sized, never smaller than a few radar bins on screen
+        sig = max(0.16, 17.0 / z)
+        small = np.exp(-(X ** 2 + (Y * 1.15) ** 2) / (2 * sig ** 2)) * (1 + 0.22 * self.noise(X / sig, Y / sig, 1.4))
+        small = np.clip(small, 0, 1.2)
+        out = {"small": small, "X": X, "Y": Y}
+        if self.mode == "wide" and t >= self.t_big - 0.05:
+            lead = self.big_lead(t)
+            edge = lead + 2.2 * self.noise(X * 0.05, Y * 0.18, 1.0) + 1.2 * np.sin(Y * 0.31 + 1.0)
+            depth = edge - X                       # miles inside the echo
+            big = np.clip(depth / 9.0, 0, 1) * (0.75 + 0.25 * self.noise(X * 0.35, Y * 0.35, 1.0))
+            big = np.where(depth > 0, np.clip(big + 0.18, 0, 1), 0)
+            out["big"] = big * ramp(t, self.t_big - 0.05, self.t_big + 0.5)
+        return out
+
+    def render_field(self, t):
+        f = self.field(t)
+        gh, gw = self.gh, self.gw
+        rgb = np.zeros((gh, gw, 3), np.float32)
+        alpha = np.zeros((gh, gw), np.float32)
+        small = f["small"]
+        m = small > 0.18
+        if self.velocity_on(t):
+            if self.mode == "wide" and t >= self.t_stop:
+                hold = ramp(t, self.t_stop, self.t_stop + 0.5)
+            else:
+                hold = 0.0
+            s = math.sin(TAU * t / BREATH_P) * (1 - hold)
+            ev = getattr(self, "vel_events", [])
+            if len(ev) == 4 and t >= ev[0][0]:
+                if t < ev[-1][0] + 0.9:
+                    i = max(j for j in range(4) if ev[j][0] <= t)
+                    s = ev[i][1] * (0.35 + 0.65 * ramp(t, ev[i][0], ev[i][0] + 0.3))
+                else:
+                    s = -math.cos(TAU * (t - ev[-1][0] - 0.9) / BREATH_P)
+            lvl = np.clip((small * abs(s) * 5.2).astype(np.int32), 0, 4)
+            pal = VEL_IN if s >= 0 else VEL_OUT
+            cols = np.stack([_bgr(c) for c in pal])
+            c = cols[lvl]
+            zero = abs(s) < 0.18
+            if zero:
+                c[:] = _bgr(VEL_ZERO)
+            else:
+                weak = (small * abs(s)) < 0.12
+                c[weak] = _bgr(VEL_ZERO)
+            rgb[m] = c[m]
+            alpha[m] = 0.92
+        else:
+            v = np.clip(0.42 + small * 0.52, 0, 0.99)
+            c = REF_LUT[(v * 255).astype(np.int32)].astype(np.float32)
+            rgb[m] = c[m]
+            alpha[m] = 0.92
+        if "big" in f:
+            big = f["big"]
+            mb = big > 0.02
+            lvl = np.clip((big * 5.0).astype(np.int32), 0, 4)
+            cols = np.stack([_bgr(c) for c in VEL_IN])
+            cb = cols[lvl]
+            # a few outbound speckles, like real radar noise
+            sp = (self.noise(f["X"] * 1.7, f["Y"] * 1.7, 1.0) > 0.62) & mb
+            cb[sp] = _bgr(VEL_OUT[1])
+            rgb[mb] = cb[mb]
+            alpha[mb] = np.maximum(alpha[mb], 0.9 * np.clip(big[mb] * 6, 0, 1))
+        return rgb, alpha
+
+    def blit_field(self, ctx, t):
+        rgb, alpha = self.render_field(t)
+        mx, my, mw, mh = self.MAP
+        up = cv2.resize(np.dstack([rgb * alpha[..., None], alpha * 255]).astype(np.float32),
+                        (self.gw * self.cell, self.gh * self.cell), interpolation=cv2.INTER_NEAREST)
+        h, w = up.shape[:2]
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        arr = np.ndarray((h, s.get_stride() // 4, 4), np.uint8, s.get_data())
+        arr[:, :w, :3] = np.clip(up[..., :3], 0, 255).astype(np.uint8)
+        arr[:, :w, 3] = np.clip(up[..., 3], 0, 255).astype(np.uint8)
+        s.mark_dirty()
+        ctx.set_source_surface(s, mx, my)
+        ctx.paint_with_alpha(0.9)
+
+    # ---- drawing
+    def static(self, ctx):
+        W, H = self.W, self.H
+        ctx.set_source(vgrad(ctx, 0, 0, 0, H, [(0, "#06070a", 1), (0.6, "#090b0f", 1), (1, "#040506", 1)]))
+        ctx.rectangle(0, 0, W, H)
+        ctx.fill()
+        # the kitchen window behind, a few stars in it
+        setc(ctx, "#0a0f18")
+        ctx.rectangle(0, 250, 120, 560)
+        ctx.fill()
+        r = np.random.default_rng(5)
+        for _ in range(30):
+            setc(ctx, "#cfd8e6", r.uniform(0.2, 0.6))
+            ctx.arc(r.uniform(5, 115), r.uniform(260, 800), r.uniform(0.7, 1.6), 0, TAU)
+            ctx.fill()
+        setc(ctx, "#050608")
+        ctx.rectangle(0, 520, 120, 10)
+        ctx.rectangle(56, 250, 8, 560)
+        ctx.fill()
+        PX, PY, PW, PH = self.PX, self.PY, self.PW, self.PH
+        glow(ctx, PX + PW / 2, PY + 600, 820, "#5d8a78", 0.14)
+        setc(ctx, "#0a0b0d")
+        rrect(ctx, PX - 14, PY - 14, PW + 28, PH + 60, 80)
+        ctx.fill()
+        setc(ctx, "#1c1e22")
+        ctx.set_line_width(3)
+        rrect(ctx, PX - 14, PY - 14, PW + 28, PH + 60, 80)
+        ctx.stroke()
+
+    def screen_ui(self, ctx, t):
+        PX, PY, PW, PH = self.PX, self.PY, self.PW, self.PH
+        sx, sy, sw, sh = PX + 8, PY + 8, PW - 16, PH + 30
+        ctx.save()
+        rrect(ctx, sx, sy, sw, sh, 68)
+        ctx.clip()
+        ctx.set_source(vgrad(ctx, 0, sy, 0, sy + sh, [(0, "#0f1216", 1), (1, "#0a0c0f", 1)]))
+        ctx.paint()
+        ui_font(ctx, 28, True)
+        clock = "3:04" if self.mode == "velocity" else ("3:04" if t < self.t_zoom else "3:09")
+        text_at(ctx, sx + 64, sy + 58, clock, "#e8ebf0")
+        setc(ctx, "#e8ebf0")
+        rrect(ctx, sx + sw - 110, sy + 38, 46, 22, 5)
+        ctx.fill()
+        for i in range(4):
+            ctx.rectangle(sx + sw - 180 + i * 12, sy + 58 - 6 - i * 5, 8, 6 + i * 5)
+            ctx.fill()
+        # header
+        ui_font(ctx, 46, True)
+        text_at(ctx, sx + 52, sy + 140, "Radar", "#f2f4f6")
+        ui_font(ctx, 26, False)
+        text_at(ctx, sx + 54, sy + 184, "Home  ·  live loop", "#8d98a3")
+        # mode pills
+        vel = self.velocity_on(t)
+        k = ramp(t, self.t_vel, self.t_vel + 0.35) if self.mode == "velocity" else 1.0
+        px0, py0 = sx + 52, sy + 212
+        setc(ctx, "#1b2026")
+        rrect(ctx, px0, py0, 560, 54, 27)
+        ctx.fill()
+        setc(ctx, "#3a4654")
+        rrect(ctx, px0 + 4 + 276 * k, py0 + 4, 276, 46, 23)
+        ctx.fill()
+        ui_font(ctx, 24, True)
+        text_at(ctx, px0 + 142, py0 + 36, "REFLECTIVITY", "#f2f4f6" if not vel else "#7d8793", align="center")
+        text_at(ctx, px0 + 418, py0 + 36, "VELOCITY", "#f2f4f6" if vel else "#7d8793", align="center")
+        ctx.restore()
+
+    def draw_map(self, ctx, t):
+        mx, my, mw, mh = self.MAP
+        hx, hy = self.HOME
+        z = self.zoom(t)
+        ctx.save()
+        rrect(ctx, mx, my, mw, mh, 18)
+        ctx.clip()
+        setc(ctx, "#171c1a")
+        ctx.paint()
+        # faint field texture
+        ctx.set_source(rgrad(hx, hy, 0, 900, [(0, "#1d2320", 1), (1, "#131715", 1)]))
+        ctx.paint()
+
+        def sx_(X):
+            return hx + X * z
+
+        def sy_(Y):
+            return hy + Y * z
+
+        # section roads every mile, fading out as we zoom out
+        a_sec = min(1.0, max(0.0, (z - 14) / 40))
+        if a_sec > 0.01:
+            setc(ctx, "#3b423d", 0.9 * a_sec)
+            ctx.set_line_width(3 if z > 100 else 1.2)
+            x0, x1 = (mx - hx) / z, (mx + mw - hx) / z
+            y0, y1 = (my - hy) / z, (my + mh - hy) / z
+            for X in range(int(math.floor(x0)) - 1, int(math.ceil(x1)) + 2):
+                ctx.move_to(sx_(X - 0.38), my)
+                ctx.line_to(sx_(X - 0.38), my + mh)
+            for Y in range(int(math.floor(y0)) - 1, int(math.ceil(y1)) + 2):
+                ctx.move_to(mx, sy_(Y + 0.06))
+                ctx.line_to(mx + mw, sy_(Y + 0.06))
+            ctx.stroke()
+            # the farm lane and the house block at close zoom
+            if z > 120:
+                setc(ctx, "#4a514b", a_sec)
+                ctx.set_line_width(4)
+                ctx.move_to(sx_(-0.38), sy_(0.02))
+                ctx.line_to(sx_(0.0), sy_(0.02))
+                ctx.stroke()
+                setc(ctx, "#3d4540", a_sec)
+                for (bx, by, bw, bh) in ((-0.03, -0.03, 0.06, 0.05), (0.07, -0.08, 0.1, 0.06), (0.06, 0.05, 0.035, 0.035)):
+                    ctx.rectangle(sx_(bx), sy_(by), bw * z, bh * z)
+                ctx.fill()
+        # county lines every 24 miles, a highway, the state line
+        a_cty = min(1.0, max(0.0, (60 - z) / 40))
+        if a_cty > 0.01:
+            setc(ctx, "#59625c", 0.8 * a_cty)
+            ctx.set_line_width(1.6)
+            for X in range(-96, 97, 24):
+                ctx.move_to(sx_(X + 9.6), my)
+                ctx.line_to(sx_(X + 9.6), my + mh)
+            for Y in range(-96, 97, 24):
+                ctx.move_to(mx, sy_(Y + 13.0))
+                ctx.line_to(mx + mw, sy_(Y + 13.0))
+            ctx.stroke()
+            setc(ctx, "#6b5a3a", 0.75 * a_cty)
+            ctx.set_line_width(2.4)
+            ctx.move_to(mx, sy_(-6.0))
+            ctx.line_to(mx + mw, sy_(-5.2))
+            ctx.stroke()
+            # the town and its radar site
+            tx, ty = sx_(16.0), sy_(-6.6)
+            setc(ctx, "#8d7a58", 0.8 * a_cty)
+            oval(ctx, tx, ty, 9, 9)
+            ctx.fill()
+            ui_font(ctx, 20, True)
+            text_at(ctx, tx + 14, ty - 12, "RADAR", "#a99a7c", 0.85 * a_cty)
+            # the state line, dashed
+            setc(ctx, "#a8b0b8", 0.55 * a_cty)
+            ctx.set_line_width(2.2)
+            ctx.set_dash([10, 8])
+            ctx.move_to(sx_(-29.5), my)
+            ctx.line_to(sx_(-29.5), my + mh)
+            ctx.stroke()
+            ctx.set_dash([])
+            # the week-long track of the small echo: one marker a night, evenly spaced
+            kk = ramp(t, self.t_zoom + 1.2, self.t_zoom + 2.4) if self.mode == "wide" else 0.0
+            if kk > 0:
+                pts = [(-29.5 + i * 29.5 / 7, -0.5 * (7 - i) / 7 * 6 + 0.5 * math.sin(i * 1.3)) for i in range(8)]
+                setc(ctx, "#d8dde2", 0.55 * kk)
+                ctx.set_line_width(2)
+                ctx.set_dash([4, 6])
+                ctx.move_to(sx_(pts[0][0]), sy_(pts[0][1]))
+                for X, Y in pts[1:]:
+                    ctx.line_to(sx_(X), sy_(Y))
+                ctx.stroke()
+                ctx.set_dash([])
+                for i, (X, Y) in enumerate(pts[:-1]):
+                    setc(ctx, "#d8dde2", 0.8 * kk)
+                    ctx.set_line_width(2)
+                    oval(ctx, sx_(X), sy_(Y), 6, 6)
+                    ctx.stroke()
+                ui_font(ctx, 19, True)
+                text_at(ctx, sx_(pts[4][0]) - 30, sy_(pts[4][1]) - 18, "7 NIGHTS", "#d8dde2", 0.75 * kk)
+        # radar echoes
+        self.blit_field(ctx, t)
+        # track arrow on the big echo
+        if self.mode == "wide" and t > self.t_walk:
+            a = ramp(t, self.t_walk, self.t_walk + 0.4)
+            lead = self.big_lead(t)
+            x0, yy = sx_(lead + 0.8), sy_(7.5)
+            setc(ctx, "#ffffff", 0.85 * a)
+            ctx.set_line_width(4)
+            ctx.move_to(x0, yy)
+            ctx.line_to(x0 + 120, yy - 3)
+            ctx.stroke()
+            poly(ctx, [(x0 + 136, yy - 3), (x0 + 112, yy - 16), (x0 + 112, yy + 10)])
+            ctx.fill()
+            ui_font(ctx, 20, True)
+            lbl = "MOVING E" if t < self.t_fast else "MOVING E  ·  FAST"
+            text_at(ctx, x0 + 4, yy - 20, lbl, "#ffffff", 0.9 * a)
+        # home pin
+        glow(ctx, hx, hy, 26, "#ffffff", 0.25)
+        setc(ctx, "#ffffff")
+        oval(ctx, hx, hy, 8, 8)
+        ctx.fill()
+        setc(ctx, "#ffffff", 0.9)
+        ctx.set_line_width(3)
+        oval(ctx, hx, hy, 15, 15)
+        ctx.stroke()
+        ui_font(ctx, 24, True)
+        setc(ctx, "#0c0f12", 0.75)
+        rrect(ctx, hx + 24, hy - 50, 100, 36, 8)
+        ctx.fill()
+        text_at(ctx, hx + 36, hy - 23, "HOME", "#ffffff")
+        ctx.restore()
+        setc(ctx, "#2a3038")
+        ctx.set_line_width(2)
+        rrect(ctx, mx, my, mw, mh, 18)
+        ctx.stroke()
+
+    def legend(self, ctx, t):
+        mx, my, mw, mh = self.MAP
+        y = my + mh + 34
+        vel = self.velocity_on(t)
+        ui_font(ctx, 22, True)
+        if vel:
+            cols = VEL_IN[::-1] + [VEL_ZERO] + VEL_OUT
+            n = len(cols)
+            bw = (mw - 60) / n
+            for i, c in enumerate(cols):
+                setc(ctx, c)
+                ctx.rectangle(mx + 30 + i * bw, y, bw + 1, 22)
+                ctx.fill()
+            text_at(ctx, mx + 30, y + 56, "TOWARD RADAR", "#9fd8a4")
+            text_at(ctx, mx + mw - 30, y + 56, "AWAY", "#e7a0a0", align="right")
+        else:
+            n = len(REF_PAL)
+            bw = (mw - 60) / n
+            for i, (o, c) in enumerate(REF_PAL):
+                setc(ctx, c)
+                ctx.rectangle(mx + 30 + i * bw, y, bw + 1, 22)
+                ctx.fill()
+            text_at(ctx, mx + 30, y + 56, "LIGHT", "#8d98a3")
+            text_at(ctx, mx + mw - 30, y + 56, "HEAVY", "#8d98a3", align="right")
+        ui_font(ctx, 22, False)
+        stamp = "LOOP  3:04 AM" if (self.mode == "velocity" or t < self.t_zoom) else "UPDATED  3:09 AM"
+        col = "#8d98a3"
+        if self.mode == "wide" and self.t_zoom <= t < self.t_zoom + 1.2:
+            col = "#f2f4f6"
+        text_at(ctx, mx + mw / 2, y + 104, stamp, col, align="center")
+
+    def hand(self, ctx):
+        PX, PY, PW, PH = self.PX, self.PY, self.PW, self.PH
+        col = "#020203"
+        setc(ctx, col)
+        # palm and wrist from the bottom, thumb up the left edge, fingers on the right
+        ctx.move_to(PX + 40, 1920)
+        ctx.curve_to(PX + 60, 1760, PX + 160, 1700, PX + 340, 1712)
+        ctx.line_to(PX + PW + 20, 1700)
+        ctx.curve_to(PX + PW + 90, 1760, PX + PW + 70, 1860, PX + PW + 60, 1920)
+        ctx.close_path()
+        ctx.fill()
+        taper(ctx, [(PX + 90, 1790), (PX - 4, 1640), (PX - 20, 1520), (PX + 10, 1440)], 92, 58)
+        for i, yy in enumerate((1390, 1500, 1610)):
+            taper(ctx, [(PX + PW + 70, yy + 60), (PX + PW + 30, yy + 20), (PX + PW - 6, yy)], 78, 56)
+
+    def dynamic(self, ctx, t):
+        # sweep a faint refresh wipe across the map when it updates
+        self.screen_ui(ctx, t)
+        self.draw_map(ctx, t)
+        self.legend(ctx, t)
+        if self.mode == "wide" and self.t_zoom <= t < self.t_zoom + 0.9:
+            mx, my, mw, mh = self.MAP
+            u = (t - self.t_zoom) / 0.9
+            x = mx + u * mw
+            ctx.save()
+            rrect(ctx, mx, my, mw, mh, 18)
+            ctx.clip()
+            ctx.set_source(vgrad(ctx, x - 80, 0, x, 0, [(0, "#bfe8ff", 0), (1, "#bfe8ff", 0.25)]))
+            ctx.rectangle(x - 80, my, 80, mh)
+            ctx.fill()
+            ctx.restore()
+        self.hand(ctx)
+
+
+SCENES.update({
+    "plains_farm": PlainsFarm,
+    "radar_app": RadarApp,
+})

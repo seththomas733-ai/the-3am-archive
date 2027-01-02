@@ -1,0 +1,66 @@
+{
+  "file_no": 12,
+  "slug": "radar-breathing",
+  "title": "The Weather Radar Shows a Storm Over My House. The Sky Is Clear.",
+  "description": "Archive File 012. The weather radar shows a storm sitting right over my house. The sky is clear. And on the velocity view, the storm is breathing.\n\nAn original short horror story from The 3AM Archive. Two new files every day.\n\n#shorts #scarystories #horrorstories #creepy #weatherradar",
+  "tags": [
+    "scary stories",
+    "horror stories",
+    "creepy",
+    "short horror",
+    "weather radar horror",
+    "farm scary story",
+    "plains horror",
+    "scary shorts"
+  ],
+  "voice": "am_onyx",
+  "lang": "en-us",
+  "speed": 0.9,
+  "corner_label": "RADAR LOOP",
+  "scenes": [
+    {
+      "kind": "plains_farm",
+      "params": {"seed": 141, "mode": "wide"},
+      "lines": [
+        {"text": "The weather radar shows a storm sitting right over my house, and the sky is clear.", "pause": 0.7, "sfx": ["boom"]},
+        {"text": "I live alone on a wheat farm out on the plains.", "pause": 0.6}
+      ]
+    },
+    {
+      "kind": "radar_app",
+      "params": {"seed": 142, "mode": "velocity"},
+      "lines": [
+        {"text": "For three nights, one small red cell has sat over my yard. It doesn't drift with the wind.", "pause": 0.6},
+        {"text": "Tonight I switch to the velocity view. Green means moving toward the radar. Red means moving away.", "pause": 0.6},
+        {"text": "The cell over my house goes green, then red. Green, then red. Slow and even. Like breathing.", "pause": 0.9, "sfx": ["boom@breathing"]}
+      ]
+    },
+    {
+      "kind": "plains_farm",
+      "params": {"seed": 143, "mode": "porch"},
+      "lines": [
+        {"text": "I step onto the porch. No clouds. No wind. Stars everywhere.", "pause": 0.6},
+        {"text": "Except straight above me. A long dark shape with no stars in it, bent over my roof.", "pause": 0.8, "sfx": ["boom@shape"]},
+        {"text": "I call the weather office in town. The night forecaster pulls up my county and goes quiet.", "pause": 0.6},
+        {"text": "He says that echo crossed the state line a week ago. Not drifting. Walking. One field a night.", "pause": 0.6},
+        {"text": "Three nights ago, it reached my house and stopped.", "pause": 0.7}
+      ]
+    },
+    {
+      "kind": "radar_app",
+      "params": {"seed": 144, "mode": "wide"},
+      "lines": [
+        {"text": "Then the radar refreshes.", "pause": 0.5, "sfx": ["static"]},
+        {"text": "A new echo fills the west edge of the map. It's walking this way. Faster.", "pause": 0.7},
+        {"text": "The forecaster whispers, the one over your house isn't hunting you.", "pause": 0.5},
+        {"text": "It's hiding.", "pause": 0.9, "sfx": ["hit@hiding"]},
+        {"text": "On my phone, the cell over my house stops pulsing. It's holding its breath.", "pause": 1.6, "sfx": ["silence", "hit@breath"]}
+      ]
+    }
+  ],
+  "end_card": {
+    "line1": "ARCHIVE FILE 012",
+    "line2": "CLOSED",
+    "line3": "Two new files every day"
+  }
+}

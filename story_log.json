@@ -221,5 +221,25 @@
     "buffer_asset_id": "6b383cd08396a525d2ae1295",
     "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-logbook for the upload.",
     "posted_for": null
+  },
+  {
+    "file_no": 12,
+    "date": "2027-01-02",
+    "slot": "13:00 America/Chicago",
+    "title": "The Weather Radar Shows a Storm Over My House. The Sky Is Clear.",
+    "subgenre": "weather / rural plains (radar app, wheat farm)",
+    "premise": "Living alone on a wheat farm on the plains, the narrator's radar app has shown one small red cell sitting over her yard for three nights, not drifting with the wind. On the velocity view it alternates green (toward) and red (away), slow and even, like breathing. From the yard she sees a long starless shape bent over her roof. The night forecaster says the echo crossed the state line a week ago, walking one field a night, and stopped at her house three nights ago.",
+    "twist": "The radar refreshes and a huge inbound echo fills the west edge of the map, walking this way, faster. The forecaster whispers that the one over her house isn't hunting her. It's hiding. On her phone the cell over her house stops pulsing: it's holding its breath.",
+    "scenes": [
+      "plains_farm",
+      "radar_app",
+      "plains_farm",
+      "radar_app"
+    ],
+    "story_file": "file012_radar_story.json",
+    "buffer_post_id": null,
+    "buffer_asset_id": "6b3939aa72f9a1108d03fed0",
+    "status": "rendered and checked, NOT posted: Buffer create_post refused with 'Automatic publishing to YouTube is not available on the Free plan right now. Use notification scheduling (Notify Me) instead, or upgrade your plan.' Video hosted on branch media-file012-radar for the upload.",
+    "posted_for": null
   }
 ]
